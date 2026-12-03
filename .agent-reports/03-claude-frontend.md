@@ -29,12 +29,19 @@
   - Error codes handled with Thai text: `IMPORT_BATCH_NOT_FOUND` (404), `FILE_TOO_LARGE` (413), `UNSUPPORTED_FILE_TYPE` (415), `VALIDATION_ERROR` (400, with server message and missing columns), `NETWORK_ERROR`, `INTERNAL_ERROR` (500). Row codes: `ROOM_NOT_FOUND`, `VALIDATION_ERROR`, `INVALID_DATE_RANGE`, `ROOM_NOT_BOOKABLE`, `RESERVATION_CONFLICT`.
   - Accessibility: table caption, `scope` headers, polite live region, errors in `role="alert"`, focus to result heading, native keyboard-operable controls.
 
+- Slice 8 — Front Desk calendar (branch `agent/frontend/fe-08-front-desk-calendar`): the `/` page rebuilt to match the user's reference screenshot.
+  - Matches: header tile with today's day number, title, "อัปเดตอัตโนมัติทุก 2 นาที", green "เพิ่มการจอง" button; filter row with a room-range dropdown, pill tabs (selected dark, counts in brackets) and a rounded month control "N วัน ของเดือน <เดือน> <ปี พ.ศ.>" with arrows; one column per day of the month (day number + weekday, weekends muted, today as a green outlined pill with a "วันนี้" caption and `aria-current="date"`); per room a full-width thin band with the centred label, then one lane of rounded pastel bars (per-room tint, bold guest name, status text + dates + clock times when recorded, initials avatar) and one wide dashed green "+" box per free stretch; hatched dashed block for closed rooms. All rooms and all days on one page, no horizontal scroll (fixed table layout), compact rows (36 px lane + 24 px band).
+  - "+" box opens the create dialog with room, check-in (first free night) and check-out (next day) prefilled, via the existing `defaults` prop (dialog untouched). Bar opens the existing edit/check-in/check-out/cancel dialog. Month changes refetch for exactly that month; reservations and rooms refetch every 2 min (`refetchInterval`, `MATRIX_REFRESH_MS`). Housekeeping polling untouched.
+  - Replaced: bed tabs -> room type tabs with counts (no bed data); "Room #100-103" dropdown -> ranges from the real room numbers by hundreds digit, combined with the tabs (tab counts follow the chosen range); 7/14/30 selector and date picker -> whole calendar month plus a "เดือนนี้" jump button shown only away from the current month; second line "Check in at ..." -> status + dates + clock time only if `checkinAt`/`checkoutAt` exist. "EMPTY" block -> "ปิดซ่อม" (OUT_OF_SERVICE) or "ปิดใช้งาน" (isActive=false, label differs from the brief so it is not called a repair); if a closed room still has bookings they are drawn and only the free stretches are hatched. Inactive rooms are now listed (hatched) instead of hidden.
+  - Omitted on purpose: check-out time chip (open question PRODUCT.md 5.1), group labels, child notes, star, "..." menu, Fixoria/hotel switcher/photos/notification cards. Also removed from this page (not in the reference, replaced by the tabs/dropdown): the summary count card, the search box and the status chips.
+
 
 ## Files created or changed
 - Slice 5: `frontend/src/features/housekeeping/HousekeepingPage.tsx`, `RoomCard.tsx`, `HousekeepingPage.test.tsx`; `frontend/src/api/types.ts` (`HousekeepingRoom`), `queries.ts` (`useHousekeepingRooms`), `mutations.ts` (`useSetHousekeeping`); `frontend/src/lib/date.ts` (`formatTimeAtHotel`)
 - Slice 6: `frontend/src/features/import/ImportPage.tsx`, `UploadStep.tsx`, `PreviewStep.tsx`, `ResultStep.tsx`, `RowsTable.tsx`, `importLabels.ts`, `ImportPage.test.tsx`; `frontend/src/api/imports.ts` (new hooks), `frontend/src/api/types.ts` (import types); `frontend/src/lib/errors.ts` (added `describeCode`; no codes removed)
 - `frontend/src/App.tsx` (routes `/housekeeping` -> `HousekeepingPage`, `/import` -> `ImportPage`; `Placeholder` remains only for the not-found route)
 - `.agent-reports/03-claude-frontend.md`
+- Slice 8: `frontend/src/features/matrix/MatrixPage.tsx`, `RoomMatrix.tsx`, `MatrixPage.test.tsx`; `frontend/src/lib/matrix.ts` (+ `matrix.test.ts`: month helpers, `buildLane`, `roomRanges`, `sortRooms`; `buildSegments` unchanged); `frontend/src/components/calendarIcons.tsx` (new); `frontend/src/api/queries.ts` (optional `refetchInterval` option on `useRooms`/`useReservations`); `frontend/src/index.css` (4 room tint token sets)
 
 ## Decisions or contract changes requested
 - None to code. No change to `API_CONTRACT.md`, schema or backend. The Lead may want to add a contract note for the CSV commit response and `GET /api/imports/:batchId`, which API_CONTRACT 4.12 does not define (the UI follows `backend/src/routes/imports.ts`).
@@ -49,12 +56,16 @@
 | `npx vitest run` | PASS | 11 files, 83 tests |
 | `npm run build` | PASS | exit 0 |
 
+Slice 8 run (same four commands, in `frontend/`): tsc exit 0, eslint exit 0, vitest 11 files / 99 tests passed, build ok. The old "change number of days (7/14/30)" test and the old "grouped by type" assertions were replaced by the month/no-selector/30-rooms tests because that UI intentionally changed; no other test weakened. A headless Chrome screenshot (1440 and 1280 wide) against a stub API on a temporary port was taken and checked by eye (temporary files removed, not committed).
+
 Tests use fake servers shaped like API_CONTRACT 4.10/4.11 (housekeeping) and `backend/src/routes/imports.ts` (CSV). They do not prove the real server behaves identically. Housekeeping tests include an external change appearing after one 5 s poll (fake timers).
 
 ## Tests not executed
 - Housekeeping actions/polling and CSV preview/commit against the real backend: NOT RUN (writes to the dev database).
 - Real browser rendering, responsive checks, keyboard walkthrough, screen reader, `axe` / `pa11y`: NOT RUN.
 - The real-time 10 s housekeeping criterion was verified only with fake timers.
+- Slice 8: real backend NOT RUN; no pixel-level comparison against the reference; responsive below 1280 px, keyboard walkthrough, screen reader, axe/pa11y NOT RUN (contrast of the room tints was only computed by hand, >= 4.5:1).
+- Slice 8 known limitations: 31 columns at 1280 px are about 30 px wide, so one-night bars show only the initials avatar (details in the tooltip and aria-label) and two-night bars truncate the name; below about 1100 px the table gets cramped.
 
 ## Known limitations / risks
 - Gap: the CSV preview rows carry only `rowNumber`, `result`, `errors` (codes). There is no per-row status, so CHECKED_IN / CHECKED_OUT rows cannot be highlighted for operator review (contract 4.12 asks for this). The UI does not guess; the backend needs to expose a flag.
@@ -78,6 +89,7 @@ None left.
 
 ## Sub-agents used
 - Slice 6 implementer sub-agent: built the CSV import feature in an isolated worktree.
+- Slice 8: implemented directly by the single agent that received the brief (no further sub-agent, the brief forbids re-delegating).
 - Merge resolver sub-agent (this edit): merged `origin/main` into the branch, resolved the `App.tsx` and report conflicts, and re-ran tsc, eslint, vitest and build.
 
 ## Suggested next owner and action
