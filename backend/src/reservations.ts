@@ -160,7 +160,10 @@ export async function updateReservation(
   id: number,
   patch: UpdateReservationInput,
 ): Promise<ReservationWithRelations> {
-  const existing = await tx.reservation.findUnique({ where: { id } });
+  const existing = await tx.reservation.findUnique({
+    where: { id },
+    include: { room: { select: { roomTypeId: true } } },
+  });
   if (!existing) fail(404, "RESERVATION_NOT_FOUND", `Reservation ${id} does not exist.`, { id });
   if (existing.status !== "CONFIRMED") {
     fail(
@@ -196,7 +199,11 @@ export async function updateReservation(
     },
   });
 
-  const nightlyRate = money(room.roomType.basePrice);
+  // Price snapshot stays with the booked room type; only a change of room type re-prices.
+  const nightlyRate =
+    room.roomTypeId === existing.room.roomTypeId
+      ? money(existing.nightlyRate)
+      : money(room.roomType.basePrice);
   try {
     return await tx.reservation.update({
       where: { id },
@@ -248,7 +255,9 @@ export async function changeReservationStatus(
 
   if (
     next === "CHECKED_IN" &&
-    (existing.room.operationalStatus !== "ACTIVE" || existing.room.housekeepingStatus !== "CLEAN")
+    (!existing.room.isActive ||
+      existing.room.operationalStatus !== "ACTIVE" ||
+      existing.room.housekeepingStatus !== "CLEAN")
   ) {
     fail(409, "ROOM_NOT_READY", `Room ${existing.room.roomNumber} is not ready for check-in.`, {
       roomNumber: existing.room.roomNumber,
