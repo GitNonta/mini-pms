@@ -1,0 +1,41 @@
+# Agent Handoff Report
+
+> Save one report per agent. Do not edit `WORKLOG.md`; the Lead updates the central tracker.
+
+- **Agent / Role:**
+- **Model / Runtime:**
+- **Task ID:**
+- **Status:** `REVIEW` | `BLOCKED`
+- **Contract version:** `API_CONTRACT v1` (or specify newer)
+- **Schema version / migration:**
+
+## Scope completed
+- 
+
+## Files created or changed
+- 
+
+## Decisions or contract changes requested
+- None / list proposed changes with rationale and impact.
+
+## Tests executed
+| Command | Result | Evidence / Notes |
+|---|---|---|
+| | | |
+
+## Tests not executed
+- Command and reason:
+
+## Known limitations / risks
+- 
+
+## Blockers / help needed
+- None / details:
+
+## Git information
+- Branch:
+- Commit(s):
+- Diff / patch location:
+
+## Suggested next owner and action
+- 
