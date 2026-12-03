@@ -3,7 +3,7 @@
 - **Agent / Role:** Lead Architect & Product Owner (acting as Backend for the assigned database scope)
 - **Model / Runtime:** Buffy (Freebuff) / single-agent session, Windows + Git Bash
 - **Task ID:** Step 0–2 — reconnaissance, schema freeze, migration, seed
-- **Status:** `REVIEW`
+- **Status:** `DONE` (integrated on `main`; Step 2 API verified after merge — see `.agent-reports/02-deepseek-backend.md`)
 - **Contract version:** `API_CONTRACT v1` revision `r2` (unchanged)
 - **Schema version / migration:** `backend/prisma/migrations/20261203102829_init`
 
@@ -61,9 +61,9 @@
 
 ## Git information
 
-- Branch: `main`
-- Commit(s): `docs: add product, contract and decision baseline`, `chore: scaffold backend with prisma`, `feat: schema, constraints and seed`
-- Diff / patch location: local working tree (no remote configured)
+- Branch: `main` (remote `https://github.com/GitNonta/mini-pms`, private)
+- Commit(s): `468e608` docs baseline, `6ae1ae0` docs runtime/ADR-012, `f77e312` chore scaffold, `fd202a7` schema/constraint/seed, `0f6f38c` reset+seed fix
+- Diff / patch location: merged on `main`; Step 2 API arrived later via PR #2 (`14f44e3`)
 
 ## Suggested next owner and action
 

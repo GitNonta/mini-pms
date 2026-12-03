@@ -16,7 +16,7 @@
 |---|---|---|---|---|---|
 | 0 | Lead / Gemini | Repo reconnaissance, ตรวจของเดิมและ Git status | None | DONE | `main` — recon พบว่า repo มีแต่เอกสาร ไม่มีโค้ด/ไม่มี `.git` |
 | 1 | Lead / Gemini | `API_CONTRACT.md`, `DECISIONS.md`, `backend/prisma/schema.prisma`, Schema freeze | Step 0 | DONE | Prisma schema freeze แล้ว (ADR-012); PostgreSQL 16.16 ติดตั้งในเครื่องแทน Docker |
-| 2 | Backend / DeepSeek | Backend API, migrations, seed, CSV import | Step 1 | IN_PROGRESS | migration + exclusion constraint + seed 30 ห้อง เสร็จและ verify แล้ว; REST API / CSV import ยังไม่เริ่ม |
+| 2 | Backend / DeepSeek | Backend API, migrations, seed, CSV import | Step 1 | DONE | migration + constraint + seed บน `main`; REST API §4.1–4.12 + CSV import เข้า `main` แล้วผ่าน PR #2 (`14f44e3`) และ verify ซ้ำบน `main`: tsc, build, reset+seed, smoke 53/53 |
 | 3A | Frontend / Claude | Room Matrix, Reservation UI, Housekeeping, CSV UI | API Contract v1; can build shell during Step 2 | TODO | — |
 | 3B | QA / GLM | Test matrix, unit/integration/concurrency tests | Test design after Step 1; integration after Step 2 | TODO | — |
 | 4 | Lead / Gemini | Integrate, full review, Acceptance Audit, README | Steps 2, 3A, 3B | TODO | — |
@@ -48,5 +48,17 @@
   - `psql -f backend/scripts/concurrency-session-b.sql` ขนานกับ session A → `ERROR: 23P01 ... exclusion constraint "reservations_no_overlap"`; แถวที่บันทึกได้มี 1 แถว
 - **Deviation recorded:** ADR-012 (SERIAL/INTEGER แทน BIGSERIAL/BIGINT), และไม่ได้สร้าง `docker-compose.yml` เพราะเครื่องนี้ไม่มี Docker — ใช้ PostgreSQL 16.16 ที่ติดตั้งใน Windows service ซึ่งทดสอบจริงแล้ว
 - **Not done / next:** REST API ตาม `API_CONTRACT.md`, CSV import, frontend, QA tests, README
+
+### Step 2 (REST API + CSV import) — verified after merge 2026-12-03
+- **Status:** Step 2 DONE (integrated and re-verified by the Lead on `main`)
+- **Owner:** Backend & Database Engineer — ทำใน session ที่รับมอบหมาย Step 2 จากผู้ใช้
+- **Integrated:** PR #2 `feat: backend rest api for step 2` → merge commit `14f44e3` (ผู้ใช้ merge เอง; Lead ไม่ merge PR ของตัวเอง)
+- **What is verified (commands actually run on merged `main`):**
+  - `npx tsc --noEmit` → PASS
+  - `npm run build` → PASS, emits `dist/src/server.js`
+  - `DATABASE_URL=<pms_test> npx prisma migrate reset --force` → `20261203102829_init` applied on a clean database; `npx prisma db seed` → `Seeded 30 rooms: { STANDARD: 18, DELUXE: 10, SUITE: 2 }`
+  - `DATABASE_URL=<pms_test> npx tsx scripts/api-smoke.ts` → **53 passed, 0 failed** (exit 0): overlap `409 RESERVATION_CONFLICT`, same-day turnover, concurrent booking (1×201 + 1×409), check-in on `DIRTY` → `ROOM_NOT_READY`, check-out → room `DIRTY` + log, housekeeping transitions, CSV 4 VALID / 5 INVALID, 4 imported, repeat commit `409`, 413/415 upload errors
+- **Open decisions (ยังไม่บันทึกใน `DECISIONS.md`):** dependency ใหม่ (express/zod/multer), generic `NOT_FOUND`, `guestCount` default 1 ใน CSV, `roomTypeId` ที่ไม่มีจริง → `400 VALIDATION_ERROR`, `reservationCode` ใช้ suffix สุ่ม, จำกัด CSV 2 MB
+- **Not done / next:** Step 3A frontend (Room Matrix, Front Desk Today, Housekeeping Board, CSV upload), Step 3B QA `backend/tests/**`, Step 4 README + acceptance audit
 
 <!-- Lead appends verified handoff entries below. -->
