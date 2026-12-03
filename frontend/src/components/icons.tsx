@@ -154,3 +154,23 @@ export const BedIcon = (p: IconProps) => (
     <circle cx="6.75" cy="10.5" r="1.75" />
   </Icon>
 )
+
+export const DashboardIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="3.5" y="4" width="17" height="16" rx="2.5" />
+    <path d="M8.25 16v-3.5M12 16V8.5M15.75 16v-5.25" />
+  </Icon>
+)
+
+export const RefreshIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5" />
+    <path d="M20 4.5v4h-4" />
+  </Icon>
+)
+
+export const ArrowRightIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M5 12h14m0 0-5-5m5 5-5 5" />
+  </Icon>
+)
