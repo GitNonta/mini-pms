@@ -81,3 +81,47 @@
 - **Decision:** Lead เป็นเจ้าของไฟล์โครงโปรเจกต์และ config (`package.json`, lockfile, `tsconfig*`, `vite.config.*`, `docker-compose.yml`, `.env.example`, `.gitignore`) และเป็นผู้เพิ่ม Dependency ตาม Change Request; ใช้ Git commit ทีละขั้นตาม `ROADMAP_AND_DB_DESIGN.md` §3 (Conventional Commits)
 - **Reason:** ก่อนหน้านี้ไม่มี Agent ใดมีสิทธิ์เขียนไฟล์เหล่านี้ ทำให้ไม่มีใครสร้างโครงโปรเจกต์ได้ และโจทย์กำหนดให้ commit ทีละขั้น
 - **Impact:** แก้ `AGENT_ORCHESTRATOR.md` §5, §6, §11 และ `01-gemini-architect.md`
+
+## ADR-013 — Backend runtime dependencies and npm scripts
+
+- **Status:** Accepted (อนุมัติระหว่าง review Step 2, 2026-12-03 — dependency ถูกใช้ในโค้ดที่ merge แล้ว)
+- **Context:** `AGENT_ORCHESTRATOR.md` §3 กำหนด Express + Zod อยู่แล้ว แต่ไม่ได้ระบุ library สำหรับ `multipart/form-data` และ role file ห้าม Backend เพิ่ม dependency เองโดยไม่ผ่าน Lead
+- **Decision:** Backend ใช้ `express` 5.3, `zod` 4.6, `multer` 2.5 พร้อม `@types/express` และ `@types/multer`; เพิ่ม script `dev` (`tsx watch src/server.ts`), `build` (`tsc`), `start` (`node dist/src/server.js`) และ `api:smoke` (`tsx scripts/api-smoke.ts`) ใน `backend/package.json`
+- **Reason:** multer ต่อกับ Express สำหรับ multipart upload ได้ตรงตามสัญญา CSV import โดยไม่ต้องเขียน parser เอง; `tsx` รัน TypeScript ตรง ๆ ไม่ต้องเพิ่ม bundler; ไม่มี dependency อื่นถูกเพิ่ม และไม่ได้เปลี่ยน ORM หรือ test runner
+- **Impact:** `backend/package.json`, `backend/package-lock.json`; Vitest ยังไม่ถูกติดตั้งเพราะเป็นงานของ Step 3B (QA)
+
+## ADR-014 — Generic `NOT_FOUND` for cases the contract has no code for
+
+- **Status:** Accepted (2026-12-03)
+- **Decision:** route ที่ไม่ตรงกับ endpoint ใด และ `PATCH /api/room-types/:id` ที่ id ไม่มีจริง ตอบ `404` ด้วย code `NOT_FOUND`; กรณีที่ contract กำหนด code เฉพาะไว้แล้วยังใช้ code เดิม (`ROOM_NOT_FOUND`, `RESERVATION_NOT_FOUND`, `IMPORT_BATCH_NOT_FOUND`)
+- **Reason:** contract ไม่มี code สำหรับสองกรณีนี้ การเพิ่ม code ใหม่จะขยาย surface ของสัญญาโดยไม่จำเป็น; `NOT_FOUND` ไม่ทับ code เฉพาะใด จึงยังแยกได้ว่า "ไม่มี route/room type นี้" ต่างจาก "ไม่มีห้อง/การจองนี้"
+- **Impact:** ใช้ error envelope เดิม (`{ error: { code, message, details? }, requestId }`); ไม่แก้ `API_CONTRACT.md`
+
+## ADR-015 — CSV `guestCount` is optional and defaults to 1
+
+- **Status:** Accepted (2026-12-03)
+- **Decision:** คอลัมน์ `guestCount` ใน CSV ไม่บังคับ; แถวที่ไม่มีคอลัมน์นี้หรือค่าว่างใช้ `1`; ค่าที่ไม่ใช่จำนวนเต็มบวก (เช่น `0`, `abc`) ยังเป็น `VALIDATION_ERROR` รายแถว และ preview/commit ใช้กติกาเดียวกัน
+- **Reason:** contract ระบุว่าคอลัมน์นี้ optional แต่ไม่กำหนด default ขณะที่ `reservations.guest_count` เป็น `NOT NULL` และไม่มี default ใน schema จึงต้องมีค่าที่ backend เลือกให้; `1` ไม่ทำให้ยอดแขกเกินจริงและไม่ต้องทิ้งแถวที่ข้อมูลอื่นถูกต้อง
+- **Impact:** `backend/src/routes/imports.ts` ทั้ง preview และ commit; ไม่กระทบ `POST /api/reservations` ซึ่งยังบังคับ `guestCount` ตาม §4.6
+
+## ADR-016 — Unknown `roomTypeId` on room create/update returns 400
+
+- **Status:** Accepted (2026-12-03)
+- **Decision:** `POST /api/rooms` และ `PATCH /api/rooms/:id` ที่ `roomTypeId` ไม่มีจริง ตอบ `400 VALIDATION_ERROR` พร้อม `details.roomTypeId` ไม่ใช่ `404`
+- **Reason:** contract ไม่มี code สำหรับ room type ที่ไม่มีจริง; ปัญหาอยู่ที่ค่าที่ client ส่งมาใน body ไม่ใช่ path resource ที่ถูกเรียก; ถ้าใช้ `404` จะซ้ำกับ `ROOM_NOT_FOUND` ซึ่งหมายถึงห้องใน path
+- **Impact:** client แก้ payload จาก `details.roomTypeId`; ไม่มี error code ใหม่
+
+## ADR-017 — `reservationCode` format
+
+- **Status:** Accepted (2026-12-03)
+- **Decision:** `reservationCode` มีรูปแบบ `RSV-<YYYYMMDD ของ checkIn>-<hex 5 ตัว>` (ตัวอักษร `0-9A-F` จาก `randomUUID()` ที่ตัดขีดแล้วตัด 5 ตัวแรก) รวม 18 ตัวอักษร; uniqueness บังคับด้วย unique index `reservations_reservation_code_key`
+- **Reason:** counter ต่อวันต้องมี retry loop ซึ่งทำงานใน transaction ที่กำลังจะ abort ไม่ได้; ค่าสุ่มไม่ต้องอ่านค่าก่อนหน้าและไม่ต้องล็อกแถว; contract ระบุว่า code เป็น opaque และ client ห้าม parse
+- **Known limitation:** ไม่มี retry เมื่อชนกัน — space ต่อวันคือ 16^5 = 1,048,576 ค่า หากชนจริง insert ล้มเหลวด้วย Prisma `P2002` ซึ่งยังไม่ถูก map จึงตอบ `500 INTERNAL_ERROR` ไม่ใช่ `409`; ความเสี่ยงต่ำมากที่ 30 ห้องและยอมรับใน MVP
+- **Impact:** `backend/src/reservations.ts`; ตัวอย่าง `RSV-20261224-001` ใน `API_CONTRACT.md` §3 เป็นเพียงตัวอย่าง ไม่ใช่รูปแบบบังคับ
+
+## ADR-018 — CSV upload limits and per-row error de-duplication
+
+- **Status:** Accepted (2026-12-03)
+- **Decision:** รับเฉพาะไฟล์นามสกุล `.csv` (ไม่สนตัวพิมพ์) มิฉะนั้นตอบ `415 UNSUPPORTED_FILE_TYPE`; จำกัดขนาด 2 MB ต่อไฟล์ มิฉะนั้น `413 FILE_TOO_LARGE`; `errors[]` รายแถวถูก de-dup ให้ code ที่ซ้ำเหลือค่าเดียว
+- **Reason:** ไฟล์ตามโจทย์ประมาณ 400 แถวคาดว่าต่ำกว่า 100 KB มาก ขีดจำกัด 2 MB จึงไม่ตัดการใช้งานจริง แต่กัน memory และการอัปโหลดผิดชนิด; de-dup ทำให้ผู้ใช้เห็นสาเหตุจริงโดยไม่เห็น code เดิมซ้ำหลายครั้ง (`message` ยังรวมข้อความของทุกสาเหตุ)
+- **Impact:** `backend/src/routes/imports.ts` (multer config) และ `backend/src/api-error.ts` (mapping `MulterError`); ทุกแถวยังมีผลลัพธ์ตาม ADR-007

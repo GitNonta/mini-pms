@@ -58,7 +58,7 @@
   - `npm run build` → PASS, emits `dist/src/server.js`
   - `DATABASE_URL=<pms_test> npx prisma migrate reset --force` → `20261203102829_init` applied on a clean database; `npx prisma db seed` → `Seeded 30 rooms: { STANDARD: 18, DELUXE: 10, SUITE: 2 }`
   - `DATABASE_URL=<pms_test> npx tsx scripts/api-smoke.ts` → **53 passed, 0 failed** (exit 0): overlap `409 RESERVATION_CONFLICT`, same-day turnover, concurrent booking (1×201 + 1×409), check-in on `DIRTY` → `ROOM_NOT_READY`, check-out → room `DIRTY` + log, housekeeping transitions, CSV 4 VALID / 5 INVALID, 4 imported, repeat commit `409`, 413/415 upload errors
-- **Open decisions (ยังไม่บันทึกใน `DECISIONS.md`):** dependency ใหม่ (express/zod/multer), generic `NOT_FOUND`, `guestCount` default 1 ใน CSV, `roomTypeId` ที่ไม่มีจริง → `400 VALIDATION_ERROR`, `reservationCode` ใช้ suffix สุ่ม, จำกัด CSV 2 MB
+- **Decisions recorded (2026-12-03):** dependency ใหม่ (express/zod/multer) → ADR-013; generic `NOT_FOUND` → ADR-014; `guestCount` default 1 ใน CSV → ADR-015; `roomTypeId` ที่ไม่มีจริง → `400 VALIDATION_ERROR` → ADR-016; รูปแบบ `reservationCode` → ADR-017; จำกัด CSV 2 MB และ de-dup error รายแถว → ADR-018
 - **Not done / next:** Step 3A frontend (Room Matrix, Front Desk Today, Housekeeping Board, CSV upload), Step 3B QA `backend/tests/**`, Step 4 README + acceptance audit
 
 <!-- Lead appends verified handoff entries below. -->
