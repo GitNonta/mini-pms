@@ -56,6 +56,12 @@ export const UploadIcon = (p: IconProps) => (
   </Icon>
 )
 
+export const XIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="m6 6 12 12M18 6 6 18" />
+  </Icon>
+)
+
 export const PlusIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M12 5v14M5 12h14" />
