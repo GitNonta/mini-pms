@@ -336,3 +336,15 @@ Verified again: `tsc`, `eslint`, 84/84 tests, `build`, axe 0 violations on all f
 **Full-window shell:** the user asked for the app to fill the screen, so the sheet dropped its `max-w-[1560px]`, outer 12 px padding, 26 px radius, border and shadow. On desktop the shell is now viewport-height and the content column scrolls inside it (sidebar and top bar stay put); throughout, `document.scrollWidth === innerWidth` at 1440 and 390.
 
 **Collapsible sidebar:** a labelled toggle in the top bar (`aria-expanded`, `aria-controls="app-sidebar"`) shrinks the desktop sidebar from 252 px to a 76 px icon rail — logo, the four nav icons with their `aria-label`/`title`, and the FO avatar. The default follows the route: the matrix (`/`) opens the rail because it needs the width, every other page opens the full sidebar; a manual toggle holds for that page and the next route resets it. Measured: `/` 76, `/housekeeping` 252, manual collapse 76 then `/today` back to 252, `/` again 76, manual expand 252; no horizontal page overflow and no page errors. Hidden below `lg`, where the sidebar is the top bar. axe reports nothing in the collapsed state.
+
+#### Front-desk action in the reservation dialog
+
+The dialog for an existing booking only offered edit/cancel; check-in and check-out existed only as per-row buttons on /today.
+
+- The dialog now carries one action that follows the stay: `เช็คอิน` for a `CONFIRMED` booking, the same button becoming `เช็คเอาต์` once checked in (the dialog stays open, the response replaces the local booking), and a closing note once checked out.
+- Check-in stays disabled until the hotel's today reaches `checkIn` and says when it opens. The contract stores dates, not a check-in hour (PRODUCT.md §5.2 leaves the time to front-desk discretion), so no clock time is invented.
+- The state change goes through the existing `PATCH /api/reservations/:id/status`; on check-out the server moves the room to `DIRTY` in the same transaction, so the calendar row shows “ยังไม่ทำความสะอาด”, the summary counts move, and the room appears on the housekeeping board — nothing new was added to the API.
+- `409 ROOM_NOT_READY` is shown with the room number and cleanliness from `error.details`, not a generic message.
+- After cleaning the room returns to `CLEAN` through the existing DIRTY → CLEANING → CLEAN path; the board refuses DIRTY → CLEAN directly, which the restore step in the walkthrough confirmed with a 409.
+
+Verified: 4 new unit tests (13 in `ReservationDialog.test.tsx`, 88 in total, exit 0), `tsc`, `eslint`, `build`; and an end-to-end walk on the running dev stack (create booking → check-in → button flips → check-out → room `DIRTY`, matrix row shows “ยังไม่ทำความสะอาด”, housekeeping lists the room). Screenshots: `dialog-checked-in.png`, `dialog-checked-out.png`, `matrix-after-checkout.png`.
