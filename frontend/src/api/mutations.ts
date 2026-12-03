@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ReservationPayload } from '../lib/reservationForm'
+import { isStaleReservationError } from '../lib/errors'
 import { api } from './client'
 import type { DataResponse, HousekeepingStatus, Reservation, ReservationStatus, Room } from './types'
 
@@ -52,5 +53,9 @@ export function useSetReservationStatus() {
     mutationFn: async ({ id, status }: { id: number; status: ReservationStatus }) =>
       (await api.patch<DataResponse<Reservation>>(`/reservations/${id}/status`, { status })).data,
     onSuccess: refresh,
+    // Someone else changed or removed the booking: the screen is stale, so reload it (not awaited, as above).
+    onError: (err) => {
+      if (isStaleReservationError(err)) refresh()
+    },
   })
 }

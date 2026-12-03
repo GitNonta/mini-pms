@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { ApiError } from '../../api/client'
 import { useCreateReservation, useSetReservationStatus, useUpdateReservation } from '../../api/mutations'
 import type { Reservation, Room } from '../../api/types'
 import { formatDate } from '../../lib/date'
-import { describeError } from '../../lib/errors'
+import { describeStatusError } from '../../lib/errors'
 import { RESERVATION_LABEL } from '../../lib/labels'
 import { formatTHB } from '../../lib/money'
 import { emptyValues, FIELD_ORDER, fromReservation, toPayload, validate, type FormErrors, type FormValues } from '../../lib/reservationForm'
+import EarlyCheckoutConfirm, { isEarlyCheckout } from './EarlyCheckoutConfirm'
 import ReservationForm from './ReservationForm'
 
 interface Props {
@@ -46,6 +48,7 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
   const [errors, setErrors] = useState<FormErrors>({})
   const [serverError, setServerError] = useState<unknown>(null)
   const [confirmingCancel, setConfirmingCancel] = useState(false)
+  const [confirmingCheckout, setConfirmingCheckout] = useState(false)
 
   const create = useCreateReservation()
   const update = useUpdateReservation()
@@ -100,6 +103,17 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
     )
   }
 
+  const changeStatus = (status: 'CHECKED_IN' | 'CHECKED_OUT', done: string) => {
+    if (!reservation) return
+    setServerError(null)
+    setStatus.mutate(
+      { id: reservation.id, status },
+      { onSuccess: () => finish(`${done} ${reservation.room.roomNumber} (${reservation.guestName}) สำเร็จ`), onError: (err) => setServerError(err) },
+    )
+  }
+  const who = reservation ? `ห้อง ${reservation.room.roomNumber} ${reservation.guestName}` : ''
+  const early = reservation ? isEarlyCheckout(reservation) : false
+
   const title = !reservation ? 'สร้างการจอง' : editable ? 'แก้ไขการจอง' : 'รายละเอียดการจอง'
 
   return (
@@ -126,8 +140,8 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
             tabIndex={-1}
             className="rounded-lg border border-danger/25 bg-danger-soft p-3.5 text-sm text-danger"
           >
-            <p className="font-semibold">{describeError(serverError)}</p>
-            {!confirmingCancel && editable && <p className="mt-1">ข้อมูลที่กรอกยังอยู่ครบ แก้ไขแล้วกดบันทึกอีกครั้ง</p>}
+            <p className="font-semibold">{describeStatusError(serverError, reservation?.room.roomNumber ?? '')}</p>
+            {!confirmingCancel && editable && !(serverError instanceof ApiError && serverError.code === 'ROOM_NOT_READY') && <p className="mt-1">ข้อมูลที่กรอกยังอยู่ครบ แก้ไขแล้วกดบันทึกอีกครั้ง</p>}
           </div>
         )}
 
@@ -158,6 +172,15 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
           </div>
         )}
 
+        {confirmingCheckout && reservation && (
+          <EarlyCheckoutConfirm
+            reservation={reservation}
+            busy={busy}
+            onConfirm={() => changeStatus('CHECKED_OUT', 'เช็คเอาท์ห้อง')}
+            onBack={() => setConfirmingCheckout(false)}
+          />
+        )}
+
         <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
           {editable && (
             <button type="submit" disabled={busy} className="btn btn-primary">
@@ -167,6 +190,28 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
           <button type="button" onClick={() => dialogRef.current?.close()} className="btn btn-quiet">
             {editable ? 'ปิดโดยไม่บันทึก' : 'ปิด'}
           </button>
+          {reservation?.status === 'CONFIRMED' && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => changeStatus('CHECKED_IN', 'เช็คอินห้อง')}
+              aria-label={`เช็คอิน${who}`}
+              className="btn btn-primary"
+            >
+              เช็คอิน
+            </button>
+          )}
+          {reservation?.status === 'CHECKED_IN' && !confirmingCheckout && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => (early ? setConfirmingCheckout(true) : changeStatus('CHECKED_OUT', 'เช็คเอาท์ห้อง'))}
+              aria-label={`${early ? 'เช็คเอาท์ก่อนกำหนด' : 'เช็คเอาท์'}${who}`}
+              className="btn btn-primary"
+            >
+              {early ? 'เช็คเอาท์ก่อนกำหนด' : 'เช็คเอาท์'}
+            </button>
+          )}
           {reservation?.status === 'CONFIRMED' && !confirmingCancel && (
             <button type="button" onClick={() => setConfirmingCancel(true)} className="btn btn-danger ml-auto">
               ยกเลิกการจอง
