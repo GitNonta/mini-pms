@@ -1,0 +1,83 @@
+# Mini PMS — Architecture Decision Log
+
+บันทึกการตัดสินใจที่มีผลต่อหลาย Agent ทุกการเปลี่ยนแปลงสำคัญต้องเพิ่มรายการใหม่ ห้ามแก้ประวัติเก่าแบบเงียบ ๆ
+
+## ADR-001 — Single API vocabulary
+
+- **Status:** Accepted
+- **Decision:** ใช้คำว่า `reservations` สำหรับ REST resource และ `reservations` สำหรับตารางฐานข้อมูล ไม่ใช้ `/api/bookings` สลับกัน
+- **Reason:** ลดความสับสนระหว่าง Domain, API, Prisma และ Test
+- **Impact:** Frontend, Backend, QA อ้างอิง `API_CONTRACT.md` v1
+
+## ADR-002 — PostgreSQL is the final overbooking guard
+
+- **Status:** Accepted
+- **Decision:** ใช้ PostgreSQL Exclusion Constraint กับ `room_id` และ `daterange(check_in, check_out, '[)')` โดยยกเว้น `CANCELLED`
+- **Reason:** API availability check อย่างเดียวไม่ป้องกัน concurrent requests ได้
+- **Implementation:** Migration ต้องติดตั้ง `btree_gist`; map SQLSTATE `23P01` เป็น HTTP `409`
+- **Note:** Transaction/row lock เป็นชั้นเสริม ไม่กล่าวอ้างว่าเป็นตัวรับประกันเพียงชั้นเดียว
+
+## ADR-003 — Calendar date vs event timestamp
+
+- **Status:** Accepted
+- **Decision:** `checkIn`/`checkOut` ใช้ SQL `DATE` และ string `YYYY-MM-DD`; event timestamps ใช้ `TIMESTAMPTZ`
+- **Reason:** Stay dates เป็นวันที่ปฏิทิน ไม่ใช่เวลา UTC
+
+## ADR-004 — Money is serialized as decimal strings
+
+- **Status:** Accepted
+- **Decision:** Database ใช้ `NUMERIC`; API serialize เงินเป็น Decimal String เช่น `"1800.00"`
+- **Reason:** หลีกเลี่ยงการพึ่งพา floating-point ในการคำนวณเงิน
+
+## ADR-005 — Keep status domains separate
+
+- **Status:** Accepted
+- **Decision:** แยก Reservation Status, Housekeeping Status และ Operational Status ออกจากกัน
+- **Reason:** ห้องอาจไม่มีการจองแต่ยังสกปรกหรือปิดซ่อมได้
+
+## ADR-006 — Lead owns shared files and integration
+
+- **Status:** Accepted
+- **Decision:** Lead เป็นผู้แก้ `WORKLOG.md`, API Contract, Schema และเป็นผู้ Integrate; Worker เขียนรายงานเฉพาะไฟล์ตนเอง
+- **Reason:** ป้องกันการเขียนไฟล์เดียวกันพร้อมกันและ Contract Drift
+
+## ADR-007 — CSV import records every row outcome
+
+- **Status:** Accepted
+- **Decision:** Preview ก่อน Commit และเก็บผลรายแถว `IMPORTED` หรือ `FAILED` พร้อมเหตุผล
+- **Reason:** ข้อมูล 400 รายการต้องตรวจสอบย้อนหลังได้ ไม่มีแถวหายเงียบ ๆ
+
+## ADR-008 — API Contract r2 (pre-freeze gap fixes)
+
+- **Status:** Accepted (applied during the user-requested document audit on 2026-12-03; Lead re-confirms at Step 1 before Schema/Contract freeze)
+- **Decision:** แก้ `API_CONTRACT.md` เป็น revision `r2` โดยยังใช้ `v1` เพราะยังไม่ Freeze: เพิ่ม `GET /api/reservations/:id`, ตัวกรอง `checkInOn`/`checkOutOn`, `pageSize` สูงสุด 500, response shape ของ endpoint ที่ยังไม่ระบุ, และ error code `ROOM_NOT_BOOKABLE`, `RESERVATION_NOT_EDITABLE`, `IMPORT_BATCH_NOT_FOUND`
+- **Reason:** (1) `PRODUCT.md` ระบุ "ดู" การจอง แต่ไม่มี endpoint ดูรายการเดียว (2) คำขอ "เช็คอินเร็ว" ต้องมีรายการแขกที่มาถึงวันนี้ ซึ่งตัวกรอง `from/to` แบบ overlap ให้ไม่ได้ (3) Room Matrix 30 วันอาจมีการจองเกิน 100 รายการต่อหน้า (4) Frontend ต้องมี shape และ error code ที่ชัดเจน ไม่ต้องเดา
+- **Impact:** Backend, Frontend และ QA ใช้ r2 เป็น baseline เดียวกัน
+
+## ADR-009 — Housekeeping ships with the Core flow
+
+- **Status:** Accepted
+- **Decision:** Housekeeping API และ Housekeeping Board (อย่างน้อยแบบรายการ DIRTY/CLEANING/CLEAN พร้อมปุ่มเปลี่ยนสถานะ) ต้องส่งมอบพร้อม Core Flow แม้ Backlog จัดเป็น P1
+- **Reason:** กติกา Check-in ต้องการห้อง `CLEAN` และ Check-out ทำให้ห้องเป็น `DIRTY` หากไม่มีหน้าจอเปลี่ยนเป็น `CLEAN` พนักงานจะเช็คอินแขกคนถัดไปไม่ได้เลย ส่วนที่ตัดได้คือความสวยงามและ Polling แบบละเอียด ไม่ใช่ตัว workflow
+- **Impact:** `PRODUCT.md` §2 ปรับให้ Housekeeping เป็นข้อบังคับของ MVP; ลำดับการทำงานยังทำหลัง Reservation Flow ได้
+
+## ADR-010 — Early check-out policy (Proposed)
+
+- **Status:** Proposed — รอผู้ใช้/โรงแรมตัดสิน
+- **Problem:** แขกที่เช็คเอาท์ก่อนวันที่จองไว้ ยังคงถือครองห้องตามช่วงเดิมใน Exclusion Constraint (ยกเว้นเฉพาะ `CANCELLED`) และ MVP ห้ามแก้การจองที่ไม่ใช่ `CONFIRMED` ทำให้คืนที่เหลือขายไม่ได้
+- **Options:** (A) ตอน Check-out ก่อนกำหนด ให้ server ตั้ง `checkOut` เป็นวันจริงและคำนวณยอดใหม่ (ต้องยืนยันนโยบายคืนเงิน/ไม่คืนเงินก่อน) (B) คงช่วงเดิมและยอดเดิม แล้วให้ผู้ดูแลจัดการกรณีพิเศษ (C) ยกเว้น `CHECKED_OUT` จาก constraint (ไม่แนะนำ เพราะลดความสามารถตรวจข้อมูลผิด)
+- **MVP assumption until decided:** ใช้ (B) และบันทึกเป็นข้อจำกัดใน README/`PRODUCT.md`
+
+## ADR-012 — Integer primary keys instead of BIGINT
+
+- **Status:** Accepted (applied during database implementation, 2026-12-03)
+- **Decision:** ตารางทั้งหมดใช้ `SERIAL`/`INTEGER` แทน `BIGSERIAL`/`BIGINT` ที่ระบุไว้ใน DDL ฉบับแรกของ `ROADMAP_AND_DB_DESIGN.md` §4.3 (แก้ DDL ในไฟล์นั้นให้ตรงแล้ว)
+- **Reason:** `API_CONTRACT.md` กำหนด `id: number` และ JSON ไม่สามารถบรรจุ JS `BigInt` ได้ หากใช้ BIGINT ทุก layer ต้องแปลง id เองและเสี่ยงพังตอน `JSON.stringify` โรงแรม 30 ห้องไม่มีทางใช้ id เกิน 2^31
+- **Impact:** Schema, migration, seed และ Prisma client ใช้ `Int`; ไม่กระทบ route, field หรือ payload ใด ๆ
+
+## ADR-011 — Scaffolding ownership and Git workflow
+
+- **Status:** Accepted
+- **Decision:** Lead เป็นเจ้าของไฟล์โครงโปรเจกต์และ config (`package.json`, lockfile, `tsconfig*`, `vite.config.*`, `docker-compose.yml`, `.env.example`, `.gitignore`) และเป็นผู้เพิ่ม Dependency ตาม Change Request; ใช้ Git commit ทีละขั้นตาม `ROADMAP_AND_DB_DESIGN.md` §3 (Conventional Commits)
+- **Reason:** ก่อนหน้านี้ไม่มี Agent ใดมีสิทธิ์เขียนไฟล์เหล่านี้ ทำให้ไม่มีใครสร้างโครงโปรเจกต์ได้ และโจทย์กำหนดให้ commit ทีละขั้น
+- **Impact:** แก้ `AGENT_ORCHESTRATOR.md` §5, §6, §11 และ `01-gemini-architect.md`
