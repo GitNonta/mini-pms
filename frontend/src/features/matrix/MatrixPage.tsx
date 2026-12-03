@@ -3,13 +3,19 @@ import { useReservations, useRooms } from '../../api/queries'
 import { EmptyState, ErrorState, LoadingState } from '../../components/states'
 import { addDays, isValidDate, todayAtHotel } from '../../lib/date'
 import { buildDays } from '../../lib/matrix'
+import type { Reservation } from '../../api/types'
+import ReservationDialog from '../reservations/ReservationDialog'
 import RoomMatrix from './RoomMatrix'
+
+type DialogState = { reservation?: Reservation } | null
 
 const RANGES = [7, 14, 30]
 
 export default function MatrixPage() {
   const [from, setFrom] = useState(() => todayAtHotel())
   const [count, setCount] = useState(14)
+  const [dialog, setDialog] = useState<DialogState>(null)
+  const [notice, setNotice] = useState('')
   const validFrom = isValidDate(from) ? from : todayAtHotel()
   const to = addDays(validFrom, count) // exclusive end: the matrix shows nights from..to-1
 
@@ -26,9 +32,22 @@ export default function MatrixPage() {
 
   return (
     <section aria-labelledby="matrix-title">
-      <h1 id="matrix-title" className="mb-4 text-xl font-semibold">
-        ตารางห้องว่าง
-      </h1>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 id="matrix-title" className="text-xl font-semibold">
+          ตารางห้องว่าง
+        </h1>
+        <button
+          type="button"
+          disabled={!roomList}
+          onClick={() => setDialog({})}
+          className="rounded border border-slate-900 bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+        >
+          สร้างการจอง
+        </button>
+      </div>
+      <p aria-live="polite" className="mb-3 min-h-5 text-sm font-medium text-emerald-900">
+        {notice}
+      </p>
 
       <form className="mb-4 flex flex-wrap items-end gap-3" onSubmit={(e) => e.preventDefault()}>
         <div>
@@ -61,8 +80,19 @@ export default function MatrixPage() {
       ) : (
         <>
           {reservationList.length === 0 && <p role="status" className="mb-3 text-sm text-slate-700">ไม่มีการจองในช่วงวันที่นี้ ทุกห้องว่างตามตาราง</p>}
-          <RoomMatrix rooms={roomList} reservations={reservationList} days={buildDays(validFrom, count)} />
+          <RoomMatrix rooms={roomList} reservations={reservationList} days={buildDays(validFrom, count)} onSelect={(reservation) => setDialog({ reservation })} />
         </>
+      )}
+
+      {dialog && roomList && (
+        <ReservationDialog
+          key={dialog.reservation?.id ?? 'new'}
+          reservation={dialog.reservation}
+          rooms={roomList}
+          defaults={{ checkIn: todayAtHotel() }}
+          onClose={() => setDialog(null)}
+          onSaved={setNotice}
+        />
       )}
     </section>
   )

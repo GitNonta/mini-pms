@@ -40,23 +40,26 @@ function RoomHeader({ room }: { room: Room }) {
   )
 }
 
-function BookedCell({ reservation, span, continuesBefore, continuesAfter }: { reservation: Reservation; span: number; continuesBefore: boolean; continuesAfter: boolean }) {
+function BookedCell({ reservation, span, continuesBefore, continuesAfter, onSelect }: { reservation: Reservation; span: number; continuesBefore: boolean; continuesAfter: boolean; onSelect: (r: Reservation) => void }) {
   if (reservation.status === 'CANCELLED') return null
   const label = RESERVATION_LABEL[reservation.status]
   return (
     <td colSpan={span} className="border-b border-slate-200 p-0.5 align-top">
-      <div
+      <button
+        type="button"
+        onClick={() => onSelect(reservation)}
+        aria-label={`ห้อง ${reservation.room.roomNumber} ${reservation.guestName} ${label} เข้าพัก ${reservation.checkIn} ออก ${reservation.checkOut} เปิดรายละเอียด`}
         title={`${reservation.guestName} · ${reservation.checkIn} → ${reservation.checkOut} · ${label}`}
-        className={`h-full min-h-11 overflow-hidden border-l-4 px-2 py-1 text-xs ${BOOKED_STYLE[reservation.status]} ${continuesBefore ? 'rounded-l-none' : 'rounded-l'} ${continuesAfter ? 'rounded-r-none' : 'rounded-r'}`}
+        className={`block h-full min-h-11 w-full overflow-hidden border-l-4 px-2 py-1 text-left text-xs hover:brightness-95 focus-visible:outline-2 focus-visible:outline-slate-900 ${BOOKED_STYLE[reservation.status]} ${continuesBefore ? 'rounded-l-none' : 'rounded-l'} ${continuesAfter ? 'rounded-r-none' : 'rounded-r'}`}
       >
         <span className="block truncate font-medium">{continuesBefore ? '◂ ' : ''}{reservation.guestName}{continuesAfter ? ' ▸' : ''}</span>
         <span className="block truncate">{label}</span>
-      </div>
+      </button>
     </td>
   )
 }
 
-export default function RoomMatrix({ rooms, reservations, days }: { rooms: Room[]; reservations: Reservation[]; days: string[] }) {
+export default function RoomMatrix({ rooms, reservations, days, onSelect }: { rooms: Room[]; reservations: Reservation[]; days: string[]; onSelect: (r: Reservation) => void }) {
   const groups = groupRooms(rooms)
   const byRoom = indexByRoom(reservations)
   const colCount = days.length + 1
@@ -98,7 +101,7 @@ export default function RoomMatrix({ rooms, reservations, days }: { rooms: Room[
                       <span aria-hidden="true">·</span>
                     </td>
                   ) : (
-                    <BookedCell key={`${seg.reservation.id}-${seg.span}`} {...seg} />
+                    <BookedCell key={`${seg.reservation.id}-${seg.span}`} {...seg} onSelect={onSelect} />
                   ),
                 )}
               </tr>
