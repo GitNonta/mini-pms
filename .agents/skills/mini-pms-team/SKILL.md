@@ -75,13 +75,14 @@ Model providers are interchangeable. A role is defined by deliverables and file 
 - Each worker writes its own `.agent-reports/<agent>.md` only.
 - Prefer separate branches/worktrees. If unavailable, serialize conflicting work and exchange patches.
 - Workers cannot mark tasks `DONE`; use `REVIEW` until Lead integrates and verifies.
+- Every change is made by a sub-agent that stays inside the owner's write paths; sub-agents never open PRs or mark tasks `DONE`.
 
 ## 7. Workflow
 
 1. **Recon:** inspect repository, baseline, package manager and Git status.
 2. **Freeze:** Lead approves Schema and `API_CONTRACT.md` before parallel implementation.
 3. **Delegate:** each task includes scope, write paths, dependencies, acceptance criteria, test command and handoff requirement.
-4. **Implement:** small diffs, no speculative scope, no unapproved dependency or framework changes.
+4. **Implement:** small diffs, no speculative scope, no unapproved dependency or framework changes. Delegate each change to a sub-agent (see `AGENTS.md`, "Sub-agent delegation"); the orchestrator reviews the diff and runs the verification.
 5. **Handoff:** update your unique report with files, decisions, tests, limitations, risks and branch/PR URL. Push your branch `agent/<role>/<task-id>-<slug>` to `origin` and open a PR into `main` for review (see `AGENTS.md`, "Git and pull request workflow"). Never push to `main` or merge your own PR.
 6. **Integrate:** Lead reviews the PR and merges; resolve conflicts deliberately.
 7. **Verify:** run actual tests/build/migrations and acceptance criteria.

@@ -27,3 +27,15 @@ When your work is finished, **always open a Pull Request for review first. Never
 6. PR body must contain: task ID, scope completed, files changed, tests run (command and result), tests not run, risks and blockers, link to your report. Do not claim anything passed that you did not run.
 7. Set your status to `REVIEW` and stop. The Lead reviews, merges and updates `WORKLOG.md`. Only after the Lead merges and verifies may the task become `DONE`.
 8. Review feedback is handled by new commits on the same branch, not by a new PR or a force-push.
+
+## Sub-agent delegation (mandatory, set by the user)
+
+To finish work faster, **every change must be made through a sub-agent**, whichever AI model or agent runtime you are.
+
+1. The session you are talking to is the orchestrator. Before any edit, create, delete, refactor, test run, or other action that changes files or runs project commands, hand it to a sub-agent (Claude Code: the Agent tool; other runtimes: their equivalent) instead of doing it yourself. Reading, planning, briefing, reviewing results and answering the user stay with the orchestrator.
+2. Brief each sub-agent like a peer that knows nothing else: the goal, the exact files it may write (inside your own write paths), the files it must not touch, the contract/ADR sections to follow, the command that verifies the work, and what to report back.
+3. Split independent work across several sub-agents and run them in parallel. Never give two sub-agents overlapping files, and never let one touch someone else's uncommitted changes (check `git status` first).
+4. Sub-agents inherit every rule in this file: file ownership, no secrets, no real guest data, no invented routes or fields. A sub-agent never opens or merges a PR and never marks a task `DONE`; the orchestrator pushes the branch and opens the PR.
+5. The orchestrator verifies. Read the diff (`git diff`), run the verification commands yourself, and report only what you observed. A sub-agent saying "success" is not evidence.
+6. In your report (`AGENT_REPORT_TEMPLATE.md`, "Sub-agents used"), list which sub-agent did what, one line each.
+7. If the runtime has no sub-agent mechanism, say so in your report and do the work directly. Do not block.
