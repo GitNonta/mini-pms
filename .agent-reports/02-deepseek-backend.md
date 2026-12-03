@@ -128,3 +128,143 @@ The check is an untracked throwaway (`.tmp-e2e/preview-status-check.ts`); it sta
 
 - `GET /api/imports/:batchId` audit rows still omit `status`; only preview was in scope.
 - `status` is what the file says, not a server validation result: a `CANCELLED` row is valid and occupies no inventory, and `CHECKED_IN` / `CHECKED_OUT` rows import as-is without replaying historical housekeeping.
+
+---
+
+## Follow-up `be-02` — QA defects DEFECT-01/02/03 (2026-12-03)
+
+- **Task:** fix the three reproducible backend defects in `.agent-reports/04-glm-qa.md` without changing the frozen contract, Schema or QA-owned tests.
+- **Status:** `REVIEW`
+- **Branch:** `agent/backend/be-02-qa-defects` (based on `origin/main` `24fba7f`)
+- **PR:** https://github.com/GitNonta/mini-pms/pull/21
+
+### Files changed
+
+- `backend/src/routes/room-types.ts` — DEFECT-01: dropped the extra `decimalString.parse(patch.basePrice)` that threw on an omitted `basePrice`; `updateRoomTypeBody` already validates it as `decimalString.optional()`. Name-only PATCH now returns `200` with the stored price (`API_CONTRACT.md` §4.2 "name and/or basePrice").
+- `backend/src/reservations.ts` — DEFECT-02: `PATCH /api/reservations/:id` no longer re-snapshots the price on every edit. The existing room type is loaded with the reservation and `nightlyRate` is carried over from the booked snapshot; only a move to a room of a **different room type** re-prices from the current base price. `totalAmount` is still recalculated from the preserved rate × new nights.
+- `backend/src/reservations.ts` — DEFECT-03: the `CHECKED_IN` readiness guard now also rejects `!existing.room.isActive`, so a deactivated room returns `409 ROOM_NOT_READY` even when `operationalStatus: ACTIVE` and `housekeepingStatus: CLEAN`.
+- Not touched: `API_CONTRACT.md`, `DECISIONS.md`, `WORKLOG.md`, `backend/prisma/**`, `backend/tests/**`, `frontend/**`.
+
+### Decision for the Lead to record in `DECISIONS.md`
+
+Price snapshot on edit: keep the rate that was booked at creation and re-price only when the room type changes. `API_CONTRACT.md` §4.8 says "recalculate nights and total" but not "re-read the base price", and the snapshot invariant (PRODUCT Story 2, `AGENT_ORCHESTRATOR.md` §4.2) requires a later rate change not to alter an existing booking. Changing rooms within the same type therefore keeps the old rate; moving to another type takes that type's current rate. No contract text change is strictly required, but the rule is worth recording.
+
+### Tests executed (all against PostgreSQL `pms_test`)
+
+| Command (in `backend/`) | Result | Evidence |
+|---|---|---|
+| `npx tsc --noEmit` | PASS | exit 0 |
+| `TEST_DATABASE_URL=<pms_test> npx tsx --test --test-concurrency=1 tests/reservations-pricing.test.ts tests/availability-concurrency.test.ts tests/lifecycle-housekeeping-csv.test.ts` | PASS | 56 pass / 0 fail, 15 suites, 10.15s; exit 0 (was 53 pass / 3 fail before the fixes) |
+
+The QA files are still untracked in this working tree; they were run read-only and were not committed or edited.
+
+### Tests not executed
+
+- No new tests were added: `backend/tests/**` is QA-owned and untracked here. The three failing QA tests are the regression coverage for these fixes.
+- The dev server on `:4000` was not restarted.
+
+### Known limitations / risks
+
+- `details` on `ROOM_NOT_READY` still reports `roomNumber`, `housekeepingStatus` and `operationalStatus` only (per §4.9); an inactive room shows `operationalStatus: "ACTIVE"`, so `isActive` was added to the guard but not to the error details. Tell me if the frontend needs it there.
+- The room-type comparison uses the existing reservation's `roomTypeId`; a reservation whose type was repriced after booking keeps its snapshot, which is the intended behaviour.
+
+---
+
+## Browser + accessibility verification (2026-12-03)
+
+- **Status:** `REVIEW` (findings for the Frontend owner; no frontend file was edited by this session)
+- **Environment:** dev backend on `:4000` (database `pms`, 30 seeded rooms + 1 existing reservation), Vite on `:5173`, real Chrome via `playwright-core` (`channel: "chrome"`), viewport 1440×900.
+- **Tooling:** playwright-core 1.65 + axe-core 4.10.2 (WCAG 2.0/2.1/2.2 A+AA rule tags). pa11y was **not** run (not installed; axe covers the automated rule set it would check). No real screen reader (NVDA/VoiceOver) was run — the CDP accessibility tree is a proxy only.
+
+### Result per route
+
+| Route | Renders | axe violations | Notes |
+|---|---|---|---|
+| `/` (matrix) | yes, `h1` "ตารางห้องว่าง" | `color-contrast` (serious) ×27 nodes | no other rule violated |
+| `/today` | yes, `h1` "แขกมาถึงและออกวันนี้" | `color-contrast` ×5 | |
+| `/housekeeping` | yes, `h1` "งานแม่บ้าน" | `color-contrast` ×68 | most are room sub-labels |
+| `/import` | yes, `h1` "นำเข้าการจองจาก CSV" | `color-contrast` ×3 | all three are shell text |
+
+- Single root cause: the design token `--color-ink-mute: #8a91a0` (`frontend/src/index.css:12`) gives **3.16:1 on white** and **2.95:1 on the canvas `#f6f7f9`**, below the 4.5:1 AA threshold for the 10–12px text it is used on (MVP badge, hotel-time labels, hints, room sub-labels). Darkening the token (≈`#6a7280` reaches ≈4.6:1) fixes all four routes at once, but it is a visual change and belongs to the Frontend owner.
+- Dialog (`สร้างการจอง`): axe **0 violations**; native `<dialog>` opens with focus on `#rf-roomId`, 6 Tabs stay inside, `Escape` closes, focus returns to the trigger.
+- Keyboard: first Tab lands on the skip link "ข้ามไปยังเนื้อหา" and it is visible on focus; Enter moves to `#main` (`location.hash === "#main"`). The next 10 stops run toolbar → matrix cells → booked cell, each with a 2px focus outline, except one date-input stop that reported `outline: none` (worth a manual keyboard pass).
+- Client validation: empty submit shows the alert "ข้อมูลไม่ครบถ้วน…" and moves focus to `#rf-roomId`.
+- Real `409`: booking room 101 for 2026-12-03..05 (already `CHECKED_IN` 12-03..07) returned `409 RESERVATION_CONFLICT`; the dialog showed the Thai conflict message, moved focus to the alert, and kept the typed values.
+- Accessibility tree: `main`, `navigation` ("เมนูหลัก"), `complementary` and `banner` present on every route; **no** unnamed button/link/textbox/combobox; heading order is `h1 → h2` on all routes.
+- Console: one `404` — `/favicon.ico` (no icon is declared in `frontend/index.html`). The `409` console entry is the intentional conflict test above.
+
+### CSV import end-to-end through the UI
+
+| Step | Observed |
+|---|---|
+| Preview `samples/reservations-template.csv` | `200`, batch 4, 9 rows: 4 `VALID`, 5 `INVALID` (rows 5 `ROOM_NOT_FOUND`, 6 blank guest, 7 reversed dates, 9 in-file overlap, 10 bad date format) — exactly what the sample comments promise |
+| Commit | `200`, `importedRows: 4`, `failedRows: 0`, every row `IMPORTED` or `INVALID` |
+| Result screen | "สำเร็จ 4 แถว ไม่สำเร็จ 0 แถว", table shows every row with reason text |
+| `GET /api/imports/4` | `200`, batch `COMMITTED`, per-row `reservationId` present |
+| Cleanup | reservations 55–58 created by this run were set to `CANCELLED` via the API so the dev inventory is free again; the batch and its audit rows remain |
+
+Artifacts (all untracked throwaways): `.tmp-e2e/a11y-audit.js`, `.tmp-e2e/a11y-report.json`, `.tmp-e2e/shots/a11y/*.png`.
+
+## Change request for the Lead — commit and audit response shapes (contract §4.12)
+
+`API_CONTRACT.md` §4.12 documents Preview with a JSON example but only describes commit/`GET` in prose, so `frontend/src/api/types.ts` says in a comment that its shapes were "taken from `backend/src/routes/imports.ts`". Proposed text to add after the commit bullet list:
+
+~~~~markdown
+Success `200`:
+
+```json
+{
+  "data": {
+    "batchId": 12,
+    "fileName": "reservations.csv",
+    "status": "COMMITTED",
+    "totalRows": 400,
+    "importedRows": 390,
+    "failedRows": 10,
+    "rows": [
+      { "rowNumber": 2, "result": "IMPORTED", "errors": [] },
+      { "rowNumber": 3, "result": "FAILED", "errors": ["RESERVATION_CONFLICT"] }
+    ]
+  }
+}
+```
+
+`status` is `"COMMITTED"`; `rows[].result` is `IMPORTED` or `FAILED`; `errors` holds error codes (`RESERVATION_CONFLICT`, `ROOM_NOT_FOUND`, `INTERNAL_ERROR`).
+~~~~
+
+and for the audit endpoint:
+
+~~~~markdown
+Success `200`:
+
+```json
+{
+  "data": {
+    "batchId": 12,
+    "fileName": "reservations.csv",
+    "status": "PREVIEWED",
+    "totalRows": 400,
+    "importedRows": 0,
+    "failedRows": 0,
+    "createdAt": "2026-12-03T09:15:00.000Z",
+    "committedAt": null,
+    "rows": [
+      { "rowNumber": 2, "result": "VALID", "errors": [], "message": null, "reservationId": null },
+      { "rowNumber": 3, "result": "INVALID", "errors": ["ROOM_NOT_FOUND"], "message": "Unknown room number \"999\".", "reservationId": null }
+    ]
+  }
+}
+```
+
+- `status` is `PREVIEWED` or `COMMITTED`; `rows[].result` is `VALID`, `INVALID`, `IMPORTED` or `FAILED`.
+- `rows[].message` is nullable English server text; `rows[].reservationId` is `null` until the row is `IMPORTED`.
+- `createdAt` / `committedAt` are ISO 8601 UTC; `committedAt` is `null` before commit.
+~~~~
+
+Error codes on these endpoints (verified in `backend/src/routes/imports.ts` and `backend/src/api-error.ts`): `400 VALIDATION_ERROR` (missing `file` field, empty CSV, missing required columns with `details.missing`, no data rows), `413 FILE_TOO_LARGE` (over 2 MB), `415 UNSUPPORTED_FILE_TYPE`, `404 IMPORT_BATCH_NOT_FOUND`, `409 IMPORT_BATCH_ALREADY_COMMITTED`.
+
+This is Lead-owned; the shapes above are copied from the running handler and the live responses seen in the browser above. PR #20 additionally proposes `rows[].status` on the Preview payload.
+
+## Working-tree check for the frontend hand-off claim
+
+No frontend file is uncommitted: `git status` shows a clean `frontend/**`, and `PageHeader.tsx`, `icons.tsx` and `CreateBooking.tsx` are already committed in `c12bb86` ("feat: redesign the app shell and shared UI primitives", merged through PR #19). `git diff origin/main -- frontend` is empty, so there is no lost UI work waiting for a PR. What is still untracked: `docs/screenshots/2026-12-03/`, `.mcp.json`, `backend/tests/`, `.agent-reports/04-glm-qa.md`, `.tmp-e2e/`; `backend/package.json` is modified with QA's `test` script (not this session's change).
