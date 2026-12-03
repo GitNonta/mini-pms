@@ -82,3 +82,42 @@ Smoke coverage (all against the real PostgreSQL constraint set): 3 room types an
 - Lead: review PR #2 and the change requests, merge after PR #1, update `WORKLOG.md` Step 2.
 - QA (GLM): build `backend/tests/**` from the smoke coverage and add the 400-row CSV and concurrency-in-parallel cases.
 - Frontend (Claude): consume `GET /api/rooms/available`, `GET /api/reservations`, and the housekeeping board; follow `meta.totalPages`.
+
+---
+
+## Follow-up `be-02` — QA defects DEFECT-01/02/03 (2026-12-03)
+
+- **Task:** fix the three reproducible backend defects in `.agent-reports/04-glm-qa.md` without changing the frozen contract, Schema or QA-owned tests.
+- **Status:** `REVIEW`
+- **Branch:** `agent/backend/be-02-qa-defects` (based on `origin/main` `24fba7f`)
+- **PR:** https://github.com/GitNonta/mini-pms/pull/21
+
+### Files changed
+
+- `backend/src/routes/room-types.ts` — DEFECT-01: dropped the extra `decimalString.parse(patch.basePrice)` that threw on an omitted `basePrice`; `updateRoomTypeBody` already validates it as `decimalString.optional()`. Name-only PATCH now returns `200` with the stored price (`API_CONTRACT.md` §4.2 "name and/or basePrice").
+- `backend/src/reservations.ts` — DEFECT-02: `PATCH /api/reservations/:id` no longer re-snapshots the price on every edit. The existing room type is loaded with the reservation and `nightlyRate` is carried over from the booked snapshot; only a move to a room of a **different room type** re-prices from the current base price. `totalAmount` is still recalculated from the preserved rate × new nights.
+- `backend/src/reservations.ts` — DEFECT-03: the `CHECKED_IN` readiness guard now also rejects `!existing.room.isActive`, so a deactivated room returns `409 ROOM_NOT_READY` even when `operationalStatus: ACTIVE` and `housekeepingStatus: CLEAN`.
+- Not touched: `API_CONTRACT.md`, `DECISIONS.md`, `WORKLOG.md`, `backend/prisma/**`, `backend/tests/**`, `frontend/**`.
+
+### Decision for the Lead to record in `DECISIONS.md`
+
+Price snapshot on edit: keep the rate that was booked at creation and re-price only when the room type changes. `API_CONTRACT.md` §4.8 says "recalculate nights and total" but not "re-read the base price", and the snapshot invariant (PRODUCT Story 2, `AGENT_ORCHESTRATOR.md` §4.2) requires a later rate change not to alter an existing booking. Changing rooms within the same type therefore keeps the old rate; moving to another type takes that type's current rate. No contract text change is strictly required, but the rule is worth recording.
+
+### Tests executed (all against PostgreSQL `pms_test`)
+
+| Command (in `backend/`) | Result | Evidence |
+|---|---|---|
+| `npx tsc --noEmit` | PASS | exit 0 |
+| `TEST_DATABASE_URL=<pms_test> npx tsx --test --test-concurrency=1 tests/reservations-pricing.test.ts tests/availability-concurrency.test.ts tests/lifecycle-housekeeping-csv.test.ts` | PASS | 56 pass / 0 fail, 15 suites, 10.15s; exit 0 (was 53 pass / 3 fail before the fixes) |
+
+The QA files are still untracked in this working tree; they were run read-only and were not committed or edited.
+
+### Tests not executed
+
+- No new tests were added: `backend/tests/**` is QA-owned and untracked here. The three failing QA tests are the regression coverage for these fixes.
+- The dev server on `:4000` was not restarted.
+
+### Known limitations / risks
+
+- `details` on `ROOM_NOT_READY` still reports `roomNumber`, `housekeepingStatus` and `operationalStatus` only (per §4.9); an inactive room shows `operationalStatus: "ACTIVE"`, so `isActive` was added to the guard but not to the error details. Tell me if the frontend needs it there.
+- The room-type comparison uses the existing reservation's `roomTypeId`; a reservation whose type was repriced after booking keeps its snapshot, which is the intended behaviour.
