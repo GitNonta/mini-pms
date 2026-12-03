@@ -45,45 +45,44 @@ export default function PreviewStep({ preview, onCommitted, onAlreadyCommitted, 
   const notFound = error instanceof ApiError && error.code === 'IMPORT_BATCH_NOT_FOUND'
 
   return (
-    <section aria-labelledby="preview-title">
-      <h2 id="preview-title" ref={heading} tabIndex={-1} className="mb-2 text-lg font-semibold">
+    <section aria-labelledby="preview-title" className="card p-4 lg:p-5">
+      <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand-dark">
+        ขั้นที่ 2
+      </span>
+      <h2 id="preview-title" ref={heading} tabIndex={-1} className="mb-3 mt-2 text-lg font-semibold tracking-tight">
         ขั้นที่ 2: ตรวจสอบก่อนนำเข้า
       </h2>
-      <dl className="mb-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
-        <dt className="text-slate-600">ไฟล์</dt>
+
+      <dl className="mb-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 rounded-lg border border-line bg-sheet p-3.5 text-[13px]">
+        <dt className="text-ink-mute">ไฟล์</dt>
         <dd className="font-medium">{preview.fileName}</dd>
-        <dt className="text-slate-600">ทั้งหมด</dt>
+        <dt className="text-ink-mute">ทั้งหมด</dt>
         <dd>{preview.totalRows} แถว</dd>
-        <dt className="text-slate-600">ผ่าน (VALID)</dt>
-        <dd>{preview.validRows} แถว</dd>
-        <dt className="text-slate-600">ไม่ผ่าน (INVALID)</dt>
-        <dd>{preview.invalidRows} แถว</dd>
+        <dt className="text-ink-mute">ผ่าน (VALID)</dt>
+        <dd className="font-medium text-ok">{preview.validRows} แถว</dd>
+        <dt className="text-ink-mute">ไม่ผ่าน (INVALID)</dt>
+        <dd className="font-medium text-danger">{preview.invalidRows} แถว</dd>
       </dl>
-      <p className="mb-3 text-sm text-slate-700">แถวที่ไม่ผ่านจะไม่ถูกนำเข้า ระบบตรวจห้องว่างอีกครั้งตอนยืนยัน</p>
+      <p className="mb-3 text-[13px] text-ink-soft">แถวที่ไม่ผ่านจะไม่ถูกนำเข้า ระบบตรวจห้องว่างอีกครั้งตอนยืนยัน</p>
 
       <RowsTable rows={preview.rows} caption={`ผลตรวจสอบทุกแถวของไฟล์ ${preview.fileName}`} />
 
       {error != null && (
-        <p role="alert" className="mt-4 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+        <p role="alert" className="mt-4 rounded-lg border border-danger/25 bg-danger-soft p-3 text-sm text-danger">
           {describeError(error)}
           {notFound && ' กรุณาเลือกไฟล์ใหม่'}
         </p>
       )}
 
-      <div className="mt-4 flex flex-wrap gap-3">
-        <button
-          type="button"
-          onClick={() => void commit()}
-          disabled={noRows || mutation.isPending}
-          className="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-        >
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" onClick={() => void commit()} disabled={noRows || mutation.isPending} className="btn btn-primary">
           {mutation.isPending ? 'กำลังนำเข้า…' : `ยืนยันนำเข้า ${preview.validRows} แถวที่ผ่าน`}
         </button>
-        <button type="button" onClick={onReset} className="rounded border border-slate-400 px-4 py-2 text-sm font-medium hover:bg-slate-100">
+        <button type="button" onClick={onReset} className="btn btn-quiet">
           ยกเลิก / เลือกไฟล์ใหม่
         </button>
       </div>
-      {noRows && <p className="mt-2 text-sm text-slate-600">ไม่มีแถวที่ผ่าน จึงยืนยันนำเข้าไม่ได้</p>}
+      {noRows && <p className="mt-2 text-[13px] text-ink-mute">ไม่มีแถวที่ผ่าน จึงยืนยันนำเข้าไม่ได้</p>}
     </section>
   )
 }

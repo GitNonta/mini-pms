@@ -6,22 +6,20 @@ import { formatTHB, multiplyDecimal } from '../../lib/money'
 import { groupRooms } from '../../lib/matrix'
 import type { FormErrors, FormValues } from '../../lib/reservationForm'
 
-const INPUT = 'mt-1 w-full rounded border bg-white px-2 py-1.5'
-
 function Field({ id, label, error, hint, children }: { id: string; label: string; error?: string; hint?: string; children: ReactNode }) {
   return (
     <div>
-      <label htmlFor={id} className="block text-sm font-medium">
+      <label htmlFor={id} className="block text-[12.5px] font-medium text-ink-soft">
         {label}
       </label>
       {children}
       {hint && !error && (
-        <p id={`${id}-hint`} className="mt-1 text-xs text-slate-600">
+        <p id={`${id}-hint`} className="mt-1 text-[11px] text-ink-mute">
           {hint}
         </p>
       )}
       {error && (
-        <p id={`${id}-error`} className="mt-1 text-sm font-medium text-red-800">
+        <p id={`${id}-error`} className="mt-1 text-[12px] font-medium text-danger">
           {error}
         </p>
       )}
@@ -54,7 +52,7 @@ export default function ReservationForm({ values, errors, rooms, onChange }: Pro
           aria-invalid={errors[field] ? true : undefined}
           aria-describedby={describedBy(id, errors[field], opts.hint)}
           onChange={(e) => onChange(field, e.target.value)}
-          className={`${INPUT} ${errors[field] ? 'border-red-700' : 'border-slate-400'}`}
+          className={`field mt-1.5 ${errors[field] ? 'field-invalid' : ''}`}
         />
       </Field>
     )
@@ -75,7 +73,7 @@ export default function ReservationForm({ values, errors, rooms, onChange }: Pro
             aria-invalid={errors.roomId ? true : undefined}
             aria-describedby={describedBy('rf-roomId', errors.roomId)}
             onChange={(e) => onChange('roomId', e.target.value)}
-            className={`${INPUT} ${errors.roomId ? 'border-red-700' : 'border-slate-400'}`}
+            className={`field mt-1.5 ${errors.roomId ? 'field-invalid' : ''}`}
           >
             <option value="">เลือกห้อง</option>
             {groupRooms(rooms).map((g) => (
@@ -96,14 +94,26 @@ export default function ReservationForm({ values, errors, rooms, onChange }: Pro
       {text('checkIn', 'วันเช็คอิน', { type: 'date', required: true })}
       {text('checkOut', 'วันเช็คเอาท์', { type: 'date', required: true, hint: 'วันเช็คเอาท์ไม่นับเป็นคืนเข้าพัก' })}
       {text('guestCount', 'จำนวนผู้เข้าพัก', { type: 'number', required: true })}
-      <div className="rounded border border-slate-200 bg-slate-50 p-3 text-sm" aria-live="polite">
-        <p className="font-medium">จำนวนคืน: {nights > 0 ? nights : '-'}</p>
-        <p>ยอดประมาณการ: {estimate ? formatTHB(estimate) : '-'}</p>
-        <p className="mt-1 text-xs text-slate-600">ประมาณจากราคามาตรฐานของห้อง เซิร์ฟเวอร์เป็นผู้คำนวณยอดจริงเมื่อบันทึก</p>
+      <div className="rounded-lg border border-line bg-sheet p-3.5 text-[13px]" aria-live="polite">
+        <p className="font-medium text-ink-soft">
+          {`จำนวนคืน: ${nights > 0 ? nights : '-'}`}
+        </p>
+        <p className="mt-1 font-medium text-ink">
+          {`ยอดประมาณการ: ${estimate ? formatTHB(estimate) : '-'}`}
+        </p>
+        <p className="mt-2 text-[11px] leading-relaxed text-ink-mute">
+          ประมาณจากราคามาตรฐานของห้อง เซิร์ฟเวอร์เป็นผู้คำนวณยอดจริงเมื่อบันทึก
+        </p>
       </div>
       <div className="sm:col-span-2">
         <Field id="rf-notes" label="หมายเหตุ" error={errors.notes}>
-          <textarea id="rf-notes" rows={2} value={values.notes} onChange={(e) => onChange('notes', e.target.value)} className={`${INPUT} border-slate-400`} />
+          <textarea
+            id="rf-notes"
+            rows={2}
+            value={values.notes}
+            onChange={(e) => onChange('notes', e.target.value)}
+            className={`field mt-1.5 ${errors.notes ? 'field-invalid' : ''}`}
+          />
         </Field>
       </div>
     </div>

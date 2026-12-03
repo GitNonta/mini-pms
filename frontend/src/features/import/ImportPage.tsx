@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import type { ImportBatch, ImportCommit, ImportPreview } from '../../api/types'
+import PageHeader from '../../components/PageHeader'
+import { UploadIcon } from '../../components/icons'
 import PreviewStep from './PreviewStep'
 import ResultStep from './ResultStep'
 import UploadStep from './UploadStep'
@@ -19,11 +21,13 @@ export default function ImportPage() {
 
   return (
     <section aria-labelledby="import-title">
-      <h1 id="import-title" className="mb-1 text-xl font-semibold">
-        นำเข้าการจองจาก CSV
-      </h1>
-      <p className="mb-4 text-sm text-slate-600">อัปโหลด ตรวจสอบทุกแถว แล้วจึงยืนยันนำเข้า</p>
-      <p aria-live="polite" className="mb-3 min-h-5 text-sm font-medium text-emerald-900">
+      <PageHeader
+        id="import-title"
+        title="นำเข้าการจองจาก CSV"
+        subtitle="อัปโหลด ตรวจสอบทุกแถว แล้วจึงยืนยันนำเข้า"
+        icon={<UploadIcon size={20} />}
+      />
+      <p aria-live="polite" className="mb-3 min-h-5 text-sm font-medium text-ok">
         {notice}
       </p>
 

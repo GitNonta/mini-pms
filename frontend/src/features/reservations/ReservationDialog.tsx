@@ -16,27 +16,25 @@ interface Props {
   onSaved: (message: string) => void
 }
 
-const BTN = 'rounded border px-4 py-2 text-sm font-medium'
-
 function Details({ r }: { r: Reservation }) {
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded border border-slate-200 bg-slate-50 p-3 text-sm">
-      <dt className="text-slate-600">รหัสการจอง</dt>
-      <dd>{r.reservationCode}</dd>
-      <dt className="text-slate-600">สถานะ</dt>
+    <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 rounded-lg border border-line bg-sheet p-3.5 text-[13px]">
+      <dt className="text-ink-mute">รหัสการจอง</dt>
+      <dd className="font-mono text-[12px]">{r.reservationCode}</dd>
+      <dt className="text-ink-mute">สถานะ</dt>
       <dd>{RESERVATION_LABEL[r.status]}</dd>
-      <dt className="text-slate-600">ห้อง</dt>
+      <dt className="text-ink-mute">ห้อง</dt>
       <dd>
         {r.room.roomNumber} ({r.room.roomType})
       </dd>
-      <dt className="text-slate-600">เข้าพัก</dt>
+      <dt className="text-ink-mute">เข้าพัก</dt>
       <dd>
         {formatDate(r.checkIn)} – {formatDate(r.checkOut)} ({r.nights} คืน)
       </dd>
-      <dt className="text-slate-600">ราคาต่อคืน</dt>
+      <dt className="text-ink-mute">ราคาต่อคืน</dt>
       <dd>{formatTHB(r.nightlyRate)}</dd>
-      <dt className="text-slate-600">ยอดรวม</dt>
-      <dd className="font-medium">{formatTHB(r.totalAmount)}</dd>
+      <dt className="text-ink-mute">ยอดรวม</dt>
+      <dd className="font-semibold">{formatTHB(r.totalAmount)}</dd>
     </dl>
   )
 }
@@ -109,18 +107,26 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
       ref={dialogRef}
       aria-labelledby="rd-title"
       onClose={onClose}
-      className="m-auto w-[min(42rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto rounded border border-slate-300 bg-white p-0 text-slate-900 backdrop:bg-slate-900/50"
+      className="m-auto w-[min(42rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto rounded-[20px] border border-line bg-surface p-0 text-ink shadow-sheet backdrop:bg-ink/45 backdrop:backdrop-blur-[2px]"
     >
-      <form onSubmit={submit} noValidate className="space-y-4 p-5">
-        <h2 id="rd-title" className="text-lg font-semibold">
-          {title}
-        </h2>
+      <form onSubmit={submit} noValidate className="space-y-4 p-5 sm:p-6">
+        <div>
+          <p className="section-label">การจอง</p>
+          <h2 id="rd-title" className="mt-1 text-xl font-semibold tracking-tight">
+            {title}
+          </h2>
+        </div>
 
         {reservation && <Details r={reservation} />}
 
         {serverError != null && (
-          <div ref={alertRef} role="alert" tabIndex={-1} className="rounded border border-red-400 bg-red-50 p-3 text-sm text-red-900">
-            <p className="font-medium">{describeError(serverError)}</p>
+          <div
+            ref={alertRef}
+            role="alert"
+            tabIndex={-1}
+            className="rounded-lg border border-danger/25 bg-danger-soft p-3.5 text-sm text-danger"
+          >
+            <p className="font-semibold">{describeError(serverError)}</p>
             {!confirmingCancel && editable && <p className="mt-1">ข้อมูลที่กรอกยังอยู่ครบ แก้ไขแล้วกดบันทึกอีกครั้ง</p>}
           </div>
         )}
@@ -128,41 +134,41 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
         {editable ? (
           <>
             {Object.values(errors).some(Boolean) && (
-              <p role="alert" className="rounded border border-red-400 bg-red-50 p-3 text-sm font-medium text-red-900">
+              <p role="alert" className="rounded-lg border border-danger/25 bg-danger-soft p-3 text-sm font-medium text-danger">
                 ข้อมูลไม่ครบถ้วน กรุณาแก้ไขช่องที่มีข้อความสีแดง
               </p>
             )}
             <ReservationForm values={values} errors={errors} rooms={rooms} onChange={change} />
           </>
         ) : (
-          <p className="text-sm text-slate-700">แก้ไขได้เฉพาะการจองที่ยังเป็น “จองแล้ว”</p>
+          <p className="text-sm text-ink-soft">แก้ไขได้เฉพาะการจองที่ยังเป็น “จองแล้ว”</p>
         )}
 
         {confirmingCancel && reservation && (
-          <div role="group" aria-label="ยืนยันการยกเลิก" className="rounded border border-amber-500 bg-amber-50 p-3 text-sm">
-            <p className="font-medium">ยกเลิกการจองของ {reservation.guestName} ใช่หรือไม่? ห้องจะว่างสำหรับช่วงวันนี้ทันที</p>
-            <div className="mt-2 flex gap-2">
-              <button type="button" disabled={busy} onClick={cancelReservation} className={`${BTN} border-red-800 bg-red-800 text-white`}>
+          <div role="group" aria-label="ยืนยันการยกเลิก" className="rounded-lg border border-warn/30 bg-warn-soft p-3.5 text-sm">
+            <p className="font-semibold text-warn">ยกเลิกการจองของ {reservation.guestName} ใช่หรือไม่? ห้องจะว่างสำหรับช่วงวันนี้ทันที</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" disabled={busy} onClick={cancelReservation} className="btn border-danger bg-danger text-white hover:brightness-95">
                 ยืนยันยกเลิกการจอง
               </button>
-              <button type="button" onClick={() => setConfirmingCancel(false)} className={`${BTN} border-slate-400 bg-white`}>
+              <button type="button" onClick={() => setConfirmingCancel(false)} className="btn btn-quiet">
                 ไม่ยกเลิก
               </button>
             </div>
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-4">
+        <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
           {editable && (
-            <button type="submit" disabled={busy} className={`${BTN} border-slate-900 bg-slate-900 text-white`}>
+            <button type="submit" disabled={busy} className="btn btn-primary">
               {busy ? 'กำลังบันทึก…' : 'บันทึก'}
             </button>
           )}
-          <button type="button" onClick={() => dialogRef.current?.close()} className={`${BTN} border-slate-400 bg-white`}>
+          <button type="button" onClick={() => dialogRef.current?.close()} className="btn btn-quiet">
             {editable ? 'ปิดโดยไม่บันทึก' : 'ปิด'}
           </button>
           {reservation?.status === 'CONFIRMED' && !confirmingCancel && (
-            <button type="button" onClick={() => setConfirmingCancel(true)} className={`${BTN} ml-auto border-red-800 bg-white text-red-800`}>
+            <button type="button" onClick={() => setConfirmingCancel(true)} className="btn btn-danger ml-auto">
               ยกเลิกการจอง
             </button>
           )}
