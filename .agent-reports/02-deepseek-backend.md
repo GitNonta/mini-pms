@@ -321,3 +321,14 @@ The user sent a housekeeping-board reference and asked for that layout in the sa
 **Tests:** `HousekeepingPage.test.tsx` was updated to the new DOM while keeping all eight behavioural cases (work list vs map, out-of-service excluded with no action, DIRTY → CLEANING → CLEAN, stop cleaning, 5 s polling, stale-transition 409 with reload, poll failure keeps the board, first-load error with retry). No assertion was dropped or loosened.
 
 **Verified:** `npx tsc -b --noEmit`, `npx eslint .`, `npx vitest run` (84/84) and `npm run build` pass; axe-core 4.10.2 → 0 violations on `/`, `/today`, `/housekeeping`, `/import`; screenshots at 1440×900 (DIRTY room, toast) and 390×844 (`scrollWidth === innerWidth`). Room 105 was set DIRTY → CLEANING for the shots and restored to CLEAN through the API.
+
+#### Week range and period controls (same task)
+
+The reference's date-range pill and its three filter buttons were added after the user pointed them out. They are wired to real data rather than decorative:
+
+- The pill shows the Monday–Sunday week around the hotel's today and the ‹ › buttons move it by a week; the range is the housekeeping week, so `GET /api/reservations?from&to` is read for departures inside it (`status !== CANCELLED`, `checkOut` in range).
+- `รายสัปดาห์` / `วันนี้` choose that week or today; every room that departs in the chosen period gets a brand ring on its chip in the status map and the map caption reads e.g. `แขกออกช่วง 30 พ.ย. – 6 ธ.ค. 2569 · 0 ห้อง`. The map keeps every room, so it still matches “สถานะห้องพัก (ทุกห้อง)”.
+- `เฉพาะห้องรอทำความสะอาด` narrows the map to DIRTY/CLEANING rooms.
+- A failed reservations read is ignored: the map simply shows no departure rings, so the board still works if that endpoint is down.
+
+Verified again: `tsc`, `eslint`, 84/84 tests, `build`, axe 0 violations on all four routes, screenshots at 1440×900 and 390×844 (`scrollWidth === innerWidth`).
