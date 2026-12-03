@@ -160,7 +160,7 @@ Step 3A และการออกแบบ Test ของ Step 3B ทำคู
 - Tests ที่รันจริง พร้อมคำสั่งและผล
 - Tests ที่ไม่ได้รันและเหตุผล
 - Known limitations, risks และ blockers
-- Commit/Branch หรือ Patch location
+- Branch และ Pull Request URL (ต้องเปิด PR เข้า `main` เพื่อ review ก่อนเสมอ ดู "Git and pull request workflow" ใน `AGENTS.md`)
 - งานถัดไปที่แนะนำ
 
 สถานะ `DONE` ใช้ได้เมื่อ Lead Integrate และ Verify แล้วเท่านั้น ก่อนหน้านั้นใช้ `REVIEW`
@@ -207,5 +207,8 @@ Step 3A และการออกแบบ Test ของ Step 3B ทำคู
 
 - Commit ทีละขั้นตามตาราง `ROADMAP_AND_DB_DESIGN.md` §3 ใช้ Conventional Commits เช่น `feat: reservations API with overlap guard`, `test: concurrent booking`, `docs: README`
 - หนึ่ง commit ต้อง build/รันได้ และไม่รวมงานของหลาย Agent ที่ไม่เกี่ยวกัน
-- Lead เป็นผู้ merge หรือ cherry-pick จาก branch ของ Agent แต่ละตัว
+- Remote: `https://github.com/GitNonta/mini-pms` (private), base branch `main`
+- ทุกงานต้องเปิด Pull Request เข้า `main` ให้ review ก่อนเสมอ ห้าม push ตรงเข้า `main` และห้าม merge PR ของตัวเอง
+- ชื่อ branch: `agent/<role>/<task-id>-<slug>` (งานเอกสารล้วนใช้ `docs/<slug>`)
+- Lead เป็นผู้ review และ merge PR ของ Agent แต่ละตัว; แก้ตาม review ด้วย commit ใหม่บน branch เดิม ห้าม force-push
 - ห้าม commit `.env`, ข้อมูลแขกจริง หรือไฟล์ CSV จริงของโรงแรม ใช้เฉพาะ `samples/` ที่เป็นข้อมูลสมมติ

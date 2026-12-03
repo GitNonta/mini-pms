@@ -82,8 +82,8 @@ Model providers are interchangeable. A role is defined by deliverables and file 
 2. **Freeze:** Lead approves Schema and `API_CONTRACT.md` before parallel implementation.
 3. **Delegate:** each task includes scope, write paths, dependencies, acceptance criteria, test command and handoff requirement.
 4. **Implement:** small diffs, no speculative scope, no unapproved dependency or framework changes.
-5. **Handoff:** update your unique report with files, decisions, tests, limitations, risks and commit/branch.
-6. **Integrate:** Lead reviews and merges; resolve conflicts deliberately.
+5. **Handoff:** update your unique report with files, decisions, tests, limitations, risks and branch/PR URL. Push your branch `agent/<role>/<task-id>-<slug>` to `origin` and open a PR into `main` for review (see `AGENTS.md`, "Git and pull request workflow"). Never push to `main` or merge your own PR.
+6. **Integrate:** Lead reviews the PR and merges; resolve conflicts deliberately.
 7. **Verify:** run actual tests/build/migrations and acceptance criteria.
 8. **Deliver:** update README and final report with verified results and known limitations.
 
