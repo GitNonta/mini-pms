@@ -4,6 +4,7 @@ import { useCreateReservation, useSetReservationStatus, useUpdateReservation } f
 import type { HousekeepingStatus, Reservation, ReservationStatus, Room } from '../../api/types'
 import { formatDate, formatTimeAtHotel, todayAtHotel } from '../../lib/date'
 import { describeError } from '../../lib/errors'
+import { XIcon } from '../../components/icons'
 import { HOUSEKEEPING_LABEL, RESERVATION_LABEL } from '../../lib/labels'
 import { formatTHB } from '../../lib/money'
 import { emptyValues, FIELD_ORDER, fromReservation, toPayload, validate, type FormErrors, type FormValues } from '../../lib/reservationForm'
@@ -214,8 +215,18 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
       onClose={onClose}
       className="m-auto w-[min(42rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto rounded-[20px] border border-line bg-surface p-0 text-ink shadow-sheet backdrop:bg-ink/45 backdrop:backdrop-blur-[2px]"
     >
-      <form onSubmit={submit} noValidate className="space-y-4 p-5 sm:p-6">
-        <div>
+      <form onSubmit={submit} noValidate className="relative space-y-4 p-5 sm:p-6">
+        <button
+          type="button"
+          onClick={() => dialogRef.current?.close()}
+          aria-label="ปิดหน้าต่าง"
+          title="ปิด"
+          className="absolute right-2 top-2 grid size-11 place-items-center rounded-full text-danger transition-colors hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger sm:right-3 sm:top-3"
+        >
+          <XIcon size={30} strokeWidth={2.6} />
+        </button>
+
+        <div className="pr-12">
           <p className="section-label">การจอง</p>
           <h2 id="rd-title" className="mt-1 text-xl font-semibold tracking-tight">
             {title}
@@ -281,21 +292,20 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
           </div>
         )}
 
+        {(editable || (current?.status === 'CONFIRMED' && !confirmingCancel)) && (
         <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
           {editable && (
             <button type="submit" disabled={busy} className="btn btn-primary">
               {busy ? 'กำลังบันทึก…' : 'บันทึก'}
             </button>
           )}
-          <button type="button" onClick={() => dialogRef.current?.close()} className="btn btn-quiet">
-            {editable ? 'ปิดโดยไม่บันทึก' : 'ปิด'}
-          </button>
           {current?.status === 'CONFIRMED' && !confirmingCancel && (
             <button type="button" onClick={() => setConfirmingCancel(true)} className="btn btn-danger ml-auto">
               ยกเลิกการจอง
             </button>
           )}
         </div>
+        )}
       </form>
     </dialog>
   )
