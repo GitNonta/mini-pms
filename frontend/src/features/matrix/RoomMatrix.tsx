@@ -5,9 +5,9 @@ import { OPERATIONAL_LABEL, RESERVATION_LABEL } from '../../lib/labels'
 import { buildSegments, groupRooms, indexByRoom } from '../../lib/matrix'
 
 const BOOKED_STYLE: Record<Exclude<ReservationStatus, 'CANCELLED'>, string> = {
-  CONFIRMED: 'border-blue-400 bg-blue-50 text-blue-950 hover:bg-blue-100/80',
-  CHECKED_IN: 'border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100/80',
-  CHECKED_OUT: 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200/70',
+  CONFIRMED: 'border-book-line bg-book text-book-ink hover:shadow-lift',
+  CHECKED_IN: 'border-stay-line bg-stay text-stay-ink hover:shadow-lift',
+  CHECKED_OUT: 'border-past-line bg-past text-past-ink hover:shadow-lift',
 }
 
 function shortDay(day: string): { weekday: string; date: string } {
@@ -21,38 +21,38 @@ function RoomStatus({ room, inHouse, leavesToday }: { room: Room; inHouse: boole
   if (room.operationalStatus === 'OUT_OF_SERVICE') {
     return (
       <span className="flex items-center gap-1 text-ink-mute">
-        <BanIcon size={12} />
+        <BanIcon size={11} />
         {OPERATIONAL_LABEL.OUT_OF_SERVICE}
       </span>
     )
   }
   if (inHouse) {
     return (
-      <span className="flex items-center gap-1 text-slate-700">
-        <span aria-hidden="true" className="size-1.5 rounded-full bg-slate-500" />
+      <span className="flex items-center gap-1 text-ink-soft">
+        <span aria-hidden="true" className="size-1.5 rounded-full bg-ink" />
         เข้าพักอยู่{leavesToday ? ' · ออกวันนี้' : ''}
       </span>
     )
   }
   if (room.housekeepingStatus === 'CLEAN') {
     return (
-      <span className="flex items-center gap-1 text-emerald-700">
-        <CheckIcon size={12} />
+      <span className="flex items-center gap-1 text-ok">
+        <CheckIcon size={11} />
         สะอาดพร้อมเข้าพัก
       </span>
     )
   }
   if (room.housekeepingStatus === 'CLEANING') {
     return (
-      <span className="flex items-center gap-1 text-sky-700">
-        <BrushIcon size={12} />
+      <span className="flex items-center gap-1 text-info">
+        <BrushIcon size={11} />
         กำลังทำความสะอาด
       </span>
     )
   }
   return (
-    <span className="flex items-center gap-1 text-amber-700">
-      <span aria-hidden="true" className="size-1.5 rounded-full bg-amber-500" />
+    <span className="flex items-center gap-1 text-warn">
+      <span aria-hidden="true" className="size-1.5 rounded-full bg-warn" />
       ยังไม่ทำความสะอาด
     </span>
   )
@@ -80,25 +80,29 @@ function BookedCell({
         onClick={() => onSelect(reservation)}
         aria-label={`ห้อง ${reservation.room.roomNumber} ${reservation.guestName} ${label} เข้าพัก ${reservation.checkIn} ออก ${reservation.checkOut} เปิดรายละเอียด`}
         title={`${reservation.guestName} · ${reservation.checkIn} → ${reservation.checkOut} · ${label}`}
-        className={`flex h-7 w-full items-center gap-1.5 overflow-hidden rounded-md border-l-[3px] px-1.5 text-left transition-colors ${BOOKED_STYLE[reservation.status]} ${
-          continuesBefore ? 'rounded-l-none' : ''
-        } ${continuesAfter ? 'rounded-r-none' : ''}`}
+        className={`flex min-h-10 w-full items-center gap-2 overflow-hidden rounded-lg border px-2 py-1 text-left transition-[background-color,box-shadow] duration-150 ${BOOKED_STYLE[reservation.status]} ${
+          continuesBefore ? 'rounded-l-none border-l-0 pl-1.5' : ''
+        } ${continuesAfter ? 'rounded-r-none border-r-0 pr-1.5' : ''}`}
       >
         <span
           aria-hidden="true"
-          className="grid size-4 shrink-0 place-items-center rounded-[4px] bg-white/80 text-[9px] font-semibold uppercase"
+          className="grid size-6 shrink-0 place-items-center rounded-full bg-white/75 text-[9px] font-semibold uppercase"
         >
           {reservation.guestName.trim().charAt(0)}
         </span>
-        <span className="min-w-0 flex-1 truncate text-[11px] font-medium">
-          {continuesBefore ? '◂ ' : ''}
-          {reservation.guestName}
-          {continuesAfter ? ' ▸' : ''}
-        </span>
-        <span className="ml-auto flex shrink-0 items-center gap-1 text-[10px] opacity-70">
-          <span>{label}</span>
-          <span aria-hidden="true">·</span>
-          <span className="whitespace-nowrap">{reservation.nights} คืน</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[11.5px] font-semibold leading-tight">
+            {continuesBefore ? '◂ ' : ''}
+            {reservation.guestName}
+            {continuesAfter ? ' ▸' : ''}
+          </span>
+          <span className="mt-0.5 flex items-center gap-1 text-[10px] font-normal leading-none">
+            <span className="truncate">{label}</span>
+            <span aria-hidden="true" className="opacity-60">
+              ·
+            </span>
+            <span className="whitespace-nowrap">{reservation.nights} คืน</span>
+          </span>
         </span>
       </button>
     </td>
@@ -128,7 +132,7 @@ export default function RoomMatrix({
       tabIndex={0}
       role="region"
       aria-label="ตารางห้องพักและการจอง เลื่อนดูตามแนวนอนได้"
-      className="relative overflow-x-auto focus-visible:outline-2 focus-visible:outline-accent"
+      className="relative overflow-x-auto focus-visible:outline-2 focus-visible:outline-brand"
     >
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">
@@ -138,9 +142,9 @@ export default function RoomMatrix({
           <tr>
             <th
               scope="col"
-              className="sticky left-0 z-10 w-33 min-w-33 border-b border-r border-line bg-surface px-3 py-2 text-left text-[11px] font-medium uppercase tracking-wide text-ink-mute"
+              className="sticky left-0 z-10 w-36 min-w-36 border-b border-r border-line bg-surface px-3 py-2.5 text-left align-bottom"
             >
-              ห้อง
+              <span className="section-label">ห้อง</span>
             </th>
             {days.map((day, index) => {
               const { weekday, date } = shortDay(day)
@@ -149,15 +153,21 @@ export default function RoomMatrix({
                 <th
                   key={day}
                   scope="col"
-                  className={`min-w-24 border-b border-line px-2 py-1.5 text-left align-bottom ${isToday ? 'bg-canvas' : ''}`}
+                  className={`min-w-24 border-b border-l border-line/70 px-2 py-2 text-left align-bottom ${isToday ? 'bg-brand-soft/40' : ''}`}
                 >
                   <time dateTime={day} className="block">
-                    <span className={`block text-[11px] font-medium ${isToday ? 'text-ink' : 'text-ink-mute'}`}>
-                      {isToday ? 'วันนี้ · ' : ''}
+                    <span className={`block text-[10px] font-medium uppercase tracking-wide ${isToday ? 'text-brand-dark' : 'text-ink-mute'}`}>
+                      {isToday && <span className="sr-only">วันนี้ </span>}
                       {weekday}
                     </span>
-                    <span className="mt-0.5 block text-[13px] font-semibold leading-tight">{date}</span>
-                    <span className="mt-0.5 block text-[10px] font-normal text-ink-mute">{freePerDay[index]} ว่าง</span>
+                    <span
+                      className={`mt-1 inline-flex rounded-md px-1.5 py-0.5 text-[12.5px] font-semibold leading-tight ${
+                        isToday ? 'bg-brand text-white' : 'text-ink'
+                      }`}
+                    >
+                      {date}
+                    </span>
+                    <span className="mt-1 block text-[10px] font-normal text-ink-mute">{freePerDay[index]} ว่าง</span>
                   </time>
                 </th>
               )
@@ -167,12 +177,10 @@ export default function RoomMatrix({
         {groups.map((group) => (
           <tbody key={group.code}>
             <tr>
-              <th
-                scope="colgroup"
-                colSpan={colCount}
-                className="border-b border-line bg-surface px-3 pb-1.5 pt-3.5 text-left text-xs font-semibold"
-              >
-                {group.name} ({group.rooms.length} ห้อง)
+              <th scope="colgroup" colSpan={colCount} className="border-b border-line bg-canvas px-2 py-1.5 pt-3 text-left">
+                <span className="sticky left-2 inline-flex items-center rounded-md bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-soft shadow-card ring-1 ring-line">
+                  {`${group.name} (${group.rooms.length} ห้อง)`}
+                </span>
               </th>
             </tr>
             {group.rooms.map((room) => {
@@ -182,10 +190,10 @@ export default function RoomMatrix({
                 <tr key={room.id} className="group/row">
                   <th
                     scope="row"
-                    className="sticky left-0 z-10 border-b border-r border-line bg-surface px-3 py-1.5 text-left align-middle font-normal"
+                    className="sticky left-0 z-10 border-b border-r border-line bg-surface px-3 py-2 text-left align-middle font-normal"
                   >
                     <span className="block text-[13px] font-semibold leading-tight">{room.roomNumber}</span>
-                    <span className="mt-0.5 block text-[11px]">
+                    <span className="mt-1 block text-[10.5px] leading-tight">
                       <RoomStatus room={room} inHouse={Boolean(current)} leavesToday={current?.checkOut === today} />
                     </span>
                   </th>
@@ -193,7 +201,7 @@ export default function RoomMatrix({
                     seg.kind === 'free' ? (
                       <td
                         key={`${room.id}-free-${seg.day}`}
-                        className={`border-b border-line p-1 align-middle ${seg.day === today ? 'bg-canvas/60' : ''}`}
+                        className={`border-b border-l border-line/70 p-1 align-middle ${seg.day === today ? 'bg-brand-soft/30' : ''}`}
                       >
                         <span className="sr-only">ว่าง</span>
                       </td>

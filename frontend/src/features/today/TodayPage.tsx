@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useReservations, useRooms } from '../../api/queries'
 import type { Reservation, Room } from '../../api/types'
 import PageHeader from '../../components/PageHeader'
+import { CalendarIcon } from '../../components/icons'
 import { EmptyState, ErrorState, LoadingState } from '../../components/states'
 import { formatDate, isValidDate, todayAtHotel } from '../../lib/date'
 import FrontDeskRow, { type RowAction } from './FrontDeskRow'
@@ -24,7 +25,9 @@ function ReservationList({ id, title, emptyTitle, action, query, roomsById, onDo
         <h2 id={id} className="text-sm font-semibold">
           {title}
         </h2>
-        {items && <span className="text-xs text-ink-mute">{items.length} รายการ</span>}
+        {items && (
+          <span className="rounded-full bg-canvas px-2 py-0.5 text-[11px] font-medium text-ink-soft">{items.length} รายการ</span>
+        )}
       </div>
       {query.error ? (
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
@@ -59,6 +62,7 @@ export default function TodayPage() {
         id="today-title"
         title="แขกมาถึงและออกวันนี้"
         subtitle={`วันที่ ${formatDate(day)}`}
+        icon={<CalendarIcon size={20} />}
         actions={
           <div className="flex items-center gap-2">
             <label htmlFor="today-date" className="text-xs font-medium text-ink-soft">
@@ -69,13 +73,13 @@ export default function TodayPage() {
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="rounded-lg border border-line bg-surface px-2 py-1.5 text-sm"
+              className="field h-9 w-auto text-sm"
             />
           </div>
         }
       />
 
-      <p aria-live="polite" className="mb-3 min-h-5 text-sm font-medium text-emerald-900">
+      <p aria-live="polite" className="mb-3 min-h-5 text-sm font-medium text-ok">
         {notice}
       </p>
 

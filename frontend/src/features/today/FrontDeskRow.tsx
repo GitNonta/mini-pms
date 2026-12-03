@@ -54,23 +54,23 @@ export default function FrontDeskRow({ reservation, room, action, onDone }: Prop
   }
 
   return (
-    <li className="border-b border-line px-4 py-3 last:border-b-0">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <li className="border-b border-line px-4 py-3.5 transition-colors last:border-b-0 hover:bg-sheet/70">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
         <span
           aria-hidden="true"
-          className="grid size-8 shrink-0 place-items-center rounded-full bg-canvas text-[11px] font-semibold text-ink-soft"
+          className="grid size-9 shrink-0 place-items-center rounded-full bg-canvas text-[11px] font-semibold text-ink-soft"
         >
           {initials(reservation.guestName)}
         </span>
         <div className="min-w-44 flex-1">
-          <p className="text-sm font-medium">{reservation.guestName}</p>
-          <p className="mt-0.5 text-xs text-ink-mute">
+          <p className="text-[13.5px] font-semibold">{reservation.guestName}</p>
+          <p className="mt-0.5 text-[11.5px] text-ink-mute">
             {formatDate(reservation.checkIn)} – {formatDate(reservation.checkOut)} · {reservation.nights} คืน ·{' '}
             {reservation.guestCount} คน · {formatTHB(reservation.totalAmount)}
           </p>
         </div>
-        <div className="flex items-center gap-1.5 text-xs text-ink-soft">
-          <span className="rounded-md bg-canvas px-1.5 py-0.5 font-medium text-ink">
+        <div className="flex items-center gap-2 text-xs text-ink-soft">
+          <span className="inline-flex items-center rounded-md bg-canvas px-2 py-1 text-[11.5px] font-semibold text-ink">
             <span className="sr-only">ห้อง </span>
             {reservation.room.roomNumber}
           </span>
@@ -81,13 +81,13 @@ export default function FrontDeskRow({ reservation, room, action, onDone }: Prop
           onClick={run}
           disabled={mutation.isPending}
           aria-label={`${cfg.label}ห้อง ${reservation.room.roomNumber} ${reservation.guestName}`}
-          className="btn btn-primary ml-auto px-3 py-1.5 text-xs sm:text-sm"
+          className="btn btn-primary ml-auto h-8 px-3 text-xs"
         >
           {mutation.isPending ? 'กำลังดำเนินการ…' : cfg.label}
         </button>
       </div>
       {error != null && (
-        <p role="alert" className="mt-2 rounded-lg border border-red-300 bg-red-50 p-2 text-sm font-medium text-red-900">
+        <p role="alert" className="mt-2.5 rounded-lg border border-danger/25 bg-danger-soft p-2.5 text-[13px] font-medium text-danger">
           {errorText(error, reservation)}
         </p>
       )}

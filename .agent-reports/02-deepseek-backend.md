@@ -222,3 +222,39 @@ This is Lead-owned; the shapes above are copied from the running handler and the
 ## Working-tree check for the frontend hand-off claim
 
 No frontend file is uncommitted: `git status` shows a clean `frontend/**`, and `PageHeader.tsx`, `icons.tsx` and `CreateBooking.tsx` are already committed in `c12bb86` ("feat: redesign the app shell and shared UI primitives", merged through PR #19). `git diff origin/main -- frontend` is empty, so there is no lost UI work waiting for a PR. What is still untracked: `docs/screenshots/2026-12-03/`, `.mcp.json`, `backend/tests/`, `.agent-reports/04-glm-qa.md`, `.tmp-e2e/`; `backend/package.json` is modified with QA's `test` script (not this session's change).
+
+## Design pass `fe-08` — one theme across every screen (2026-12-03)
+
+- **Task:** the user asked this session to restyle the whole frontend to the supplied reference app (Fixoria-style shell: warm neutral ground, floating app sheet, breadcrumb top bar, sidebar card, green primary, pastel calendar blocks), for every feature and every popup.
+- **Ownership note:** this session's role file is Backend and `frontend/**` belongs to the Frontend owner. The user gave the instruction to this session directly, so the change was made in `frontend/src/**` only, on `agent/frontend/fe-08-fixoria-theme`, and is handed to the Lead for review/merge. No `API_CONTRACT.md`, `DECISIONS.md`, `WORKLOG.md`, Schema, backend or QA-owned file was touched.
+- **Branch / PR:** `agent/frontend/fe-08-fixoria-theme` → PR into `main`.
+
+### What changed
+
+- One token set in `frontend/src/index.css`: warm canvas `#efeeea`, sheet `#faf9f6`, green brand `#2f7f5c` (+ dark `#276a4c`, soft `#e9f2ec`), state tints (`ok`/`warn`/`info`/`danger` with soft pairs), pastel reservation tints (`book`, `stay`, `past`), one radius scale (18/12/10/8) and three shadows. Component classes `card`, `btn`/`btn-primary`/`btn-quiet`/`btn-ghost`/`btn-danger`/`btn-icon`, `field`/`field-invalid`, `chip`/`chip-on`, `table-quiet`, `section-label`, `tile` are the only button/field/table styles now.
+- Shell (`AppLayout`): rounded app sheet on the warm ground, sidebar as a light card with brand mark, hotel/time switcher, `ปฏิบัติการประจำวัน` label, white active nav pill, MVP note and a Front Office card; top bar with `หน้าหลัก / <page>` breadcrumb, date pill, green `สร้างการจอง` and avatar. Mobile keeps one row of nav links (short labels, full label as `aria-label`) and no horizontal page overflow.
+- `PageHeader` gained a dark rounded page tile (calendar / sparkle / upload mark) used by all four screens.
+- Matrix: stat strip, single toolbar, day strip with a green "today" pill, full-width grey room-group bars centred like the reference, and pastel blocks (booked pink, in-house blue, checked-out lavender) with an initial avatar, status and nights. Same accessible labels, same filters/behaviour.
+- Today: avatar rows with soft room chip and housekeeping pill, green check-in/out action; Housekeeping: three columns with tinted status pills and quiet room cards; CSV import: card per step with a step badge, soft details panel and a quiet per-row table with result pills.
+- Reservation dialog/form: 20px popup on a blurred scrim, `การจอง` eyebrow, soft details panel, mono reservation code, shared `field` controls with green focus ring, green save, quiet close, soft red cancel confirmation. All existing focus handling (open focus, error focus, Escape) is unchanged.
+
+### Verification (all run in this session)
+
+| Check | Result |
+|---|---|
+| `npx tsc -b --noEmit` (frontend) | PASS, exit 0 |
+| `npx eslint .` (frontend) | PASS, exit 0 |
+| `npx vitest run` (frontend) | PASS — 11 files, **84 tests**, exit 0 (test text/roles kept unchanged; only class names and wrappers moved) |
+| `npm run build` (frontend) | PASS, exit 0 — `dist/assets/index-*.js` 360 kB / 108.7 kB gzip |
+| axe-core 4.10.2 over `/`, `/today`, `/housekeeping`, `/import` (real Chrome, dev backend on `:4000`, seeded `pms`) | **0 violations on all four routes**; the earlier `color-contrast` findings (27/5/68/3 nodes) are gone — `--color-ink-mute` is now `#636866`, `ok` text `#256145`, brand-on-soft text uses `--color-brand-dark` |
+| Visual check | screenshots at 1440×900 for all four routes + the create dialog, and 390×844 for the matrix: `document.scrollWidth === innerWidth`, no page errors |
+| Tablet widths | 1024×768 and 768×1024 for all four routes plus the dialog at 768: `scrollWidth === innerWidth` on every route, no element crosses the viewport edge (`header`, `aside`, `main`, `.card`, `.btn` checked), no page errors |
+| Desktop app frame | at 1024×768 the document no longer scrolls (`scrollHeight === clientHeight`); the content column scrolls, the sidebar and its Front Office card stay put and the top bar stays sticky while rooms 101–118 scroll by |
+| CSV import through the UI during the axe run | preview batch 9 rows (4 VALID / 5 INVALID), commit 200 imported 4 / failed 0, `GET /api/imports/:id` 200; the 4 reservations it created were cancelled afterwards |
+
+### Tests not executed / limitations
+
+- No real screen reader (NVDA/VoiceOver) and no pa11y (not installed); the axe rule set plus the CDP accessibility tree remain the proxy.
+- 1024×768 and 768×1024 were checked with screenshots and metrics, but not at 320 px; the smallest phone width was checked at 390 only.
+- Range buttons in the matrix toolbar are 28–32 px tall: they meet WCAG 2.2 AA (24 px) but are below the 44 px mobile guideline, as the previous pass already noted.
+- The screenshot script and images live in the throwaway `.tmp-e2e/` folder and are not committed.

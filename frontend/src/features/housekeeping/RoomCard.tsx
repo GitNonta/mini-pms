@@ -42,9 +42,9 @@ export default function RoomCard({ room, onDone, onError }: Props) {
   }
 
   return (
-    <li className="rounded-lg border border-line bg-surface p-3">
+    <li className="rounded-lg border border-line bg-surface p-3 transition-colors hover:border-line-strong">
       <div className="flex items-baseline justify-between gap-2">
-        <p className="text-base font-semibold leading-tight">
+        <p className="text-[15px] font-semibold leading-tight tracking-tight">
           <span className="sr-only">ห้อง </span>
           {room.roomNumber}
         </p>
@@ -55,11 +55,11 @@ export default function RoomCard({ room, onDone, onError }: Props) {
       </p>
 
       {outOfService ? (
-        <p className="mt-2 rounded-md bg-slate-800 px-2 py-1 text-[11px] font-medium text-white">
+        <p className="mt-2.5 rounded-md bg-ink px-2 py-1.5 text-[11px] font-medium text-white">
           {OPERATIONAL_LABEL.OUT_OF_SERVICE} · ไม่พร้อมขาย (สถานะความสะอาดเดิม: {HOUSEKEEPING_LABEL[room.housekeepingStatus]})
         </p>
       ) : (
-        <div className="mt-2 flex flex-wrap gap-1.5">
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
           {ACTIONS[room.housekeepingStatus].map((a) => (
             <button
               key={a.status}
@@ -67,8 +67,10 @@ export default function RoomCard({ room, onDone, onError }: Props) {
               disabled={mutation.isPending}
               onClick={() => change(a.status)}
               aria-label={`${a.label} ห้อง ${room.roomNumber}`}
-              className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
-                a.primary ? 'border-brand bg-brand text-white hover:bg-black' : 'border-line bg-surface text-ink-soft hover:bg-canvas'
+              className={`inline-flex h-8 items-center rounded-md border px-2.5 text-xs font-medium transition-colors disabled:opacity-50 ${
+                a.primary
+                  ? 'border-brand bg-brand text-white hover:border-brand-dark hover:bg-brand-dark'
+                  : 'border-line bg-surface text-ink-soft hover:border-line-strong hover:bg-sheet'
               }`}
             >
               {a.label}

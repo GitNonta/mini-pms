@@ -3,17 +3,48 @@
 @theme {
   --font-sans: 'Inter', 'IBM Plex Sans Thai', 'Noto Sans Thai', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  --color-canvas: #f6f7f9;
+  /* Warm neutral ground with one green brand colour, the way the reference shell reads. */
+  --color-canvas: #efeeea;
+  --color-sheet: #faf9f6;
   --color-surface: #ffffff;
-  --color-line: #e7e9ef;
-  --color-line-strong: #d6dae3;
-  --color-ink: #14161d;
-  --color-ink-soft: #565d6d;
-  --color-ink-mute: #8a91a0;
-  --color-brand: #1b1f27;
-  --color-accent: #2f6feb;
+  --color-line: #eae8e2;
+  --color-line-strong: #d8d5cd;
+  --color-ink: #1d1f1d;
+  --color-ink-soft: #5c6060;
+  --color-ink-mute: #636866;
+  --color-brand: #2f7f5c;
+  --color-brand-dark: #276a4c;
+  --color-brand-soft: #e9f2ec;
 
-  --radius-card: 14px;
+  /* State tints, shared by badges, matrix blocks and notices. */
+  --color-ok: #256145;
+  --color-ok-soft: #e8f2ec;
+  --color-warn: #9a5f1c;
+  --color-warn-soft: #fbf1e3;
+  --color-info: #3a5f9e;
+  --color-info-soft: #eaf0fa;
+  --color-danger: #a13a33;
+  --color-danger-soft: #fdeeec;
+
+  /* Reservation blocks: booked, in house, checked out (pastel, one family). */
+  --color-book: #f5e8e4;
+  --color-book-line: #e9d3cc;
+  --color-book-ink: #7a4a41;
+  --color-stay: #e7eefb;
+  --color-stay-line: #d3e0f7;
+  --color-stay-ink: #2f4f80;
+  --color-past: #efecfa;
+  --color-past-line: #ddd6f2;
+  --color-past-ink: #4c4478;
+
+  --radius-card: 18px;
+  --radius-lg: 12px;
+  --radius-md: 10px;
+  --radius-sm: 8px;
+
+  --shadow-card: 0 1px 2px rgb(24 26 22 / 0.04);
+  --shadow-lift: 0 6px 18px -10px rgb(24 26 22 / 0.28);
+  --shadow-sheet: 0 24px 70px -40px rgb(24 26 22 / 0.45);
 }
 
 @layer base {
@@ -26,45 +57,93 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--color-brand);
     outline-offset: 2px;
   }
 
   ::selection {
-    background: color-mix(in oklab, var(--color-accent) 18%, white);
+    background: color-mix(in oklab, var(--color-brand) 18%, white);
+  }
+
+  /* Dates are a first-class control here; keep their own chrome quiet but present. */
+  input[type='date'],
+  input[type='search'] {
+    accent-color: var(--color-brand);
   }
 }
 
 @layer components {
   .card {
-    @apply rounded-card border border-line bg-surface;
+    @apply rounded-card border border-line bg-surface shadow-card;
+  }
+
+  .section-label {
+    @apply text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-mute;
+  }
+
+  .tile {
+    @apply grid size-11 shrink-0 place-items-center rounded-[14px] bg-[#2b2f2b] text-white shadow-card;
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-50;
+    @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-md border px-3.5 text-[13px] font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-150 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
   }
 
   .btn-primary {
-    @apply border-brand bg-brand text-white hover:bg-black;
+    @apply border-brand bg-brand text-white shadow-card hover:border-brand-dark hover:bg-brand-dark;
   }
 
   .btn-quiet {
-    @apply border-line bg-surface text-ink-soft hover:bg-canvas hover:text-ink;
+    @apply border-line bg-surface text-ink-soft hover:border-line-strong hover:bg-sheet hover:text-ink;
+  }
+
+  .btn-ghost {
+    @apply border-transparent bg-transparent text-ink-soft hover:bg-canvas hover:text-ink;
+  }
+
+  .btn-danger {
+    @apply border-danger/25 bg-surface text-danger hover:border-danger/40 hover:bg-danger-soft;
   }
 
   .btn-icon {
-    @apply inline-flex size-7 items-center justify-center rounded-md border border-line bg-surface text-ink-soft hover:bg-canvas hover:text-ink disabled:opacity-50;
+    @apply inline-flex size-8 items-center justify-center rounded-md border border-line bg-surface text-ink-soft transition-colors hover:border-line-strong hover:bg-sheet hover:text-ink disabled:opacity-50;
   }
 
   .field {
-    @apply rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm text-ink;
+    @apply w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-sm text-ink transition-colors placeholder:text-ink-mute hover:border-ink-mute/50 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20;
+  }
+
+  .field-invalid {
+    @apply border-danger hover:border-danger focus:border-danger focus:ring-danger/15;
   }
 
   .chip {
-    @apply inline-flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-xs font-medium text-ink-soft hover:text-ink;
+    @apply inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-medium text-ink-soft transition-colors hover:border-line-strong hover:text-ink;
   }
 
   .chip-on {
-    @apply border-brand bg-brand text-white hover:text-white;
+    @apply border-ink bg-ink text-white hover:border-ink hover:text-white;
+  }
+
+  .table-quiet {
+    @apply w-full border-collapse text-sm;
+  }
+
+  .table-quiet thead th {
+    @apply border-b border-line bg-sheet px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-ink-mute;
+  }
+
+  .table-quiet tbody th,
+  .table-quiet tbody td {
+    @apply border-b border-line px-3 py-2 align-top;
+  }
+
+  .table-quiet tbody tr:last-child th,
+  .table-quiet tbody tr:last-child td {
+    @apply border-b-0;
   }
 }
