@@ -46,3 +46,16 @@ export function formatDate(value: string): string {
     new Date(toUtc(value)),
   )
 }
+
+/** Clock time of an event timestamp in the hotel timezone (events are timestamps; stay dates are not, ADR-003). */
+export function formatTimeAtHotel(iso: string, withSeconds = false): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '-'
+  return new Intl.DateTimeFormat('th-TH', {
+    timeZone: 'Asia/Bangkok',
+    hour: '2-digit',
+    minute: '2-digit',
+    ...(withSeconds ? { second: '2-digit' } : {}),
+    hour12: false,
+  }).format(date)
+}
