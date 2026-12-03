@@ -1,0 +1,99 @@
+import { z, type ZodType } from "zod";
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Rejects 2026-02-30 and 2026-13-45 instead of letting Date roll them over. */
+export function isRealDate(value: string): boolean {
+  if (!ISO_DATE.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+export function parseIsoDate(value: string): Date {
+  return new Date(`${value}T00:00:00.000Z`);
+}
+
+export const reservationStatuses = [
+  "CONFIRMED",
+  "CHECKED_IN",
+  "CHECKED_OUT",
+  "CANCELLED",
+] as const;
+
+export const housekeepingStatuses = ["DIRTY", "CLEANING", "CLEAN"] as const;
+export const operationalStatuses = ["ACTIVE", "OUT_OF_SERVICE"] as const;
+
+export const isoDate = z.string().refine(isRealDate, "Use a real calendar date in YYYY-MM-DD");
+export const positiveId = z.coerce.number().int().positive();
+export const decimalString = z
+  .string()
+  .regex(/^\d+(\.\d{1,2})?$/, "Use a non-negative decimal string such as \"1800.00\"");
+
+export function parse<T>(schema: ZodType<T>, value: unknown): T {
+  return schema.parse(value);
+}
+
+const contact = {
+  phone: z.string().trim().max(50).nullish(),
+  email: z.string().trim().max(200).nullish(),
+};
+
+export const createReservationBody = z.object({
+  roomId: z.number().int().positive(),
+  guestName: z.string().trim().min(1).max(200),
+  checkIn: isoDate,
+  checkOut: isoDate,
+  guestCount: z.number().int().positive(),
+  notes: z.string().max(4000).nullish(),
+  ...contact,
+});
+
+export const updateReservationBody = z.object({
+  roomId: z.number().int().positive().optional(),
+  guestName: z.string().trim().min(1).max(200).optional(),
+  checkIn: isoDate.optional(),
+  checkOut: isoDate.optional(),
+  guestCount: z.number().int().positive().optional(),
+  notes: z.string().max(4000).nullish(),
+  ...contact,
+});
+
+export const statusBody = z.object({ status: z.enum(reservationStatuses) });
+
+export const listReservationsQuery = z.object({
+  from: isoDate.optional(),
+  to: isoDate.optional(),
+  roomId: positiveId.optional(),
+  status: z.enum(reservationStatuses).optional(),
+  checkInOn: isoDate.optional(),
+  checkOutOn: isoDate.optional(),
+  page: z.coerce.number().int().positive().default(1),
+  pageSize: z.coerce.number().int().min(1).max(500).default(50),
+});
+
+export const availabilityQuery = z.object({ checkIn: isoDate, checkOut: isoDate });
+
+export const createRoomBody = z.object({
+  roomNumber: z.string().trim().min(1).max(10),
+  roomTypeId: z.number().int().positive(),
+  isActive: z.boolean().optional(),
+  operationalStatus: z.enum(operationalStatuses).optional(),
+});
+
+export const updateRoomBody = z
+  .object({
+    roomNumber: z.string().trim().min(1).max(10).optional(),
+    roomTypeId: z.number().int().positive().optional(),
+    isActive: z.boolean().optional(),
+    operationalStatus: z.enum(operationalStatuses).optional(),
+  })
+  .refine((body) => Object.keys(body).length > 0, "Provide at least one field to update.");
+
+export const housekeepingBody = z.object({ status: z.enum(housekeepingStatuses) });
+
+export const updateRoomTypeBody = z
+  .object({
+    name: z.string().trim().min(1).max(50).optional(),
+    basePrice: decimalString.optional(),
+  })
+  .refine((body) => Object.keys(body).length > 0, "Provide name and/or basePrice.");

@@ -1,0 +1,96 @@
+/** Money is a Decimal string in the API (API_CONTRACT.md §1). */
+export function money(value: unknown): string {
+  return Number(value).toFixed(2);
+}
+
+/** Integer-cent multiplication so nightlyRate * nights stays exact. */
+export function rateTimesNights(rate: string, nights: number): string {
+  const cents = Math.round(Number(rate) * 100) * nights;
+  return `${Math.trunc(cents / 100)}.${String(cents % 100).padStart(2, "0")}`;
+}
+
+export function toIsoDate(value: Date): string {
+  return value.toISOString().slice(0, 10);
+}
+
+export function nightsBetween(checkIn: Date, checkOut: Date): number {
+  return Math.round((checkOut.getTime() - checkIn.getTime()) / 86_400_000);
+}
+
+export type RoomWithType = {
+  id: number;
+  roomNumber: string;
+  roomTypeId: number;
+  isActive: boolean;
+  operationalStatus: string;
+  housekeepingStatus: string;
+  roomType: { code: string; name: string; basePrice: unknown };
+};
+
+export function toRoom(room: RoomWithType) {
+  return {
+    id: room.id,
+    roomNumber: room.roomNumber,
+    roomType: { code: room.roomType.code, name: room.roomType.name },
+    basePrice: money(room.roomType.basePrice),
+    isActive: room.isActive,
+    operationalStatus: room.operationalStatus,
+    housekeepingStatus: room.housekeepingStatus,
+  };
+}
+
+export type ReservationWithRelations = {
+  id: number;
+  reservationCode: string;
+  guestNameSnapshot: string;
+  phoneSnapshot: string | null;
+  emailSnapshot: string | null;
+  checkIn: Date;
+  checkOut: Date;
+  guestCount: number;
+  nightlyRate: unknown;
+  totalAmount: unknown;
+  status: string;
+  source: string;
+  notes: string | null;
+  checkinAt: Date | null;
+  checkoutAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  room: { id: number; roomNumber: string; roomType: { code: string } };
+  guest: { id: number; fullName: string; phone: string | null; email: string | null };
+};
+
+export function toReservation(reservation: ReservationWithRelations) {
+  return {
+    id: reservation.id,
+    reservationCode: reservation.reservationCode,
+    room: {
+      id: reservation.room.id,
+      roomNumber: reservation.room.roomNumber,
+      roomType: reservation.room.roomType.code,
+    },
+    guest: {
+      id: reservation.guest.id,
+      fullName: reservation.guest.fullName,
+      phone: reservation.guest.phone,
+      email: reservation.guest.email,
+    },
+    guestName: reservation.guestNameSnapshot,
+    phone: reservation.phoneSnapshot,
+    email: reservation.emailSnapshot,
+    checkIn: toIsoDate(reservation.checkIn),
+    checkOut: toIsoDate(reservation.checkOut),
+    nights: nightsBetween(reservation.checkIn, reservation.checkOut),
+    guestCount: reservation.guestCount,
+    nightlyRate: money(reservation.nightlyRate),
+    totalAmount: money(reservation.totalAmount),
+    status: reservation.status,
+    source: reservation.source,
+    notes: reservation.notes,
+    checkinAt: reservation.checkinAt ? reservation.checkinAt.toISOString() : null,
+    checkoutAt: reservation.checkoutAt ? reservation.checkoutAt.toISOString() : null,
+    createdAt: reservation.createdAt.toISOString(),
+    updatedAt: reservation.updatedAt.toISOString(),
+  };
+}
