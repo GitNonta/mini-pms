@@ -3,10 +3,20 @@ import type { ReservationPayload } from '../lib/reservationForm'
 import { api } from './client'
 import type { DataResponse, HousekeepingStatus, Reservation, ReservationStatus, Room } from './types'
 
-/** After any write, the matrix and room lists must be reloaded from the server. */
+/**
+ * After any write, the matrix and room lists must be reloaded from the server.
+ *
+ * Deliberately not awaited: React Query only runs the callbacks passed to `mutate()` while the component that
+ * called it is still mounted, and on /today that component is the row the reload removes. Awaiting the reload
+ * here meant the row could unmount first, so `onSuccess` never ran and the "เช็คเอาท์… สำเร็จ" notice silently
+ * disappeared — intermittent, depending on how fast the reload came back.
+ */
 function useRefresh() {
   const client = useQueryClient()
-  return () => Promise.all([client.invalidateQueries({ queryKey: ['reservations'] }), client.invalidateQueries({ queryKey: ['rooms'] })])
+  return () => {
+    void client.invalidateQueries({ queryKey: ['reservations'] })
+    void client.invalidateQueries({ queryKey: ['rooms'] })
+  }
 }
 
 export function useCreateReservation() {
