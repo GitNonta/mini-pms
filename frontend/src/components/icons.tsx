@@ -56,6 +56,19 @@ export const UploadIcon = (p: IconProps) => (
   </Icon>
 )
 
+export const PlayIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M8 5.5v13l11-6.5-11-6.5Z" />
+  </Icon>
+)
+
+export const WarningIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 4.5 21 20H3L12 4.5Z" />
+    <path d="M12 10v4.5M12 17.5v.01" />
+  </Icon>
+)
+
 export const XIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="m6 6 12 12M18 6 6 18" />

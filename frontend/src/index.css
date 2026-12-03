@@ -146,4 +146,55 @@
   .table-quiet tbody tr:last-child td {
     @apply border-b-0;
   }
+
+  /* On a phone the housekeeping work list reads as one card per room instead of a
+     clipped three-column table: room + status on the first line, actions below. */
+  @media (max-width: 639.98px) {
+    .hk-table thead {
+      display: none;
+    }
+
+    .hk-table tbody tr {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 0.5rem 0.75rem;
+      border-bottom: 1px solid var(--color-line);
+      padding: 0.875rem 1rem;
+    }
+
+    .hk-table tbody tr:has(td[colspan]) {
+      display: block;
+      padding: 0;
+    }
+
+    .hk-table tbody th,
+    .hk-table tbody td {
+      display: block;
+      border: 0;
+      padding: 0;
+    }
+
+    .hk-table tbody th[scope='row'] {
+      grid-column: 1;
+    }
+
+    .hk-table td[data-col='status'] {
+      grid-column: 2;
+      justify-self: end;
+    }
+
+    .hk-table td[data-col='actions'] {
+      grid-column: 1 / -1;
+    }
+
+    .hk-table td[data-col='actions'] > div {
+      justify-content: stretch;
+    }
+
+    .hk-table td[data-col='actions'] button {
+      flex: 1 1 auto;
+      justify-content: center;
+    }
+  }
 }
