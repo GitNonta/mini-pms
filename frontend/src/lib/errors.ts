@@ -24,6 +24,11 @@ export function describeError(err: unknown): string {
   return 'เกิดข้อผิดพลาดที่ไม่คาดคิด'
 }
 
+/** Thai text for a row-level error code; unknown codes are shown as the raw code. */
+export function describeCode(code: string): string {
+  return MESSAGES[code] ?? code
+}
+
 export function isApiError(err: unknown, code: string): err is ApiError {
   return err instanceof ApiError && err.code === code
 }
