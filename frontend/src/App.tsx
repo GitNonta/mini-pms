@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Route, Routes } from 'react-router-dom'
 import AppLayout from './components/AppLayout'
 import MatrixPage from './features/matrix/MatrixPage'
+import TodayPage from './features/today/TodayPage'
 import Placeholder from './pages/Placeholder'
 
 export function createQueryClient() {
@@ -16,7 +17,7 @@ export default function App({ queryClient = defaultClient }: { queryClient?: Que
       <Routes>
         <Route element={<AppLayout />}>
           <Route index element={<MatrixPage />} />
-          <Route path="today" element={<Placeholder title="แขกมาถึงและออกวันนี้" />} />
+          <Route path="today" element={<TodayPage />} />
           <Route path="housekeeping" element={<Placeholder title="งานแม่บ้าน" />} />
           <Route path="import" element={<Placeholder title="นำเข้าการจองจาก CSV" />} />
           <Route path="*" element={<Placeholder title="ไม่พบหน้านี้" />} />

@@ -1,15 +1,8 @@
-import type { HousekeepingStatus, Reservation, ReservationStatus, Room } from '../../api/types'
+import type { Reservation, ReservationStatus, Room } from '../../api/types'
+import HousekeepingBadge from '../../components/HousekeepingBadge'
 import { formatDate } from '../../lib/date'
-import { HOUSEKEEPING_LABEL, OPERATIONAL_LABEL, RESERVATION_LABEL } from '../../lib/labels'
+import { OPERATIONAL_LABEL, RESERVATION_LABEL } from '../../lib/labels'
 import { buildSegments, groupRooms, indexByRoom } from '../../lib/matrix'
-
-const HOUSEKEEPING_STYLE: Record<HousekeepingStatus, string> = {
-  DIRTY: 'border-amber-500 bg-amber-100 text-amber-900',
-  CLEANING: 'border-sky-500 bg-sky-100 text-sky-900',
-  CLEAN: 'border-emerald-600 bg-emerald-100 text-emerald-900',
-}
-
-const HOUSEKEEPING_MARK: Record<HousekeepingStatus, string> = { DIRTY: '●', CLEANING: '◐', CLEAN: '✓' }
 
 const BOOKED_STYLE: Record<Exclude<ReservationStatus, 'CANCELLED'>, string> = {
   CONFIRMED: 'border-indigo-700 bg-indigo-50 text-indigo-950',
@@ -30,10 +23,7 @@ function RoomHeader({ room }: { room: Room }) {
     <th scope="row" className="sticky left-0 z-10 min-w-40 border-b border-r border-slate-200 bg-white px-3 py-2 text-left align-top">
       <span className="font-semibold">{room.roomNumber}</span>
       <span className="mt-1 flex flex-wrap gap-1 text-xs font-medium">
-        <span className={`rounded border px-1.5 py-0.5 ${HOUSEKEEPING_STYLE[room.housekeepingStatus]}`}>
-          <span aria-hidden="true">{HOUSEKEEPING_MARK[room.housekeepingStatus]} </span>
-          {HOUSEKEEPING_LABEL[room.housekeepingStatus]}
-        </span>
+        <HousekeepingBadge status={room.housekeepingStatus} />
         {outOfService && <span className="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-white">{OPERATIONAL_LABEL.OUT_OF_SERVICE}</span>}
       </span>
     </th>
