@@ -19,9 +19,13 @@
 - None / list proposed changes with rationale and impact.
 
 ## Tests executed
+> Test files are not committed (`AGENTS.md`, "Test files policy"). This table is the evidence: list the exact command, pass/fail counts and what the temporary tests covered, then confirm the test files were deleted.
+
 | Command | Result | Evidence / Notes |
 |---|---|---|
 | | | |
+
+- Temporary test files deleted and not committed: yes / no
 
 ## Tests not executed
 - Command and reason:

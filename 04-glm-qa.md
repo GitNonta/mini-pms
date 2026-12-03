@@ -68,6 +68,7 @@ report_path: ".agent-reports/04-glm-qa.md"
 - Use a dedicated test database only; verify database URL before destructive test setup.
 - Run the repository's actual test command; don't assume `npm test` from root if workspaces use different scripts.
 - Report exact commands and pass/fail counts.
+- Follow the "Test files policy" in `AGENTS.md`: tests you write are run, reported, then deleted; never commit test files or include them in a PR. This overrides the `backend/tests/**` / `frontend/tests/**` write paths below for committing purposes.
 - If a test fails, report reproducible steps, expected vs actual, file/line if known. Do not weaken acceptance criteria or silently skip failing tests.
 
 ## File ownership

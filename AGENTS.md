@@ -27,3 +27,15 @@ When your work is finished, **always open a Pull Request for review first. Never
 6. PR body must contain: task ID, scope completed, files changed, tests run (command and result), tests not run, risks and blockers, link to your report. Do not claim anything passed that you did not run.
 7. Set your status to `REVIEW` and stop. The Lead reviews, merges and updates `WORKLOG.md`. Only after the Lead merges and verifies may the task become `DONE`.
 8. Review feedback is handled by new commits on the same branch, not by a new PR or a force-push.
+
+## Test files policy (mandatory, set by the user)
+
+Test files are temporary. **Do not commit them and do not put them in a PR.**
+
+1. Write the test files you need (unit, component, integration, smoke scripts: for example `*.test.ts`, `*.test.tsx`, `*.spec.*`, `tests/**`) and run them with the repository's own test command.
+2. Record the exact command, pass/fail counts and what the tests covered in your `.agent-reports/<agent>.md` ("Tests executed") and in the PR body. The report is the evidence, not the test file.
+3. After the run, **delete the test files you created** and confirm with `git status` that none are staged or committed. Do not weaken or skip a failing test to get a clean run; report the failure instead.
+4. Do not change test runner config or test scripts (`package.json`, `vite.config.*`) to make this work. Lead owns them (ADR-011).
+5. If the Lead or the user explicitly asks you to keep a specific test file in the repository, that instruction wins for that file only.
+
+Test files already merged into `main` before this policy are not removed by it. The Lead decides whether to keep them.
