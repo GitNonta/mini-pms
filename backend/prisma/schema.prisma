@@ -1,0 +1,138 @@
+// Mini PMS — Prisma schema (Lead-owned). Mirrors the approved DDL in
+// ROADMAP_AND_DB_DESIGN.md §4.3. Prisma cannot express CHECK or EXCLUDE
+// constraints, so backend/prisma/migrations/*_init/migration.sql adds them by
+// hand and Prisma must never regenerate over that file.
+//
+// Status columns are VARCHAR + CHECK (not Prisma enums) so the database keeps
+// the verified constraint set; the API validates them with Zod.
+// IDs are INTEGER/SERIAL rather than BIGINT because API_CONTRACT.md exposes
+// `id: number` and JSON cannot carry a JS BigInt (ADR-012).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+// Connection URL lives in backend/prisma.config.ts (Prisma 7 requirement).
+datasource db {
+  provider = "postgresql"
+}
+
+model RoomType {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique @db.VarChar(20)
+  name      String   @db.VarChar(50)
+  basePrice Decimal  @map("base_price") @db.Decimal(10, 2)
+  rooms     Room[]
+
+  @@map("room_types")
+}
+
+model Room {
+  id                 Int      @id @default(autoincrement())
+  roomNumber         String   @unique @map("room_number") @db.VarChar(10)
+  roomTypeId         Int      @map("room_type_id")
+  isActive           Boolean  @default(true) @map("is_active")
+  operationalStatus  String   @default("ACTIVE") @map("operational_status") @db.VarChar(20)
+  housekeepingStatus String   @default("CLEAN") @map("housekeeping_status") @db.VarChar(20)
+
+  roomType     RoomType          @relation(fields: [roomTypeId], references: [id])
+  reservations Reservation[]
+  logs         HousekeepingLog[]
+
+  @@index([roomTypeId])
+  @@map("rooms")
+}
+
+model Guest {
+  id        Int      @id @default(autoincrement())
+  fullName  String   @map("full_name") @db.VarChar(200)
+  phone     String?  @db.VarChar(50)
+  email     String?  @db.VarChar(200)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  reservations Reservation[]
+
+  @@map("guests")
+}
+
+model Reservation {
+  id                Int      @id @default(autoincrement())
+  reservationCode   String   @unique @map("reservation_code") @db.VarChar(30)
+  roomId            Int      @map("room_id")
+  guestId           Int      @map("guest_id")
+  guestNameSnapshot String   @map("guest_name_snapshot") @db.VarChar(200)
+  phoneSnapshot     String?  @map("phone_snapshot") @db.VarChar(50)
+  emailSnapshot     String?  @map("email_snapshot") @db.VarChar(200)
+  checkIn           DateTime @map("check_in") @db.Date
+  checkOut          DateTime @map("check_out") @db.Date
+  guestCount        Int      @map("guest_count")
+  nightlyRate       Decimal  @map("nightly_rate") @db.Decimal(10, 2)
+  totalAmount       Decimal  @map("total_amount") @db.Decimal(12, 2)
+  status            String   @default("CONFIRMED") @db.VarChar(20)
+  source            String   @default("MANUAL") @db.VarChar(20)
+  notes             String?
+  checkinAt         DateTime? @map("checkin_at") @db.Timestamptz(6)
+  checkoutAt        DateTime? @map("checkout_at") @db.Timestamptz(6)
+  importBatchId     Int?     @map("import_batch_id")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  room        Room            @relation(fields: [roomId], references: [id])
+  guest       Guest           @relation(fields: [guestId], references: [id])
+  importBatch ImportBatch?    @relation(fields: [importBatchId], references: [id])
+  importRows  ImportBatchRow[]
+
+  @@index([roomId, checkIn, checkOut])
+  @@index([checkIn])
+  @@index([checkOut])
+  @@index([status])
+  @@map("reservations")
+}
+
+model HousekeepingLog {
+  id             Int      @id @default(autoincrement())
+  roomId         Int      @map("room_id")
+  previousStatus String?  @map("previous_status") @db.VarChar(20)
+  newStatus      String   @map("new_status") @db.VarChar(20)
+  changedBy      String?  @map("changed_by") @db.VarChar(100)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  room Room @relation(fields: [roomId], references: [id])
+
+  @@index([roomId, createdAt(sort: Desc)])
+  @@map("housekeeping_logs")
+}
+
+model ImportBatch {
+  id           Int       @id @default(autoincrement())
+  fileName     String    @map("file_name") @db.VarChar(255)
+  status       String    @default("PREVIEWED") @db.VarChar(20)
+  totalRows    Int       @default(0) @map("total_rows")
+  importedRows Int       @default(0) @map("imported_rows")
+  failedRows   Int       @default(0) @map("failed_rows")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  committedAt  DateTime? @map("committed_at") @db.Timestamptz(6)
+
+  rows         ImportBatchRow[]
+  reservations Reservation[]
+
+  @@map("import_batches")
+}
+
+model ImportBatchRow {
+  id            Int      @id @default(autoincrement())
+  batchId       Int      @map("batch_id")
+  rowNumber     Int      @map("row_number")
+  rawData       Json     @map("raw_data") @db.JsonB
+  result        String   @db.VarChar(20)
+  errorCodes    String[] @default([]) @map("error_codes")
+  errorMessage  String?  @map("error_message")
+  reservationId Int?     @map("reservation_id")
+
+  batch       ImportBatch  @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  reservation Reservation? @relation(fields: [reservationId], references: [id])
+
+  @@unique([batchId, rowNumber])
+  @@map("import_batch_rows")
+}
