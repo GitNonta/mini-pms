@@ -1,5 +1,6 @@
 import { useSetHousekeeping } from '../../api/mutations'
 import type { HousekeepingRoom, HousekeepingStatus } from '../../api/types'
+import { CheckIcon, ClockIcon } from '../../components/icons'
 import { formatTimeAtHotel } from '../../lib/date'
 import { describeError } from '../../lib/errors'
 import { HOUSEKEEPING_LABEL, OPERATIONAL_LABEL } from '../../lib/labels'
@@ -20,6 +21,12 @@ const ACTIONS: Record<HousekeepingStatus, Action[]> = {
   CLEAN: [],
 }
 
+const EDGE: Record<HousekeepingStatus, string> = {
+  DIRTY: 'border-l-warn',
+  CLEANING: 'border-l-info',
+  CLEAN: 'border-l-ok',
+}
+
 interface Props {
   room: HousekeepingRoom
   onDone: (message: string) => void
@@ -35,22 +42,27 @@ export default function RoomCard({ room, onDone, onError }: Props) {
     mutation.mutate(
       { id: room.id, status },
       {
-        onSuccess: () => onDone(`ห้อง ${room.roomNumber}: ${HOUSEKEEPING_LABEL[status]}`),
+        onSuccess: () => onDone(`ห้อง ${room.roomNumber}: ${HOUSEKEEPING_LABEL[status]} แล้ว`),
         onError: (err) => onError(`ห้อง ${room.roomNumber}: ${describeError(err)} (โหลดบอร์ดใหม่แล้ว)`),
       },
     )
   }
 
   return (
-    <li className="rounded-lg border border-line bg-surface p-3 transition-colors hover:border-line-strong">
+    <li
+      className={`rounded-lg border border-line border-l-[3px] bg-surface p-2.5 transition-colors hover:border-line-strong ${
+        outOfService ? 'border-l-line-strong' : EDGE[room.housekeepingStatus]
+      }`}
+    >
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-[15px] font-semibold leading-tight tracking-tight">
           <span className="sr-only">ห้อง </span>
           {room.roomNumber}
         </p>
-        <p className="text-[11px] text-ink-mute">{room.roomType.name}</p>
+        <p className="truncate text-[11px] text-ink-mute">{room.roomType.name}</p>
       </div>
-      <p className="mt-1 text-[11px] text-ink-mute">
+      <p className="mt-1 flex items-center gap-1 text-[11px] text-ink-mute">
+        <ClockIcon size={11} className="shrink-0" />
         {room.statusChangedAt ? `เปลี่ยนสถานะเมื่อ ${formatTimeAtHotel(room.statusChangedAt)} น.` : 'ยังไม่มีประวัติการเปลี่ยนสถานะ'}
       </p>
 
@@ -67,12 +79,13 @@ export default function RoomCard({ room, onDone, onError }: Props) {
               disabled={mutation.isPending}
               onClick={() => change(a.status)}
               aria-label={`${a.label} ห้อง ${room.roomNumber}`}
-              className={`inline-flex h-8 items-center rounded-md border px-2.5 text-xs font-medium transition-colors disabled:opacity-50 ${
+              className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors disabled:opacity-50 ${
                 a.primary
                   ? 'border-brand bg-brand text-white hover:border-brand-dark hover:bg-brand-dark'
                   : 'border-line bg-surface text-ink-soft hover:border-line-strong hover:bg-sheet'
               }`}
             >
+              <CheckIcon size={12} className="shrink-0" />
               {a.label}
             </button>
           ))}
