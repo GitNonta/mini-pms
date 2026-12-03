@@ -17,8 +17,8 @@
 | 0 | Lead / Gemini | Repo reconnaissance, ตรวจของเดิมและ Git status | None | DONE | `main` — recon พบว่า repo มีแต่เอกสาร ไม่มีโค้ด/ไม่มี `.git` |
 | 1 | Lead / Gemini | `API_CONTRACT.md`, `DECISIONS.md`, `backend/prisma/schema.prisma`, Schema freeze | Step 0 | DONE | Prisma schema freeze แล้ว (ADR-012); PostgreSQL 16.16 ติดตั้งในเครื่องแทน Docker |
 | 2 | Backend / DeepSeek | Backend API, migrations, seed, CSV import | Step 1 | DONE | migration + constraint + seed บน `main`; REST API §4.1–4.12 + CSV import เข้า `main` แล้วผ่าน PR #2 (`14f44e3`) และ verify ซ้ำบน `main`: tsc, build, reset+seed, smoke 53/53 |
-| 3A | Frontend / Claude | Room Matrix, Reservation UI, Housekeeping, CSV UI | API Contract v1; can build shell during Step 2 | TODO | — |
-| 3B | QA / GLM | Test matrix, unit/integration/concurrency tests | Test design after Step 1; integration after Step 2 | TODO | — |
+| 3A | Frontend / Claude | Room Matrix, Reservation UI, Housekeeping, CSV UI | API Contract v1; can build shell during Step 2 | IN_PROGRESS | merge แล้ว 3 slice: PR #6 `31af95f` (foundation), PR #7 `1c42480` (Room Matrix), PR #8 `be4cbe9` (reservation create/edit/cancel); เหลือ slice 4–6 (`today`, `housekeeping`, `import` — ยังเป็น `Placeholder` บน `main`) |
+| 3B | QA / GLM | Test matrix, unit/integration/concurrency tests | Test design after Step 1; integration after Step 2 | IN_PROGRESS | PR #11 `agent/frontend/fe-03-restore-tests` เปิดค้าง (frontend slice-3 tests); `backend/tests/**` ยังไม่มี |
 | 4 | Lead / Gemini | Integrate, full review, Acceptance Audit, README | Steps 2, 3A, 3B | TODO | — |
 
 ## Shared contract baseline
@@ -60,5 +60,21 @@
   - `DATABASE_URL=<pms_test> npx tsx scripts/api-smoke.ts` → **53 passed, 0 failed** (exit 0): overlap `409 RESERVATION_CONFLICT`, same-day turnover, concurrent booking (1×201 + 1×409), check-in on `DIRTY` → `ROOM_NOT_READY`, check-out → room `DIRTY` + log, housekeeping transitions, CSV 4 VALID / 5 INVALID, 4 imported, repeat commit `409`, 413/415 upload errors
 - **Decisions recorded (2026-12-03):** dependency ใหม่ (express/zod/multer) → ADR-013; generic `NOT_FOUND` → ADR-014; `guestCount` default 1 ใน CSV → ADR-015; `roomTypeId` ที่ไม่มีจริง → `400 VALIDATION_ERROR` → ADR-016; รูปแบบ `reservationCode` → ADR-017; จำกัด CSV 2 MB และ de-dup error รายแถว → ADR-018
 - **Not done / next:** Step 3A frontend (Room Matrix, Front Desk Today, Housekeeping Board, CSV upload), Step 3B QA `backend/tests/**`, Step 4 README + acceptance audit
+
+### Docs — ADR-013…018 merged 2026-12-03
+- **Status:** DONE (integrated และตรวจรูปแบบเอกสารแล้ว)
+- **Integrated:** PR #9 `docs: record six backend deviations as ADR-013 to ADR-018` → merge commit `314d397`
+- **What was recorded:** ADR-013 dependency/script ที่เพิ่มใน backend, ADR-014 generic `NOT_FOUND`, ADR-015 `guestCount` default 1 ใน CSV, ADR-016 `roomTypeId` ที่ไม่มีจริง → `400 VALIDATION_ERROR`, ADR-017 รูปแบบ `reservationCode`, ADR-018 CSV รับเฉพาะ `.csv` ไม่เกิน 2 MB และ de-dup error รายแถว
+- **Correction to the backend handoff:** suffix ของ `reservationCode` เป็น hex 5 ตัวจาก `randomUUID()` ไม่ใช่ base36; เมื่อรหัสชนจะไม่มี retry และ `P2002` ที่ไม่ถูก map จะกลายเป็น `500 INTERNAL_ERROR` (Known limitation)
+- **What is verified:** docs-only — ตรวจ heading/ลำดับ ADR ครบ 18 รายการ, ไม่มีหมายเลขซ้ำ และ `git diff --check` สะอาด; ไม่ได้รัน build/test ในรอบนี้
+
+### Step 3A slices 1–3 — merged 2026-12-03
+- **Status:** Step 3A IN_PROGRESS — merge แล้ว 3 จาก 6 slice
+- **Integrated:** PR #6 `feat: frontend foundation (api client, helpers, layout, states)` → `31af95f`; PR #7 `feat: room availability matrix (Step 3A slice 2)` → `1c42480`; PR #8 `feat: reservation form - create, edit, cancel (Step 3A slice 3)` → `be4cbe9` (9 ไฟล์, +487/−34)
+- **รายงานของผู้ทำ:** `.agent-reports/03-claude-frontend.md` (สถานะในรายงานยังเป็น `REVIEW`; tsc/eslint/build และ vitest 50 tests ผ่านในเครื่องผู้ทำ — Lead ยังไม่ได้รันซ้ำเอง)
+- **Contract:** ไม่มีการเปลี่ยน `API_CONTRACT.md`, schema หรือ backend ในทั้ง 3 PR
+- **Not done:** Front Desk Today (`/today`), Housekeeping Board (`/housekeeping`, polling 5 วินาที), CSV import (`/import`) ยังเป็น `Placeholder` บน `main`; หน้า matrix ยังไม่ใช้ `GET /api/rooms/available` จึงยังไม่มีช่องค้นหาช่วงเช็คอิน–เช็คเอาท์แบบตรง ๆ
+- **Tests:** PR #8 ไม่มีไฟล์เทส (เขียนแล้วลบก่อน commit) → PR #11 `agent/frontend/fe-03-restore-tests` เปิดค้างเพื่อเอาเทส slice 3 (`ReservationDialog.test.tsx`, `reservationForm.test.ts`, `MatrixPage.test.tsx`) กลับมา; ยังไม่ merge
+- **Next:** merge PR #11 → slice 4 `today` → slice 5 `housekeeping` → slice 6 `import` → Step 3B `backend/tests/**` → Step 4 README + acceptance audit
 
 <!-- Lead appends verified handoff entries below. -->
