@@ -37,6 +37,20 @@
   --color-past-line: #ddd6f2;
   --color-past-ink: #4c4478;
 
+  /* Front Desk calendar: one pastel per room (cycled), ink >= 4.5:1 on its fill. */
+  --color-room-a: #f1ebe3;
+  --color-room-a-line: #e2d8c9;
+  --color-room-a-ink: #6b5238;
+  --color-room-b: #f6e3e6;
+  --color-room-b-line: #ebcdd2;
+  --color-room-b-ink: #7d3943;
+  --color-room-c: #e7eefb;
+  --color-room-c-line: #d3e0f7;
+  --color-room-c-ink: #2f4f80;
+  --color-room-d: #ece9f8;
+  --color-room-d-line: #dad4f0;
+  --color-room-d-ink: #4c4478;
+
   --radius-card: 18px;
   --radius-lg: 12px;
   --radius-md: 10px;

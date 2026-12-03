@@ -36,8 +36,8 @@ export const queryKeys = {
   reservations: (query: ReservationQuery) => ['reservations', query] as const,
 }
 
-export function useRooms() {
-  return useQuery({ queryKey: queryKeys.rooms, queryFn: fetchRooms })
+export function useRooms(options: { refetchInterval?: number } = {}) {
+  return useQuery({ queryKey: queryKeys.rooms, queryFn: fetchRooms, ...options })
 }
 
 /** The Housekeeping Board polls every 5 s so changes show within 10 s without a manual refresh (PRODUCT.md 2.2). */
@@ -51,6 +51,6 @@ export function useHousekeepingRooms() {
   })
 }
 
-export function useReservations(query: ReservationQuery) {
-  return useQuery({ queryKey: queryKeys.reservations(query), queryFn: () => fetchAllReservations(query) })
+export function useReservations(query: ReservationQuery, options: { refetchInterval?: number } = {}) {
+  return useQuery({ queryKey: queryKeys.reservations(query), queryFn: () => fetchAllReservations(query), ...options })
 }

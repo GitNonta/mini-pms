@@ -68,3 +68,72 @@ export function buildSegments(days: string[], reservations: Reservation[]): Segm
   }
   return segments
 }
+
+/** First day of the month that contains `date` (YYYY-MM-DD -> YYYY-MM-01). */
+export function monthStart(date: string): string {
+  return `${date.slice(0, 7)}-01`
+}
+
+/** `monthStart` moved by whole months (negative = earlier). */
+export function addMonths(month: string, delta: number): string {
+  const total = Number(month.slice(0, 4)) * 12 + (Number(month.slice(5, 7)) - 1) + delta
+  const year = Math.floor(total / 12)
+  return `${String(year).padStart(4, '0')}-${String((total % 12) + 1).padStart(2, '0')}-01`
+}
+
+/** Number of calendar days in the month that starts at `month`. */
+export function daysInMonth(month: string): number {
+  return Math.round((Date.parse(`${addMonths(month, 1)}T00:00:00Z`) - Date.parse(`${month}T00:00:00Z`)) / 86_400_000)
+}
+
+/** Every day of one calendar month, one column per night. */
+export function buildMonthDays(month: string): string[] {
+  const first = monthStart(month)
+  return buildDays(first, daysInMonth(first))
+}
+
+export type LaneSegment =
+  | { kind: 'free'; day: string; span: number }
+  | { kind: 'booked'; reservation: Reservation; span: number; continuesBefore: boolean; continuesAfter: boolean }
+
+/** Like `buildSegments`, but a run of free nights becomes one wide free cell that starts on its first night. */
+export function buildLane(days: string[], reservations: Reservation[]): LaneSegment[] {
+  const lane: LaneSegment[] = []
+  for (const seg of buildSegments(days, reservations)) {
+    const last = lane[lane.length - 1]
+    if (seg.kind === 'free') {
+      if (last?.kind === 'free') last.span += 1
+      else lane.push({ kind: 'free', day: seg.day, span: 1 })
+    } else lane.push(seg)
+  }
+  return lane
+}
+
+export interface RoomRange {
+  key: string
+  label: string
+  min: string
+  max: string
+}
+
+/** Room-number range filter: rooms grouped by hundreds digit, e.g. 101-118, 201-210. */
+export function roomRanges(rooms: Room[]): RoomRange[] {
+  const byHundred = new Map<number, string[]>()
+  for (const room of rooms) {
+    const n = Number.parseInt(room.roomNumber, 10)
+    if (Number.isNaN(n)) continue
+    const key = Math.floor(n / 100)
+    byHundred.set(key, [...(byHundred.get(key) ?? []), room.roomNumber])
+  }
+  return [...byHundred.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([key, numbers]) => {
+      const sorted = [...numbers].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+      return { key: String(key), label: `ห้อง ${sorted[0]}–${sorted[sorted.length - 1]}`, min: sorted[0], max: sorted[sorted.length - 1] }
+    })
+}
+
+/** Rooms in number order, inactive ones included (they are drawn hatched, never hidden). */
+export function sortRooms(rooms: Room[]): Room[] {
+  return [...rooms].sort((a, b) => a.roomNumber.localeCompare(b.roomNumber, 'en', { numeric: true }))
+}
