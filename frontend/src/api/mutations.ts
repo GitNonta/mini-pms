@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ReservationPayload } from '../lib/reservationForm'
 import { api } from './client'
-import type { DataResponse, Reservation, ReservationStatus } from './types'
+import type { DataResponse, HousekeepingStatus, Reservation, ReservationStatus, Room } from './types'
 
 /** After any write, the matrix and room lists must be reloaded from the server. */
 function useRefresh() {
@@ -23,6 +23,16 @@ export function useUpdateReservation() {
     mutationFn: async ({ id, payload }: { id: number; payload: ReservationPayload }) =>
       (await api.patch<DataResponse<Reservation>>(`/reservations/${id}`, payload)).data,
     onSuccess: refresh,
+  })
+}
+
+/** Always reloads afterwards, success or not: a rejected transition usually means someone else changed the room first. */
+export function useSetHousekeeping() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, status }: { id: number; status: HousekeepingStatus }) =>
+      (await api.patch<DataResponse<Room>>(`/rooms/${id}/housekeeping`, { status })).data,
+    onSettled: () => Promise.all([client.invalidateQueries({ queryKey: ['housekeeping'] }), client.invalidateQueries({ queryKey: ['rooms'] })]),
   })
 }
 

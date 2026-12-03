@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from './client'
-import type { DataResponse, PageMeta, Reservation, Room } from './types'
+import type { DataResponse, HousekeepingRoom, PageMeta, Reservation, Room } from './types'
 
 interface Page<T> extends DataResponse<T[]> {
   meta: PageMeta
@@ -38,6 +38,17 @@ export const queryKeys = {
 
 export function useRooms() {
   return useQuery({ queryKey: queryKeys.rooms, queryFn: fetchRooms })
+}
+
+/** The Housekeeping Board polls every 5 s so changes show within 10 s without a manual refresh (PRODUCT.md 2.2). */
+export const HOUSEKEEPING_POLL_MS = 5000
+
+export function useHousekeepingRooms() {
+  return useQuery({
+    queryKey: ['housekeeping'] as const,
+    queryFn: async () => (await api.get<DataResponse<HousekeepingRoom[]>>('/housekeeping/rooms')).data,
+    refetchInterval: HOUSEKEEPING_POLL_MS,
+  })
 }
 
 export function useReservations(query: ReservationQuery) {
