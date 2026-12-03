@@ -42,24 +42,24 @@ export default function RoomCard({ room, onDone, onError }: Props) {
   }
 
   return (
-    <li className="rounded border border-slate-200 bg-white p-3">
+    <li className="rounded-lg border border-line bg-surface p-3">
       <div className="flex items-baseline justify-between gap-2">
-        <p className="text-lg font-semibold">
+        <p className="text-base font-semibold leading-tight">
           <span className="sr-only">ห้อง </span>
           {room.roomNumber}
         </p>
-        <p className="text-xs text-slate-600">{room.roomType.name}</p>
+        <p className="text-[11px] text-ink-mute">{room.roomType.name}</p>
       </div>
-      <p className="mt-1 text-xs text-slate-600">
+      <p className="mt-1 text-[11px] text-ink-mute">
         {room.statusChangedAt ? `เปลี่ยนสถานะเมื่อ ${formatTimeAtHotel(room.statusChangedAt)} น.` : 'ยังไม่มีประวัติการเปลี่ยนสถานะ'}
       </p>
 
       {outOfService ? (
-        <p className="mt-2 rounded border border-slate-700 bg-slate-800 px-2 py-1 text-xs font-medium text-white">
+        <p className="mt-2 rounded-md bg-slate-800 px-2 py-1 text-[11px] font-medium text-white">
           {OPERATIONAL_LABEL.OUT_OF_SERVICE} · ไม่พร้อมขาย (สถานะความสะอาดเดิม: {HOUSEKEEPING_LABEL[room.housekeepingStatus]})
         </p>
       ) : (
-        <div className="mt-2 flex flex-wrap gap-2">
+        <div className="mt-2 flex flex-wrap gap-1.5">
           {ACTIONS[room.housekeepingStatus].map((a) => (
             <button
               key={a.status}
@@ -67,8 +67,8 @@ export default function RoomCard({ room, onDone, onError }: Props) {
               disabled={mutation.isPending}
               onClick={() => change(a.status)}
               aria-label={`${a.label} ห้อง ${room.roomNumber}`}
-              className={`rounded border px-3 py-1.5 text-sm font-medium disabled:opacity-50 ${
-                a.primary ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-400 bg-white text-slate-800'
+              className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
+                a.primary ? 'border-brand bg-brand text-white hover:bg-black' : 'border-line bg-surface text-ink-soft hover:bg-canvas'
               }`}
             >
               {a.label}

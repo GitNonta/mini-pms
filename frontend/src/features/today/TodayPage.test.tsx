@@ -46,8 +46,9 @@ interface World {
 }
 
 /** A tiny fake server that behaves like API_CONTRACT 4.6 / 4.9 for the cases under test. */
-function stubServer(world: World) {
+function stubServer(world: World, options: { hangReloads?: boolean } = {}) {
   const calls: { url: string; method: string; body?: unknown }[] = []
+  const served = new Set<string>()
   const page = (data: Reservation[]) =>
     new Response(JSON.stringify({ data, meta: { page: 1, pageSize: 500, totalItems: data.length, totalPages: data.length ? 1 : 0 } }))
   vi.stubGlobal(
@@ -55,6 +56,12 @@ function stubServer(world: World) {
     vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET'
       calls.push({ url, method, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined })
+      // A refresh that never lands must not be able to swallow the success notice. The first load is answered
+      // normally; only the reloads after a write keep waiting.
+      if (options.hangReloads && method === 'GET' && /check(In|Out)On=/.test(url)) {
+        if (served.has(url)) return new Promise<Response>(() => {})
+        served.add(url)
+      }
       if (url.startsWith('/api/rooms')) return new Response(JSON.stringify({ data: world.rooms }))
       if (method === 'GET' && url.includes('checkInOn=')) return page(world.arrivals)
       if (method === 'GET' && url.includes('checkOutOn=')) return page(world.departures)
@@ -169,6 +176,17 @@ describe('TodayPage', () => {
     expect(await screen.findByText('เช็คเอาท์ห้อง 101 (แขกออก ทดสอบ) สำเร็จ')).toBeInTheDocument()
     expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({ url: '/api/reservations/3/status', body: { status: 'CHECKED_OUT' } })
     expect(await screen.findByText('ไม่มีแขกที่รอเช็คเอาท์ในวันนี้')).toBeInTheDocument()
+  })
+
+  it('announces the check-out even when the reload of the lists never finishes', async () => {
+    // Regression: the row owns the mutation, and the reload it triggers is what unmounts that row. React Query
+    // only runs the callbacks passed to mutate() while the component is mounted, so the notice must not wait
+    // for the reload: on a slow network the row was gone first and the guest saw nothing ("ขึ้นไม่สม่ำเสมอ").
+    stubServer(baseWorld(), { hangReloads: true })
+    renderToday()
+    await userEvent.click(await screen.findByRole('button', { name: 'เช็คเอาท์ห้อง 101 แขกออก ทดสอบ' }))
+
+    expect(await screen.findByText('เช็คเอาท์ห้อง 101 (แขกออก ทดสอบ) สำเร็จ')).toBeInTheDocument()
   })
 
   it('shows empty states when nobody arrives or leaves', async () => {

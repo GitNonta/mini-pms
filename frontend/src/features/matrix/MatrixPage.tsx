@@ -1,23 +1,47 @@
 import { useState } from 'react'
 import { useReservations, useRooms } from '../../api/queries'
+import type { Reservation, ReservationStatus } from '../../api/types'
+import PageHeader from '../../components/PageHeader'
+import { ChevronLeftIcon, ChevronRightIcon, SearchIcon } from '../../components/icons'
 import { EmptyState, ErrorState, LoadingState } from '../../components/states'
-import { addDays, isValidDate, todayAtHotel } from '../../lib/date'
+import { addDays, formatDate, isValidDate, todayAtHotel } from '../../lib/date'
+import { RESERVATION_LABEL } from '../../lib/labels'
 import { buildDays } from '../../lib/matrix'
-import type { Reservation } from '../../api/types'
 import ReservationDialog from '../reservations/ReservationDialog'
 import RoomMatrix from './RoomMatrix'
 
-type DialogState = { reservation?: Reservation } | null
+type DialogState = { reservation: Reservation } | null
 
 const RANGES = [7, 14, 30]
+const STATUS_FILTERS: ReservationStatus[] = ['CHECKED_IN', 'CONFIRMED', 'CHECKED_OUT']
+
+const COUNT_CARDS = [
+  { key: 'ready', label: 'พร้อมเข้าพัก', mark: 'bg-emerald-600' },
+  { key: 'cleaning', label: 'กำลังทำความสะอาด', mark: 'bg-sky-500' },
+  { key: 'dirty', label: 'ยังไม่สะอาด', mark: 'bg-amber-700' },
+  { key: 'outOfService', label: 'ปิดซ่อม', mark: 'bg-rose-600' },
+  { key: 'occupied', label: 'เข้าพักอยู่', mark: 'bg-slate-700' },
+] as const
+
+/** Two dates in the toolbar, e.g. "3 ธ.ค. – 9 ธ.ค. 2569". */
+function rangeLabel(from: string, count: number): string {
+  const last = addDays(from, count - 1)
+  const [day, month] = formatDate(from).split(' ')
+  return `${day} ${month} – ${formatDate(last)}`
+}
 
 export default function MatrixPage() {
   const [from, setFrom] = useState(() => todayAtHotel())
   const [count, setCount] = useState(14)
+  const [query, setQuery] = useState('')
+  const [statuses, setStatuses] = useState<ReservationStatus[]>(STATUS_FILTERS)
   const [dialog, setDialog] = useState<DialogState>(null)
   const [notice, setNotice] = useState('')
-  const validFrom = isValidDate(from) ? from : todayAtHotel()
+
+  const today = todayAtHotel()
+  const validFrom = isValidDate(from) ? from : today
   const to = addDays(validFrom, count) // exclusive end: the matrix shows nights from..to-1
+  const days = buildDays(validFrom, count)
 
   const rooms = useRooms()
   const reservations = useReservations({ from: validFrom, to })
@@ -30,66 +54,205 @@ export default function MatrixPage() {
     void reservations.refetch()
   }
 
+  // The five counts partition the active rooms, the way the summary bar reads.
+  const counts = { ready: 0, cleaning: 0, dirty: 0, outOfService: 0, occupied: 0 }
+  const inHouse = new Set(
+    (reservationList ?? [])
+      .filter((r) => r.status === 'CHECKED_IN' && r.checkIn <= today && today < r.checkOut)
+      .map((r) => r.room.id),
+  )
+  for (const room of roomList ?? []) {
+    if (!room.isActive) continue
+    if (room.operationalStatus === 'OUT_OF_SERVICE') counts.outOfService += 1
+    else if (inHouse.has(room.id)) counts.occupied += 1
+    else if (room.housekeepingStatus === 'CLEANING') counts.cleaning += 1
+    else if (room.housekeepingStatus === 'DIRTY') counts.dirty += 1
+    else counts.ready += 1
+  }
+  const total = Object.values(counts).reduce((a, b) => a + b, 0)
+
+  const needle = query.trim().toLowerCase()
+  const guestRoomIds = new Set(
+    (reservationList ?? [])
+      .filter((r) => r.guestName.toLowerCase().includes(needle) || r.reservationCode.toLowerCase().includes(needle))
+      .map((r) => r.room.id),
+  )
+  const visibleRooms = (roomList ?? []).filter(
+    (room) => !needle || room.roomNumber.toLowerCase().includes(needle) || guestRoomIds.has(room.id),
+  )
+  const visibleReservations = (reservationList ?? []).filter((r) => statuses.includes(r.status))
+
+  const toggleStatus = (status: ReservationStatus) =>
+    setStatuses((current) => (current.includes(status) ? current.filter((s) => s !== status) : [...current, status]))
+
   return (
     <section aria-labelledby="matrix-title">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 id="matrix-title" className="text-xl font-semibold">
-          ตารางห้องว่าง
-        </h1>
-        <button
-          type="button"
-          disabled={!roomList}
-          onClick={() => setDialog({})}
-          className="rounded border border-slate-900 bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-        >
-          สร้างการจอง
-        </button>
-      </div>
+      <PageHeader
+        id="matrix-title"
+        title="ตารางห้องว่าง"
+        subtitle="สถานะความสะอาดและกำหนดการเข้าพักของทุกห้อง"
+      />
+
       <p aria-live="polite" className="mb-3 min-h-5 text-sm font-medium text-emerald-900">
         {notice}
       </p>
 
-      <form className="mb-4 flex flex-wrap items-end gap-3" onSubmit={(e) => e.preventDefault()}>
-        <div>
-          <label htmlFor="matrix-from" className="block text-sm font-medium">เริ่มวันที่</label>
-          <input id="matrix-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="mt-1 rounded border border-slate-400 bg-white px-2 py-1.5" />
-        </div>
-        <div>
-          <label htmlFor="matrix-count" className="block text-sm font-medium">จำนวนวัน</label>
-          <select id="matrix-count" value={count} onChange={(e) => setCount(Number(e.target.value))} className="mt-1 rounded border border-slate-400 bg-white px-2 py-1.5">
-            {RANGES.map((n) => (
-              <option key={n} value={n}>{n} วัน</option>
-            ))}
-          </select>
-        </div>
-        <button type="button" onClick={() => setFrom(addDays(validFrom, -count))} className="rounded border border-slate-400 bg-white px-3 py-1.5 text-sm font-medium hover:bg-slate-100">← ก่อนหน้า</button>
-        <button type="button" onClick={() => setFrom(todayAtHotel())} className="rounded border border-slate-400 bg-white px-3 py-1.5 text-sm font-medium hover:bg-slate-100">วันนี้</button>
-        <button type="button" onClick={() => setFrom(addDays(validFrom, count))} className="rounded border border-slate-400 bg-white px-3 py-1.5 text-sm font-medium hover:bg-slate-100">ถัดไป →</button>
-      </form>
-
-      <p className="mb-3 text-sm text-slate-600">
-        สถานะการจอง (จองแล้ว / เข้าพักอยู่ / เช็คเอาท์แล้ว) แยกจากสถานะความสะอาดของห้อง ห้องที่ไม่มีการจองไม่ได้แปลว่าพร้อมเช็คอิน ต้องสะอาดและเปิดให้บริการด้วย
-      </p>
-
       {error ? (
-        <ErrorState error={error} onRetry={retry} />
+        <div className="card">
+          <ErrorState error={error} onRetry={retry} />
+        </div>
       ) : !roomList || !reservationList ? (
-        <LoadingState label="กำลังโหลดตารางห้อง" />
+        <div className="card">
+          <LoadingState label="กำลังโหลดตารางห้อง" />
+        </div>
       ) : roomList.length === 0 ? (
-        <EmptyState title="ยังไม่มีข้อมูลห้อง">ตรวจสอบว่า seed ห้องพักในฐานข้อมูลแล้ว</EmptyState>
+        <div className="card">
+          <EmptyState title="ยังไม่มีข้อมูลห้อง">ตรวจสอบว่า seed ห้องพักในฐานข้อมูลแล้ว</EmptyState>
+        </div>
       ) : (
         <>
-          {reservationList.length === 0 && <p role="status" className="mb-3 text-sm text-slate-700">ไม่มีการจองในช่วงวันที่นี้ ทุกห้องว่างตามตาราง</p>}
-          <RoomMatrix rooms={roomList} reservations={reservationList} days={buildDays(validFrom, count)} onSelect={(reservation) => setDialog({ reservation })} />
+          <section aria-label="สรุปสถานะห้อง" className="card mb-3 p-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className="text-sm font-medium">
+                {total} ห้อง · วันนี้ {formatDate(today)}
+              </p>
+              <p className="text-xs text-ink-mute">นับเฉพาะห้องที่เปิดใช้งาน</p>
+            </div>
+
+            <div aria-hidden="true" className="mt-3 flex h-1.5 gap-px overflow-hidden rounded-full bg-line">
+              {COUNT_CARDS.map(({ key, mark }) =>
+                counts[key] > 0 ? (
+                  <span key={key} className={mark} style={{ flexGrow: counts[key] }} />
+                ) : null,
+              )}
+            </div>
+
+            <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
+              {COUNT_CARDS.map(({ key, label, mark }) => (
+                <li key={key}>
+                  <p className="text-lg font-semibold leading-none tabular-nums">{counts[key]}</p>
+                  <p className="mt-1 flex items-center gap-1.5 text-[11px] text-ink-soft">
+                    <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${mark}`} />
+                    {label}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <div className="card mb-3 flex flex-wrap items-center gap-2 p-2">
+            <div className="relative min-w-44 flex-1 sm:max-w-64">
+              <SearchIcon size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-mute" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                aria-label="ค้นหาห้องหรือแขก"
+                placeholder="ค้นหาห้องหรือแขก"
+                className="field w-full pl-8"
+              />
+            </div>
+
+            <input
+              id="matrix-from"
+              type="date"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+              aria-label="เริ่มวันที่"
+              className="rounded-lg border border-line px-2 py-1.5 text-xs text-ink-soft"
+            />
+            <button type="button" onClick={() => setFrom(today)} className="btn btn-quiet">
+              วันนี้
+            </button>
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setFrom(addDays(validFrom, -count))}
+                aria-label="ช่วงก่อนหน้า"
+                className="btn-icon"
+              >
+                <ChevronLeftIcon size={15} />
+              </button>
+              <span className="min-w-40 text-center text-xs font-medium">{rangeLabel(validFrom, count)}</span>
+              <button
+                type="button"
+                onClick={() => setFrom(addDays(validFrom, count))}
+                aria-label="ช่วงถัดไป"
+                className="btn-icon"
+              >
+                <ChevronRightIcon size={15} />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {STATUS_FILTERS.map((status) => {
+                const on = statuses.includes(status)
+                return (
+                  <button
+                    key={status}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggleStatus(status)}
+                    className={on ? 'chip chip-on' : 'chip'}
+                  >
+                    {RESERVATION_LABEL[status]}
+                  </button>
+                )
+              })}
+            </div>
+
+            <div role="group" aria-label="จำนวนวัน" className="ml-auto flex items-center gap-0.5 rounded-lg border border-line p-0.5">
+              {RANGES.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  aria-pressed={count === n}
+                  onClick={() => setCount(n)}
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                    count === n ? 'bg-brand text-white' : 'text-ink-soft hover:text-ink'
+                  }`}
+                >
+                  {n} วัน
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {reservationList.length === 0 && (
+            <p role="status" className="mb-3 text-sm text-slate-700">
+              ไม่มีการจองในช่วงวันที่นี้ ทุกห้องว่างตามตาราง
+            </p>
+          )}
+
+          {visibleRooms.length === 0 ? (
+            <div className="card">
+              <EmptyState title="ไม่พบห้องที่ตรงกับคำค้น">ลองล้างคำค้นหรือเปลี่ยนช่วงวันที่</EmptyState>
+            </div>
+          ) : (
+            <div className="card overflow-hidden">
+              <RoomMatrix
+                rooms={visibleRooms}
+                reservations={visibleReservations}
+                days={days}
+                today={today}
+                onSelect={(reservation) => setDialog({ reservation })}
+              />
+            </div>
+          )}
+
+          <p className="mt-3 text-xs leading-relaxed text-ink-mute">
+            สถานะการจอง (จองแล้ว / เข้าพักอยู่ / เช็คเอาท์แล้ว) แยกจากสถานะความสะอาดของห้อง ห้องที่ไม่มีการจองไม่ได้แปลว่าพร้อมเช็คอิน
+            ต้องสะอาดและเปิดให้บริการด้วย
+          </p>
         </>
       )}
 
       {dialog && roomList && (
         <ReservationDialog
-          key={dialog.reservation?.id ?? 'new'}
+          key={dialog.reservation.id}
           reservation={dialog.reservation}
           rooms={roomList}
-          defaults={{ checkIn: todayAtHotel() }}
           onClose={() => setDialog(null)}
           onSaved={setNotice}
         />

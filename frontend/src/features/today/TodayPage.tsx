@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useReservations, useRooms } from '../../api/queries'
 import type { Reservation, Room } from '../../api/types'
+import PageHeader from '../../components/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '../../components/states'
 import { formatDate, isValidDate, todayAtHotel } from '../../lib/date'
 import FrontDeskRow, { type RowAction } from './FrontDeskRow'
@@ -18,11 +19,13 @@ interface ListProps {
 function ReservationList({ id, title, emptyTitle, action, query, roomsById, onDone }: ListProps) {
   const items: Reservation[] | undefined = query.data
   return (
-    <section aria-labelledby={id} className="mb-8">
-      <h2 id={id} className="mb-3 text-lg font-semibold">
-        {title}
-        {items && <span className="ml-2 text-sm font-normal text-slate-600">({items.length} รายการ)</span>}
-      </h2>
+    <section aria-labelledby={id} className="card mb-4 overflow-hidden">
+      <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
+        <h2 id={id} className="text-sm font-semibold">
+          {title}
+        </h2>
+        {items && <span className="text-xs text-ink-mute">{items.length} รายการ</span>}
+      </div>
       {query.error ? (
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : !items ? (
@@ -30,7 +33,7 @@ function ReservationList({ id, title, emptyTitle, action, query, roomsById, onDo
       ) : items.length === 0 ? (
         <EmptyState title={emptyTitle} />
       ) : (
-        <ul className="space-y-2">
+        <ul>
           {items.map((r) => (
             <FrontDeskRow key={r.id} reservation={r} room={roomsById.get(r.room.id)} action={action} onDone={onDone} />
           ))}
@@ -52,26 +55,25 @@ export default function TodayPage() {
 
   return (
     <section aria-labelledby="today-title">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 id="today-title" className="text-xl font-semibold">
-            แขกมาถึงและออกวันนี้
-          </h1>
-          <p className="text-sm text-slate-600">วันที่ {formatDate(day)}</p>
-        </div>
-        <div>
-          <label htmlFor="today-date" className="block text-sm font-medium">
-            ดูวันที่
-          </label>
-          <input
-            id="today-date"
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="mt-1 rounded border border-slate-400 bg-white px-2 py-1.5"
-          />
-        </div>
-      </div>
+      <PageHeader
+        id="today-title"
+        title="แขกมาถึงและออกวันนี้"
+        subtitle={`วันที่ ${formatDate(day)}`}
+        actions={
+          <div className="flex items-center gap-2">
+            <label htmlFor="today-date" className="text-xs font-medium text-ink-soft">
+              ดูวันที่
+            </label>
+            <input
+              id="today-date"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="rounded-lg border border-line bg-surface px-2 py-1.5 text-sm"
+            />
+          </div>
+        }
+      />
 
       <p aria-live="polite" className="mb-3 min-h-5 text-sm font-medium text-emerald-900">
         {notice}
