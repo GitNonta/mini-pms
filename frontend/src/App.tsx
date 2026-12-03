@@ -1,7 +1,26 @@
-export default function App() {
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { Route, Routes } from 'react-router-dom'
+import AppLayout from './components/AppLayout'
+import Placeholder from './pages/Placeholder'
+
+export function createQueryClient() {
+  return new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })
+}
+
+const defaultClient = createQueryClient()
+
+export default function App({ queryClient = defaultClient }: { queryClient?: QueryClient }) {
   return (
-    <main className="p-4">
-      <h1 className="text-xl font-semibold">Mini PMS</h1>
-    </main>
+    <QueryClientProvider client={queryClient}>
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route index element={<Placeholder title="ตารางห้องว่าง" />} />
+          <Route path="today" element={<Placeholder title="แขกมาถึงและออกวันนี้" />} />
+          <Route path="housekeeping" element={<Placeholder title="งานแม่บ้าน" />} />
+          <Route path="import" element={<Placeholder title="นำเข้าการจองจาก CSV" />} />
+          <Route path="*" element={<Placeholder title="ไม่พบหน้านี้" />} />
+        </Route>
+      </Routes>
+    </QueryClientProvider>
   )
 }
