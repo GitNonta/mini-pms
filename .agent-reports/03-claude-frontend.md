@@ -26,8 +26,8 @@
 - `frontend/src/features/reservations/ReservationDialog.tsx`, `ReservationForm.tsx`
 - `frontend/src/features/matrix/RoomMatrix.tsx` (booking cells are buttons), `MatrixPage.tsx`
 - `frontend/src/test-setup.ts` (jsdom `<dialog>` emulation for tests)
-- Tests: `lib/reservationForm.test.ts`, `features/reservations/ReservationDialog.test.tsx`, `features/matrix/MatrixPage.test.tsx`
 - `.agent-reports/03-claude-frontend.md`
+- No test files in this PR: per the user's instruction, temporary tests were written, run, and then deleted without being committed (see Tests executed).
 
 ## Decisions or contract changes requested
 - None. No change to `API_CONTRACT.md`, schema or backend.
@@ -39,10 +39,10 @@
 |---|---|---|
 | `npx tsc -b --noEmit` | PASS | exit 0 |
 | `npx eslint .` | PASS | exit 0 |
-| `npx vitest run` | PASS | 8 files, 50 tests |
+| `npx vitest run` (with temporary slice 3 tests, since deleted) | PASS | 8 files, 50 tests, run before the files were removed from the PR |
 | `npm run build` | PASS | exit 0 |
 
-Component tests use a stubbed `fetch` that returns contract-shaped responses (success, `409 RESERVATION_CONFLICT`, `409 ROOM_NOT_BOOKABLE`); they do not prove the real server accepts the payload.
+The temporary tests used a stubbed `fetch` with contract-shaped responses and covered: field validation and focus on first invalid field, payload contains only contract fields, estimate display, `409 RESERVATION_CONFLICT` keeps typed values, `ROOM_NOT_BOOKABLE` message, edit PATCH, cancel with confirmation, read-only for non-CONFIRMED, opening the dialog from the matrix. They did not prove the real server accepts the payload. The remaining test files from slices 1–2 were already merged before this instruction.
 
 ## Tests not executed
 - Create/edit/cancel against the real backend: NOT RUN (would write to the dev database). The payload shape follows `API_CONTRACT` §4.7/§4.8/§4.9, which the Lead recorded as covered by the backend smoke (53/53).
