@@ -75,3 +75,46 @@ export interface ApiErrorBody {
   error: { code: string; message: string; details?: Record<string, unknown> }
   requestId?: string
 }
+
+// CSV import (API_CONTRACT 4.12; commit and GET shapes taken from backend/src/routes/imports.ts)
+export type ImportRowResult = 'VALID' | 'INVALID' | 'IMPORTED' | 'FAILED'
+
+export interface ImportRow {
+  rowNumber: number
+  result: ImportRowResult
+  errors: string[]
+  /** Only returned by GET /api/imports/:batchId (server text, English). */
+  message?: string | null
+  reservationId?: number | null
+}
+
+export interface ImportPreview {
+  batchId: number
+  fileName: string
+  totalRows: number
+  validRows: number
+  invalidRows: number
+  rows: ImportRow[]
+}
+
+export interface ImportCommit {
+  batchId: number
+  fileName: string
+  status: 'COMMITTED'
+  totalRows: number
+  importedRows: number
+  failedRows: number
+  rows: ImportRow[]
+}
+
+export interface ImportBatch {
+  batchId: number
+  fileName: string
+  status: 'PREVIEWED' | 'COMMITTED'
+  totalRows: number
+  importedRows: number
+  failedRows: number
+  createdAt: string
+  committedAt: string | null
+  rows: ImportRow[]
+}
