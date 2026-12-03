@@ -13,7 +13,7 @@ const MARK: Record<HousekeepingStatus, string> = { DIRTY: '●', CLEANING: '◐'
 export default function HousekeepingBadge({ status }: { status: HousekeepingStatus }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${STYLE[status]}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium ${STYLE[status]}`}
     >
       <span aria-hidden="true" className="text-[9px] leading-none">
         {MARK[status]}

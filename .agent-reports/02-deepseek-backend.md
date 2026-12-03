@@ -261,14 +261,17 @@ No frontend file is uncommitted: `git status` shows a clean `frontend/**`, and `
 
 ### Housekeeping board `fe-09` — reference layout (2026-12-03)
 
-The user sent a housekeeping-board reference and asked for that layout in the same theme. Rebuilt `HousekeepingPage` and `RoomCard`:
+The user sent a housekeeping-board reference and asked for that layout in the same theme, then pointed out the first attempt still did not match it. Rebuilt the page around the reference structure:
 
-- Four tinted stat cards: ห้องทั้งหมด / พร้อมเข้าพัก / รอทำความสะอาด / ปิดปรับปรุง (counts only, no invented data).
-- A real filter row by room type (`ทุกประเภท`, then one chip per type from the payload), replacing the reference's period buttons, which have no data behind them here.
-- The three status columns keep their `region` + heading structure and `(n ห้อง)` counts, with room entries as bordered cards: status-coloured left edge, room number, type, last status change and the workflow buttons.
-- `คำแนะนำการใช้งาน` panel explaining the DIRTY → CLEANING → CLEAN rule, and a dismissible success toast at the bottom right (`role="status"`, close button).
-- Column lists scroll inside their card at 420 px on desktop so the board and the tips panel fit one screen; each list is `tabIndex={0}` with `aria-label` because axe flagged the scroll region as not keyboard reachable.
+- Header: the page mark is a soft blue rounded tile (the shared `PageHeader` gained an `iconTone="soft"` option), 26 px title, and a right-side pill showing the 5 s auto-update (there is no date range to navigate on this board, so the reference's date pill has no honest equivalent).
+- Four stat cards (ห้องทั้งหมด / พร้อมเข้าพัก / รอทำความสะอาด / ปิดปรับปรุง) with tinted icon tiles and 28 px counts.
+- Left card **ห้องที่ต้องทำความสะอาด (n ห้อง)** with a warning mark, a room-type `<select>` and a four-column table: ห้อง / สถานะปัจจุบัน / เปลี่ยนสถานะเมื่อ / การดำเนินการ. Only ACTIVE rooms that are DIRTY or CLEANING appear, and the action follows the contract (เริ่มทำความสะอาด → ทำความสะอาดเสร็จ, with หยุดทำ while cleaning).
+- Right card **สถานะห้องพัก (ทุกห้อง)**: legend of the four states, then rooms grouped by type with their number range (Standard 101–118, Deluxe 201–210, Suite 301–302) and coloured number chips. Each chip carries a screen-reader sentence such as “ห้อง 104 สะอาดพร้อมเข้าพัก”; the work list is the only place a status is changed.
+- `คำแนะนำการใช้งาน` panel with the two workflow rules, and a dismissible success toast (`role="status"`) at the bottom right.
+- Phone (< 640 px): the table becomes one card per room (room + status on one line, full-width actions below) via the `.hk-table` media query, so nothing is clipped and the page never scrolls sideways.
 
-**Adapted, not copied:** the reference's single “ยืนยันเป็นเสร็จแล้ว” button would jump DIRTY → CLEAN, which `API_CONTRACT.md` §4.11 forbids, so the buttons stay in workflow order; the reference's all-rooms grid is replaced by the status columns so each room number appears once (a second grid would duplicate every number and break the board's single-source tests). No data field was invented: the reference's “เช็คเอ้าท์แล้วเมื่อ” and “หมายเหตุ” columns have no source in `GET /api/housekeeping/rooms`, so the card shows `statusChangedAt` and the room type instead.
+**Adapted, not copied:** the reference's single “ยืนยันเป็นเสร็จแล้ว” button would jump DIRTY → CLEAN, which `API_CONTRACT.md` §4.11 forbids; “เช็คเอาท์แล้วเมื่อ” and “หมายเหตุ” have no source in `GET /api/housekeeping/rooms`, so the table shows the room type and the last status change instead of inventing them.
 
-**Verified:** `npx tsc -b --noEmit`, `npx eslint .`, `npx vitest run` (84/84) and `npm run build` all pass; axe-core over `/`, `/today`, `/housekeeping`, `/import` → **0 violations on all four** (the new `scrollable-region-focusable` finding was fixed, not waived); screenshots at 1440×900 with a DIRTY room, the success toast, and 390×844 with no horizontal overflow. Room 105 was set DIRTY → CLEANING for the screenshots and restored to CLEAN through the API afterwards.
+**Tests:** `HousekeepingPage.test.tsx` was updated to the new DOM while keeping all eight behavioural cases (work list vs map, out-of-service excluded with no action, DIRTY → CLEANING → CLEAN, stop cleaning, 5 s polling, stale-transition 409 with reload, poll failure keeps the board, first-load error with retry). No assertion was dropped or loosened.
+
+**Verified:** `npx tsc -b --noEmit`, `npx eslint .`, `npx vitest run` (84/84) and `npm run build` pass; axe-core 4.10.2 → 0 violations on `/`, `/today`, `/housekeeping`, `/import`; screenshots at 1440×900 (DIRTY room, toast) and 390×844 (`scrollWidth === innerWidth`). Room 105 was set DIRTY → CLEANING for the shots and restored to CLEAN through the API.
