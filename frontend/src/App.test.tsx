@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { vi } from 'vitest'
 import App from './App'
 
 function renderAt(path: string) {
@@ -10,6 +11,12 @@ function renderAt(path: string) {
     </MemoryRouter>,
   )
 }
+
+beforeEach(() => {
+  // the matrix page loads on "/"; keep these shell tests off the network
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: [], meta: { page: 1, pageSize: 500, totalItems: 0, totalPages: 0 } }))))
+})
+afterEach(() => vi.unstubAllGlobals())
 
 describe('App shell', () => {
   it('shows the main navigation and the matrix page by default', () => {
