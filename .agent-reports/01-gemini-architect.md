@@ -50,6 +50,7 @@
 ## Known limitations / risks
 
 - `API_CONTRACT.md` ids are `number`; Prisma model uses `Int`, so the future API layer must not switch to `BigInt` without a new ADR.
+- Prisma 7 `migrate reset` applies migrations but does not run the seed, so a fresh setup needs `npm run db:reset` (reset + seed) or `npm run db:seed` afterwards.
 - The migration file is hand-maintained. Any `prisma migrate dev` that regenerates it would silently drop the CHECK/EXCLUDE constraints; QA must re-run `verify-constraints.sql` and the concurrency check in every environment.
 - Local credentials in `backend/.env` are development-only and gitignored; `.env.example` is the committed template.
 - The API remains unauthenticated by design (MVP), so it must stay on localhost/trusted LAN.

@@ -5,6 +5,7 @@
   "description": "Mini PMS REST API (Express + TypeScript + Prisma + PostgreSQL)",
   "scripts": {
     "db:migrate": "prisma migrate dev",
+    "db:reset": "prisma migrate reset --force && prisma db seed",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio"
