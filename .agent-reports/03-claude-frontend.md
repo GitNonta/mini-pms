@@ -2,8 +2,8 @@
 
 - **Agent / Role:** Frontend UI/UX Engineer (Claude)
 - **Model / Runtime:** Claude Sonnet 5.5 / Claude Code CLI
-- **Task ID:** Step 3A — slices 0–4 (scaffold, foundation, Room Matrix, Reservation form, Front Desk Today)
-- **Status:** `REVIEW` (slice 4 in PR; slices 0–3 already merged)
+- **Task ID:** Step 3A — slices 0–5 (scaffold, foundation, Room Matrix, Reservation form, Front Desk Today, Housekeeping Board)
+- **Status:** `REVIEW` (slices 4 and 5 are open PRs; slice 5 is stacked on slice 4; slices 0–3 merged)
 - **Contract version:** `API_CONTRACT v1` revision `r2` (not yet confirmed by Lead)
 - **Schema version / migration:** n/a (frontend)
 
@@ -11,57 +11,58 @@
 - Slice 0 (PR #5, merged): `frontend/` scaffold. Written outside `frontend/src/**` with the user's explicit one-time approval (CR-FE-01, ADR-011).
 - Slice 1 (PR #6, merged): API client and contract types, date/money/error helpers, layout, loading/empty/error states.
 - Slice 2 (PR #7, merged): Room Availability Matrix at `/`.
-- Slice 3 (PR #8 + #11, merged): reservation create / edit / cancel dialog. Slice 3 tests were briefly removed on the user's instruction and restored when the user said to follow the BRIEF (unit tests optional but useful; PRODUCT.md 2.2 keeps availability/overlap tests).
-- Slice 4 (this PR): Front Desk Today at `/today`.
-  - Arrivals = `GET /api/reservations?checkInOn=<day>&status=CONFIRMED`; departures = `GET /api/reservations?checkOutOn=<day>&status=CHECKED_IN`. Day defaults to today at the hotel (Asia/Bangkok) with a date picker.
-  - Each row shows room number, guest, dates/nights/guests/total (server values), and the room's housekeeping status (from `GET /api/rooms`), as text plus symbol.
-  - One-click "เช็คอิน" / "เช็คเอาท์" → `PATCH /api/reservations/:id/status` (`CHECKED_IN` / `CHECKED_OUT`). Buttons are not disabled by cleanliness: the API decides (Story 5).
-  - `409 ROOM_NOT_READY`: row alert shows the room number and cleanliness taken from `error.details`, states the booking is still "จองแล้ว", and the row stays so staff can retry after housekeeping.
-  - Success: queries reload from the server (row leaves the list; checked-out room becomes DIRTY), polite live-region message.
-  - Loading, empty, and error-with-retry states per list.
-  - Shared `HousekeepingBadge` component now used by the matrix and this page.
+- Slice 3 (PR #8 + #11, merged): reservation create / edit / cancel dialog. Tests were briefly removed on the user's instruction and restored when the user said to follow the BRIEF.
+- Slice 4 (PR #13, open): Front Desk Today at `/today` (arrivals/departures, one-click check-in/out, `ROOM_NOT_READY` details from `error.details`).
+- Slice 5 (this PR, base = slice 4 branch): Housekeeping Board at `/housekeeping`.
+  - `GET /api/housekeeping/rooms` polled every 5 s (`refetchInterval`, `HOUSEKEEPING_POLL_MS`) so a change made elsewhere (for example a check-out) appears within one poll, well inside the 10 s acceptance limit; no manual refresh. Shows "last loaded" time.
+  - Three columns DIRTY / CLEANING / CLEAN with counts. Workflow buttons follow API_CONTRACT 4.11: DIRTY → CLEANING ("เริ่มทำความสะอาด"), CLEANING → CLEAN ("ทำความสะอาดเสร็จ"), CLEANING → DIRTY ("หยุดทำ"). CLEAN has no buttons.
+  - `OUT_OF_SERVICE` rooms are in a separate section, labelled "ปิดซ่อม / ไม่พร้อมขาย", with no cleanliness buttons, so they cannot be mistaken for sellable rooms.
+  - After each action the board reloads from the server (success or failure). If the API rejects a transition (for example `409 INVALID_STATUS_TRANSITION` because another housekeeper already changed the room), the message is shown at page level (the card may move columns after the reload) and the board refreshes.
+  - If a poll fails after the first load, the last board stays visible with a warning and keeps retrying; first-load failure shows an error with retry.
+  - Each room shows the time of its last status change in the hotel timezone (`statusChangedAt`), or a note when it has no history.
 
 ## Files created or changed
-- `frontend/src/features/today/TodayPage.tsx`, `FrontDeskRow.tsx`, `TodayPage.test.tsx`
-- `frontend/src/components/HousekeepingBadge.tsx` (extracted from `RoomMatrix.tsx`, which now uses it)
-- `frontend/src/App.tsx` (route `/today`)
+- `frontend/src/features/housekeeping/HousekeepingPage.tsx`, `RoomCard.tsx`, `HousekeepingPage.test.tsx`
+- `frontend/src/api/types.ts` (`HousekeepingRoom`), `queries.ts` (`useHousekeepingRooms`), `mutations.ts` (`useSetHousekeeping`)
+- `frontend/src/lib/date.ts` (`formatTimeAtHotel`), `frontend/src/App.tsx` (route `/housekeeping`)
 - `.agent-reports/03-claude-frontend.md`
 
 ## Decisions or contract changes requested
 - None. No change to `API_CONTRACT.md`, schema or backend.
-- Check-in is not restricted to the booking's `checkIn` date (API_CONTRACT 4.9); the UI lists only that day's arrivals as the contract's filter defines.
-- ADR-010 assumed option (B) (no early check-out editing).
+- `CLEAN → DIRTY` is allowed by the contract only "for an explicitly recorded operational change"; I did not add a button for it.
+- Polling pauses while the browser tab is hidden (TanStack Query default); it resumes on return.
 
 ## Tests executed
 | Command (in `frontend/`) | Result | Evidence / Notes |
 |---|---|---|
 | `npx tsc -b --noEmit` | PASS | exit 0 |
 | `npx eslint .` | PASS | exit 0 |
-| `npx vitest run` | PASS | 9 files, 57 tests (first run had 1 failing test caused by the test not waiting for loading; fixed in the test, not the code) |
+| `npx vitest run` | PASS | 10 files, 65 tests |
 | `npm run build` | PASS | exit 0 |
 
-New tests use a stateful fake server shaped like API_CONTRACT 4.6/4.9: query params for arrivals/departures, room number + cleanliness per row, successful check-in (PATCH body, announcement, row removed), `ROOM_NOT_READY` text from `error.details` with the row kept, check-out, empty states, network error with retry. They do not prove the real server behaves the same.
+The first vitest run of slice 5 had 2 failures: one was a test matching duplicate text; the other exposed a real bug (the error was attached to a card that moves to another column after the reload, so the message vanished). Fixed by reporting errors to the page. New tests use a fake server shaped like API_CONTRACT 4.10/4.11 and cover: grouping and counts, out-of-service section without buttons, DIRTY → CLEANING → CLEAN, interrupted cleaning, an external change appearing after one 5 s poll (fake timers), stale-screen `INVALID_STATUS_TRANSITION`, poll failure keeping the last board, first-load failure with retry. They do not prove the real server behaves identically.
 
 ## Tests not executed
-- Check-in / check-out against the real backend: NOT RUN (writes to the dev database). The backend smoke recorded by the Lead covers `ROOM_NOT_READY` and the checkout side effects.
+- Housekeeping actions and polling against the real backend: NOT RUN (writes to the dev database).
 - Real browser rendering, responsive checks at 320/768/1024/1440 px, keyboard walkthrough, screen reader, `axe`/`pa11y`: NOT RUN (no browser automation in this session).
+- The real-time 10 s criterion was verified only with fake timers, not with a real clock end to end.
 
 ## Known limitations / risks
-- No polling on this page: lists refresh after each action and on load. If housekeeping marks a room CLEAN while this page is open, the badge updates on the next reload or action (the Housekeeping Board in slice 5 polls every 5 s).
+- Polling is every 5 s per open board; with many open tabs this multiplies requests (MVP has no push).
 - Not yet visually verified on narrow screens.
 
 ## Blockers / help needed
-- None. Please confirm `API_CONTRACT v1 r2` as the baseline.
+- PR #13 (slice 4) is still open. Slice 5 is stacked on it; merge #13 first, then retarget/merge this PR.
+- Please confirm `API_CONTRACT v1 r2` as the baseline.
 
 ## Planned slices
-5. Housekeeping Board (5 s polling; `OUT_OF_SERVICE` separate) — next
-6. CSV import (preview, commit, row results)
+6. CSV import (preview, commit, row results) — next
 
 ## Git information
-- Branch: `agent/frontend/fe-04-front-desk-today`
+- Branch: `agent/frontend/fe-05-housekeeping-board` (base: `agent/frontend/fe-04-front-desk-today`)
 - Commit(s): see PR
 - Pull Request URL (PR into `main` is required before review): see PR description
 - Diff / patch location: PR diff
 
 ## Suggested next owner and action
-- Lead: review the PR, exercise check-in on a clean and a dirty room in a browser against seeded data, then merge so slice 5 can start.
+- Lead: merge #13, then review this PR; open the board in a browser, check out a guest on `/today` and confirm the room appears under "ยังไม่ทำความสะอาด" within 5–10 s.

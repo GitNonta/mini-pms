@@ -49,6 +49,17 @@ export interface Reservation {
   updatedAt: string
 }
 
+/** Item of GET /api/housekeeping/rooms (API_CONTRACT 4.10). Active rooms only. */
+export interface HousekeepingRoom {
+  id: number
+  roomNumber: string
+  roomType: RoomTypeRef
+  operationalStatus: RoomOperationalStatus
+  housekeepingStatus: HousekeepingStatus
+  /** Latest housekeeping log time, or null if the room has no log yet. */
+  statusChangedAt: string | null
+}
+
 export interface PageMeta {
   page: number
   pageSize: number
