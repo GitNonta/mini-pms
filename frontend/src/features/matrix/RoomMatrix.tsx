@@ -177,8 +177,8 @@ export default function RoomMatrix({
         {groups.map((group) => (
           <tbody key={group.code}>
             <tr>
-              <th scope="colgroup" colSpan={colCount} className="border-b border-line bg-surface p-1.5 pt-3 text-left">
-                <span className="flex items-center justify-center rounded-md bg-canvas py-1 text-[11px] font-medium text-ink-soft">
+              <th scope="colgroup" colSpan={colCount} className="border-b border-line bg-canvas px-2 py-1.5 pt-3 text-left">
+                <span className="sticky left-2 inline-flex items-center rounded-md bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-soft shadow-card ring-1 ring-line">
                   {`${group.name} (${group.rooms.length} ห้อง)`}
                 </span>
               </th>

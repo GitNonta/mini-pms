@@ -248,10 +248,13 @@ No frontend file is uncommitted: `git status` shows a clean `frontend/**`, and `
 | `npm run build` (frontend) | PASS, exit 0 — `dist/assets/index-*.js` 360 kB / 108.7 kB gzip |
 | axe-core 4.10.2 over `/`, `/today`, `/housekeeping`, `/import` (real Chrome, dev backend on `:4000`, seeded `pms`) | **0 violations on all four routes**; the earlier `color-contrast` findings (27/5/68/3 nodes) are gone — `--color-ink-mute` is now `#636866`, `ok` text `#256145`, brand-on-soft text uses `--color-brand-dark` |
 | Visual check | screenshots at 1440×900 for all four routes + the create dialog, and 390×844 for the matrix: `document.scrollWidth === innerWidth`, no page errors |
+| Tablet widths | 1024×768 and 768×1024 for all four routes plus the dialog at 768: `scrollWidth === innerWidth` on every route, no element crosses the viewport edge (`header`, `aside`, `main`, `.card`, `.btn` checked), no page errors |
+| Desktop app frame | at 1024×768 the document no longer scrolls (`scrollHeight === clientHeight`); the content column scrolls, the sidebar and its Front Office card stay put and the top bar stays sticky while rooms 101–118 scroll by |
 | CSV import through the UI during the axe run | preview batch 9 rows (4 VALID / 5 INVALID), commit 200 imported 4 / failed 0, `GET /api/imports/:id` 200; the 4 reservations it created were cancelled afterwards |
 
 ### Tests not executed / limitations
 
 - No real screen reader (NVDA/VoiceOver) and no pa11y (not installed); the axe rule set plus the CDP accessibility tree remain the proxy.
-- Only 1440×900 and 390×844 were looked at; 1024/768 were not re-shot after the theme change.
+- 1024×768 and 768×1024 were checked with screenshots and metrics, but not at 320 px; the smallest phone width was checked at 390 only.
+- Range buttons in the matrix toolbar are 28–32 px tall: they meet WCAG 2.2 AA (24 px) but are below the 44 px mobile guideline, as the previous pass already noted.
 - The screenshot script and images live in the throwaway `.tmp-e2e/` folder and are not committed.

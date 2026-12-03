@@ -31,7 +31,7 @@ const PAGE_NAME: Record<string, string> = {
 
 function Sidebar() {
   return (
-    <aside className="border-b border-line bg-sheet lg:flex lg:w-63 lg:shrink-0 lg:flex-col lg:border-b-0 lg:border-r">
+    <aside className="border-b border-line bg-sheet lg:flex lg:h-full lg:w-63 lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r">
       <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5 lg:px-5 lg:py-5">
         <span className="grid size-8 place-items-center rounded-[10px] bg-brand text-white shadow-card">
           <BedIcon size={17} />
@@ -85,7 +85,7 @@ function Sidebar() {
         </ul>
       </nav>
 
-      <div className="hidden px-3 pb-3 lg:block">
+      <div className="hidden px-3 pb-3 lg:mt-auto lg:block">
         <div className="rounded-lg bg-canvas/80 p-3">
           <p className="text-[11px] font-semibold text-ink">โหมด MVP</p>
           <p className="mt-1 text-[11px] leading-relaxed text-ink-mute">
@@ -112,7 +112,7 @@ function Shell({ toast }: { toast: string }) {
   const page = PAGE_NAME[pathname] ?? 'ไม่พบหน้านี้'
 
   return (
-    <div className="min-h-screen bg-canvas lg:p-3">
+    <div className="min-h-screen bg-canvas lg:h-screen lg:overflow-hidden lg:p-3">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:shadow-lift"
@@ -120,10 +120,10 @@ function Shell({ toast }: { toast: string }) {
         ข้ามไปยังเนื้อหา
       </a>
 
-      <div className="mx-auto flex min-h-screen w-full max-w-[1560px] flex-col border-line bg-surface lg:min-h-[calc(100vh-1.5rem)] lg:flex-row lg:overflow-hidden lg:rounded-[26px] lg:border lg:shadow-sheet">
+      <div className="mx-auto flex min-h-screen w-full max-w-[1560px] flex-col border-line bg-surface lg:h-full lg:min-h-0 lg:flex-row lg:overflow-hidden lg:rounded-[26px] lg:border lg:shadow-sheet">
         <Sidebar />
 
-        <div className="flex min-w-0 flex-1 flex-col lg:bg-sheet">
+        <div className="flex min-w-0 flex-1 flex-col lg:min-h-0 lg:overflow-y-auto lg:bg-sheet">
           <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-sheet/90 px-4 backdrop-blur lg:h-16 lg:px-7">
             <nav aria-label="เส้นทาง" className="flex min-w-0 items-center gap-1.5 text-[13px]">
               <NavLink
