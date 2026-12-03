@@ -135,3 +135,72 @@ None left.
 
 ## Suggested next owner and action
 - Lead: review the PR in a browser at 1440 px and 390 px, confirm the matrix counts and the check-in/check-out notices still behave, then merge.
+
+---
+
+## Step 3A — Slice 10: Overview Dashboard (`/dashboard`)
+
+- **Agent / Role:** Frontend UI/UX Engineer (Claude)
+- **Model / Runtime:** Antigravity Orchestrator + Subagents
+- **Task ID:** `fe-10-overview-dashboard`
+- **Status:** `REVIEW`
+- **Contract version:** `API_CONTRACT v1 r2`
+- **Schema version / migration:** n/a (frontend only)
+
+### Scope completed
+- Added the Overview Dashboard at `/dashboard` with top-level sidebar navigation (`แดชบอร์ดรวม`) and top-bar breadcrumb integration while preserving existing routes (`/`, `/today`, `/housekeeping`, `/import`).
+- **KPI cards:** Tonight's occupancy percentage & sellable/occupied/available counts, today's arrivals with ready vs. blocked room counts, today's departures & in-house count, and current-month booked revenue & occupancy (`ตามการจอง (Booked)`).
+- **Housekeeping readiness card:** Proportional status bar and tile breakdown across `CLEAN`, `CLEANING`, `DIRTY`, and `OUT_OF_SERVICE`, with direct navigation to `/housekeeping`.
+- **7-day occupancy forecast:** Daily occupancy bars, occupied/sellable counts, and arrival (`+`) / departure (`-`) counts over the next 7 calendar days (`[today, today + 7)`).
+- **Room type breakdown:** Per-type (`STANDARD`, `DELUXE`, `SUITE`) base price, tonight's available/sellable rooms, progress bar, and rooms needing cleaning.
+- **Arrivals preview & attention/quick actions:** Preview of today's `CONFIRMED` arrivals with housekeeping/out-of-service badges, prioritized `DIRTY`/`CLEANING` queue, "สร้างการจองใหม่" trigger, and quick links to `/`, `/today`, `/housekeeping`, and `/import`.
+- **Pure metrics helper (`dashboard.ts`):** Exact decimal math via `BigInt` cents (ADR-004) and UTC-safe calendar-date range & month-bound calculations in `Asia/Bangkok` (ADR-003).
+
+### Files created or changed
+- `frontend/src/lib/dashboard.ts` (new)
+- `frontend/src/lib/dashboard.test.ts` (new)
+- `frontend/src/components/icons.tsx`
+- `frontend/src/features/dashboard/DashboardCards.tsx` (new)
+- `frontend/src/features/dashboard/DashboardPage.tsx` (new)
+- `frontend/src/features/dashboard/DashboardPage.test.tsx` (new)
+- `frontend/src/App.tsx`
+- `frontend/src/components/AppLayout.tsx`
+- `frontend/src/App.test.tsx`
+- `.agent-reports/03-claude-frontend.md`
+
+### Decisions or contract changes requested
+- None
+
+### Sub-agents used
+- `Dashboard Logic & Tests` — `frontend/src/lib/dashboard.ts`, `dashboard.test.ts` — verified via `npm test` (16 unit tests passing)
+- `Dashboard Icons Author` — `frontend/src/components/icons.tsx` — verified via `npm run typecheck` & `npm run build`
+- `Dashboard UI & Tests` — `frontend/src/features/dashboard/*` — verified via `npm test` (5 integration tests passing)
+- `App Shell & Dashboard Route` — `App.tsx`, `AppLayout.tsx`, `App.test.tsx` — verified via `npm test` (4 shell tests passing)
+- `Dashboard Branch Builder` — isolated branch assembly, verification & commits on `agent/frontend/fe-10-overview-dashboard` — verified via `typecheck`, `lint`, `test` (13 files, 106 tests), and `build`
+
+### Tests executed
+| Command (in `frontend/`) | Result | Evidence / Notes |
+|---|---|---|
+| `npm run typecheck` | PASS | `tsc -b --noEmit` exited 0 |
+| `npm run lint` | PASS | `eslint .` exited 0 |
+| `npm test` | PASS | `vitest run`: 13 test files passed, 106 tests passed (including 16 in `dashboard.test.ts`, 5 in `DashboardPage.test.tsx`, 4 in `App.test.tsx`) |
+| `npm run build` | PASS | `tsc -b && vite build` exited 0 (`103 modules transformed`; `dist/index.html` 0.40 kB, `dist/assets/index-ojeB1K9J.css` 48.97 kB, `dist/assets/index-CSZ51SJr.js` 392.64 kB) |
+
+### Tests not executed
+- Real browser responsive/`axe` walkthrough against live backend DB: `NOT RUN` in automated test pass.
+- Backend tests: `NOT RUN` (no backend files touched).
+
+### Known limitations / risks
+- Monthly revenue & occupancy are clearly labelled `ตามการจอง (Booked)` before VAT/service per `PRODUCT.md` §2.3 & §5.1#7; early check-out follows ADR-010 (B).
+
+### Blockers / help needed
+- None
+
+### Git information
+- Branch: `agent/frontend/fe-10-overview-dashboard` (from `origin/main` `d27212f`)
+- Commit(s): `2189c71` (`feat: add overview dashboard metrics helper and icons`), `ad65c81` (`feat: add overview dashboard page, cards and sidebar route`), plus docs handoff commit
+- Pull Request URL: PR into `main` (to be opened by orchestrator)
+- Diff / patch location: `origin/main..agent/frontend/fe-10-overview-dashboard`
+
+### Suggested next owner and action
+- Orchestrator / Lead: verify `origin/main..agent/frontend/fe-10-overview-dashboard`, push branch, open PR into `main`, and review `/dashboard` in browser before merge.
