@@ -34,6 +34,10 @@ jobs:
           cache-dependency-path: "backend/package-lock.json"
       - name: "Install"
         run: "npm ci --no-audit --no-fund"
+      - name: "Generate Prisma client"
+        run: "npx prisma generate"
+        env:
+          DATABASE_URL: "postgresql://user:pass@localhost:5432/db"
       - name: "Build"
         run: "npm run --if-present build"
       - name: "Test"
