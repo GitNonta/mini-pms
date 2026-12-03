@@ -112,7 +112,7 @@ function Shell({ toast }: { toast: string }) {
   const page = PAGE_NAME[pathname] ?? 'ไม่พบหน้านี้'
 
   return (
-    <div className="min-h-screen bg-canvas lg:h-screen lg:overflow-hidden lg:p-3">
+    <div className="min-h-screen bg-canvas lg:h-screen lg:overflow-hidden">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:shadow-lift"
@@ -120,7 +120,7 @@ function Shell({ toast }: { toast: string }) {
         ข้ามไปยังเนื้อหา
       </a>
 
-      <div className="mx-auto flex min-h-screen w-full max-w-[1560px] flex-col border-line bg-surface lg:h-full lg:min-h-0 lg:flex-row lg:overflow-hidden lg:rounded-[26px] lg:border lg:shadow-sheet">
+      <div className="flex min-h-screen w-full flex-col bg-surface lg:h-full lg:min-h-0 lg:flex-row lg:overflow-hidden">
         <Sidebar />
 
         <div className="flex min-w-0 flex-1 flex-col lg:min-h-0 lg:overflow-y-auto lg:bg-sheet">
