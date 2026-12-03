@@ -334,3 +334,5 @@ The reference's date-range pill and its three filter buttons were added after th
 Verified again: `tsc`, `eslint`, 84/84 tests, `build`, axe 0 violations on all four routes, screenshots at 1440×900 and 390×844 (`scrollWidth === innerWidth`).
 
 **Full-window shell:** the user asked for the app to fill the screen, so the sheet dropped its `max-w-[1560px]`, outer 12 px padding, 26 px radius, border and shadow. On desktop the shell is now viewport-height and the content column scrolls inside it (sidebar and top bar stay put); throughout, `document.scrollWidth === innerWidth` at 1440 and 390.
+
+**Collapsible sidebar:** a labelled toggle in the top bar (`aria-expanded`, `aria-controls="app-sidebar"`) shrinks the desktop sidebar from 252 px to a 76 px icon rail — logo, the four nav icons with their `aria-label`/`title`, and the FO avatar — and the choice is remembered in `localStorage` (`mini-pms:sidebar-collapsed`). Measured: 252 → 76 px, persisting across navigation and reload, no horizontal page overflow; the matrix gains the 176 px. Hidden below `lg`, where the sidebar is the top bar. axe reports nothing in the collapsed state.
