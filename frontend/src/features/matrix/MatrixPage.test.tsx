@@ -100,6 +100,20 @@ describe('MatrixPage', () => {
     expect(within(table).getByText('จองแล้ว')).toBeInTheDocument()
   })
 
+  it('opens the edit dialog from a booking and the create dialog from the header button', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date())
+    stubApi({ reservations: [reservation({ checkIn: today, checkOut: '2099-01-01' })] })
+    renderMatrix()
+
+    await userEvent.click(await screen.findByRole('button', { name: /ห้อง 205 สมชาย ใจดี จองแล้ว.*เปิดรายละเอียด/ }))
+    expect(await screen.findByRole('heading', { name: 'แก้ไขการจอง' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'ปิดโดยไม่บันทึก' }))
+    expect(screen.queryByRole('heading', { name: 'แก้ไขการจอง' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'สร้างการจอง' }))
+    expect(await screen.findByRole('heading', { name: 'สร้างการจอง' })).toBeInTheDocument()
+  })
+
   it('shows a Thai error with retry when the API is unreachable', async () => {
     stubApi({ failRooms: true })
     renderMatrix()
