@@ -53,7 +53,10 @@ function renderBoard() {
   )
 }
 
-const column = (name: RegExp) => screen.getByRole('region', { name })
+/** The work list: rooms that still need a housekeeper. */
+const workTable = () => screen.getByRole('table', { name: 'ห้องที่ต้องทำความสะอาด' })
+/** The map: every room with its current state. */
+const map = () => screen.getByRole('region', { name: /สถานะห้องพัก/ })
 
 afterEach(() => {
   vi.useRealTimers()
@@ -61,44 +64,53 @@ afterEach(() => {
 })
 
 describe('HousekeepingPage', () => {
-  it('groups rooms into dirty / cleaning / clean columns with counts', async () => {
+  it('lists the rooms that need cleaning and maps every room by state', async () => {
     stubServer({ rooms: [hk(1, '101', 'DIRTY'), hk(2, '102', 'DIRTY'), hk(3, '103', 'CLEANING'), hk(4, '104', 'CLEAN')] })
     renderBoard()
-    await screen.findByText('101')
-    expect(within(column(/ยังไม่ทำความสะอาด/)).getAllByRole('listitem')).toHaveLength(2)
-    expect(within(column(/กำลังทำความสะอาด/)).getByText('103')).toBeInTheDocument()
-    expect(within(column(/สะอาดพร้อมเข้าพัก/)).getByText('104')).toBeInTheDocument()
-    expect(within(column(/ยังไม่ทำความสะอาด/)).getByText('(2 ห้อง)')).toBeInTheDocument()
+    await screen.findByRole('table', { name: 'ห้องที่ต้องทำความสะอาด' })
+
+    // Only DIRTY / CLEANING rooms are work; a clean room is not in the list.
+    expect(within(workTable()).getByText('101')).toBeInTheDocument()
+    expect(within(workTable()).getByText('103')).toBeInTheDocument()
+    expect(within(workTable()).queryByText('104')).not.toBeInTheDocument()
+    expect(within(workTable()).getAllByRole('row')).toHaveLength(4) // header + 3 rooms
+    expect(screen.getByText('(3 ห้อง)')).toBeInTheDocument()
+
+    // The map still shows every room, with its state spelled out for screen readers.
+    expect(within(map()).getByText('ห้อง 103 กำลังทำความสะอาด')).toBeInTheDocument()
+    expect(within(map()).getByText('ห้อง 104 สะอาดพร้อมเข้าพัก')).toBeInTheDocument()
   })
 
-  it('shows out-of-service rooms separately with no cleanliness buttons', async () => {
+  it('keeps out-of-service rooms out of the work list and gives them no action', async () => {
     stubServer({ rooms: [hk(1, '101', 'DIRTY'), hk(7, '107', 'DIRTY', 'OUT_OF_SERVICE')] })
     renderBoard()
-    await screen.findByText('107')
-    const oos = screen.getByRole('region', { name: /ปิดซ่อม/ })
-    expect(within(oos).getByText('107')).toBeInTheDocument()
-    expect(within(oos).queryByRole('button')).not.toBeInTheDocument()
-    expect(within(oos).getAllByText(/ไม่พร้อมขาย/).length).toBeGreaterThan(0)
-    expect(within(column(/ยังไม่ทำความสะอาด/)).queryByText('107')).not.toBeInTheDocument()
+    await screen.findByRole('table', { name: 'ห้องที่ต้องทำความสะอาด' })
+
+    expect(within(workTable()).queryByText('107')).not.toBeInTheDocument()
+    expect(within(map()).getByText('ห้อง 107 ปิดซ่อม')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /ห้อง 107/ })).not.toBeInTheDocument()
   })
 
   it('moves a room DIRTY -> CLEANING -> CLEAN through the API and reloads the board', async () => {
     const calls = stubServer({ rooms: [hk(1, '101', 'DIRTY')] })
     renderBoard()
     await userEvent.click(await screen.findByRole('button', { name: 'เริ่มทำความสะอาด ห้อง 101' }))
-    await vi.waitFor(() => expect(within(column(/กำลังทำความสะอาด/)).getByText('101')).toBeInTheDocument())
+    await vi.waitFor(() => expect(within(map()).getByText('ห้อง 101 กำลังทำความสะอาด')).toBeInTheDocument())
     expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({ url: '/api/rooms/1/housekeeping', body: { status: 'CLEANING' } })
 
-    await userEvent.click(screen.getByRole('button', { name: 'ทำความสะอาดเสร็จ ห้อง 101' }))
-    await vi.waitFor(() => expect(within(column(/สะอาดพร้อมเข้าพัก/)).getByText('101')).toBeInTheDocument())
-    expect(screen.queryByRole('button', { name: /ห้อง 101/ })).not.toBeInTheDocument() // CLEAN has no actions
+    await userEvent.click(await screen.findByRole('button', { name: 'ทำความสะอาดเสร็จ ห้อง 101' }))
+    await vi.waitFor(() => expect(within(map()).getByText('ห้อง 101 สะอาดพร้อมเข้าพัก')).toBeInTheDocument())
+    expect(within(workTable()).queryByText('101')).not.toBeInTheDocument() // a clean room leaves the work list
+    expect(within(workTable()).getByText(/ไม่มีห้องที่ต้องทำความสะอาด/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /ห้อง 101/ })).not.toBeInTheDocument() // CLEAN has no action
   })
 
   it('lets staff stop an interrupted cleaning (CLEANING -> DIRTY)', async () => {
     stubServer({ rooms: [hk(3, '103', 'CLEANING')] })
     renderBoard()
     await userEvent.click(await screen.findByRole('button', { name: /หยุดทำ.*ห้อง 103/ }))
-    await vi.waitFor(() => expect(within(column(/ยังไม่ทำความสะอาด/)).getByText('103')).toBeInTheDocument())
+    await vi.waitFor(() => expect(within(map()).getByText('ห้อง 103 ยังไม่ทำความสะอาด')).toBeInTheDocument())
+    expect(await screen.findByRole('button', { name: 'เริ่มทำความสะอาด ห้อง 103' })).toBeInTheDocument()
   })
 
   it('picks up a change made elsewhere (e.g. a check-out) within one 5 s poll, without user action', async () => {
@@ -106,14 +118,14 @@ describe('HousekeepingPage', () => {
     const world = { rooms: [hk(1, '101', 'CLEAN')] }
     const calls = stubServer(world)
     renderBoard()
-    await screen.findByText('101')
-    expect(within(column(/ยังไม่ทำความสะอาด/)).queryByText('101')).not.toBeInTheDocument()
+    await screen.findByRole('table', { name: 'ห้องที่ต้องทำความสะอาด' })
+    expect(within(workTable()).queryByText('101')).not.toBeInTheDocument()
 
     world.rooms = [hk(1, '101', 'DIRTY')] // the room was checked out on another screen
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5100)
     })
-    await vi.waitFor(() => expect(within(column(/ยังไม่ทำความสะอาด/)).getByText('101')).toBeInTheDocument())
+    await vi.waitFor(() => expect(within(workTable()).getByText('101')).toBeInTheDocument())
     expect(calls.filter((c) => c.url === '/api/housekeeping/rooms').length).toBeGreaterThanOrEqual(2)
   })
 
@@ -125,7 +137,7 @@ describe('HousekeepingPage', () => {
     world.rooms[0].housekeepingStatus = 'CLEAN' // another housekeeper finished it first; this screen is stale
     await userEvent.click(button)
     expect(await screen.findByRole('alert')).toHaveTextContent('เปลี่ยนสถานะนี้ไม่ได้จากสถานะปัจจุบัน')
-    await vi.waitFor(() => expect(within(column(/สะอาดพร้อมเข้าพัก/)).getByText('101')).toBeInTheDocument())
+    await vi.waitFor(() => expect(within(map()).getByText('ห้อง 101 สะอาดพร้อมเข้าพัก')).toBeInTheDocument())
   })
 
   it('keeps showing the last board with a warning when polling fails, instead of blanking it', async () => {
@@ -133,13 +145,14 @@ describe('HousekeepingPage', () => {
     const world = { rooms: [hk(1, '101', 'DIRTY')], down: false }
     stubServer(world)
     renderBoard()
-    await screen.findByText('101')
+    await screen.findByRole('table', { name: 'ห้องที่ต้องทำความสะอาด' })
     world.down = true
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5100)
     })
     expect(await screen.findByText(/โหลดข้อมูลล่าสุดไม่สำเร็จ/)).toBeInTheDocument()
-    expect(screen.getByText('101')).toBeInTheDocument()
+    expect(within(workTable()).getByText('101')).toBeInTheDocument()
+    expect(within(map()).getByText('ห้อง 101 ยังไม่ทำความสะอาด')).toBeInTheDocument()
   })
 
   it('shows a retryable error when the first load fails', async () => {
