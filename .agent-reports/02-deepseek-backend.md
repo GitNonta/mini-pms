@@ -163,7 +163,7 @@ Artifacts (all untracked throwaways): `.tmp-e2e/a11y-audit.js`, `.tmp-e2e/a11y-r
 
 `API_CONTRACT.md` §4.12 documents Preview with a JSON example but only describes commit/`GET` in prose, so `frontend/src/api/types.ts` says in a comment that its shapes were "taken from `backend/src/routes/imports.ts`". Proposed text to add after the commit bullet list:
 
-```markdown
+~~~~markdown
 Success `200`:
 
 ```json
@@ -184,11 +184,11 @@ Success `200`:
 ```
 
 `status` is `"COMMITTED"`; `rows[].result` is `IMPORTED` or `FAILED`; `errors` holds error codes (`RESERVATION_CONFLICT`, `ROOM_NOT_FOUND`, `INTERNAL_ERROR`).
-```
+~~~~
 
 and for the audit endpoint:
 
-```markdown
+~~~~markdown
 Success `200`:
 
 ```json
@@ -213,7 +213,7 @@ Success `200`:
 - `status` is `PREVIEWED` or `COMMITTED`; `rows[].result` is `VALID`, `INVALID`, `IMPORTED` or `FAILED`.
 - `rows[].message` is nullable English server text; `rows[].reservationId` is `null` until the row is `IMPORTED`.
 - `createdAt` / `committedAt` are ISO 8601 UTC; `committedAt` is `null` before commit.
-```
+~~~~
 
 Error codes on these endpoints (verified in `backend/src/routes/imports.ts` and `backend/src/api-error.ts`): `400 VALIDATION_ERROR` (missing `file` field, empty CSV, missing required columns with `details.missing`, no data rows), `413 FILE_TOO_LARGE` (over 2 MB), `415 UNSUPPORTED_FILE_TYPE`, `404 IMPORT_BATCH_NOT_FOUND`, `409 IMPORT_BATCH_ALREADY_COMMITTED`.
 
