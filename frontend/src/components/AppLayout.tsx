@@ -30,15 +30,8 @@ const PAGE_NAME: Record<string, string> = {
   '/import': 'นำเข้า CSV',
 }
 
-const COLLAPSE_KEY = 'mini-pms:sidebar-collapsed'
-
-function readCollapsed(): boolean {
-  try {
-    return localStorage.getItem(COLLAPSE_KEY) === '1'
-  } catch {
-    return false
-  }
-}
+/** The matrix is the width-hungry page, so it opens with the rail; every other page with the full sidebar. */
+const defaultCollapsed = (pathname: string) => pathname === '/'
 
 function Sidebar({ collapsed }: { collapsed: boolean }) {
   return (
@@ -149,15 +142,13 @@ function Shell({ toast }: { toast: string }) {
   const openCreate = useCreateBooking()
   const { pathname } = useLocation()
   const page = PAGE_NAME[pathname] ?? 'ไม่พบหน้านี้'
-  const [collapsed, setCollapsed] = useState(readCollapsed)
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0')
-    } catch {
-      // private mode / storage full: the rail still works for this session
-    }
-  }, [collapsed])
+  const [collapsed, setCollapsed] = useState(() => defaultCollapsed(pathname))
+  // A new route resets the rail to that page's default; a manual toggle holds until the next route.
+  const [lastPath, setLastPath] = useState(pathname)
+  if (pathname !== lastPath) {
+    setLastPath(pathname)
+    setCollapsed(defaultCollapsed(pathname))
+  }
 
   return (
     <div className="min-h-screen bg-canvas lg:h-screen lg:overflow-hidden">
