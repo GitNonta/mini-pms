@@ -27,7 +27,7 @@
 - `frontend/src/features/matrix/RoomMatrix.tsx` (booking cells are buttons), `MatrixPage.tsx`
 - `frontend/src/test-setup.ts` (jsdom `<dialog>` emulation for tests)
 - `.agent-reports/03-claude-frontend.md`
-- No test files in this PR: per the user's instruction, temporary tests were written, run, and then deleted without being committed (see Tests executed).
+- Slice 3 tests (`lib/reservationForm.test.ts`, `features/reservations/ReservationDialog.test.tsx`, an added case in `features/matrix/MatrixPage.test.tsx`) were briefly removed from PR #8 on the user's instruction, then restored in a follow-up PR when the user said to go back to the BRIEF conditions (BRIEF §3: unit tests are optional but useful; PRODUCT.md §2.2: do not cut availability/overlap tests). Tests are committed with the code.
 
 ## Decisions or contract changes requested
 - None. No change to `API_CONTRACT.md`, schema or backend.
@@ -39,11 +39,10 @@
 |---|---|---|
 | `npx tsc -b --noEmit` | PASS | exit 0 |
 | `npx eslint .` | PASS | exit 0 |
-| `npx vitest run` (with temporary slice 3 tests, since deleted) | PASS | 8 files, 50 tests, run before the files were removed from the PR |
+| `npx vitest run` | PASS | 8 files, 50 tests (re-run on the restore branch) |
 | `npm run build` | PASS | exit 0 |
 
-The temporary tests used a stubbed `fetch` with contract-shaped responses and covered: field validation and focus on first invalid field, payload contains only contract fields, estimate display, `409 RESERVATION_CONFLICT` keeps typed values, `ROOM_NOT_BOOKABLE` message, edit PATCH, cancel with confirmation, read-only for non-CONFIRMED, opening the dialog from the matrix. They did not prove the real server accepts the payload. The remaining test files from slices 1–2 were already merged before this instruction.
-
+The slice 3 tests use a stubbed `fetch` with contract-shaped responses and covered: field validation and focus on first invalid field, payload contains only contract fields, estimate display, `409 RESERVATION_CONFLICT` keeps typed values, `ROOM_NOT_BOOKABLE` message, edit PATCH, cancel with confirmation, read-only for non-CONFIRMED, opening the dialog from the matrix. They did not prove the real server accepts the payload.
 ## Tests not executed
 - Create/edit/cancel against the real backend: NOT RUN (would write to the dev database). The payload shape follows `API_CONTRACT` §4.7/§4.8/§4.9, which the Lead recorded as covered by the backend smoke (53/53).
 - Real browser rendering, responsive checks at 320/768/1024/1440 px, keyboard walkthrough, screen reader, `axe`/`pa11y`: NOT RUN (no browser automation in this session). Native `<dialog>` behaviour is emulated in jsdom, not exercised in a real browser.
