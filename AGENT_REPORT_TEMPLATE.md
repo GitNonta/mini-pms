@@ -18,6 +18,9 @@
 ## Decisions or contract changes requested
 - None / list proposed changes with rationale and impact.
 
+## Sub-agents used
+- <sub-agent / task> — <files it changed> — <verified by orchestrator: command and result>
+
 ## Tests executed
 | Command | Result | Evidence / Notes |
 |---|---|---|
