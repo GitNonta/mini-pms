@@ -126,7 +126,7 @@ describe('MatrixPage', () => {
     renderMatrix()
     const table = await screen.findByRole('table')
     expect(table.querySelectorAll('thead time')).toHaveLength(14)
-    await userEvent.selectOptions(screen.getByLabelText('จำนวนวัน'), '7')
+    await userEvent.click(screen.getByRole('button', { name: '7 วัน' }))
     expect((await screen.findByRole('table')).querySelectorAll('thead time')).toHaveLength(7)
   })
 })

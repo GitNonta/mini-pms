@@ -82,3 +82,56 @@ None left.
 
 ## Suggested next owner and action
 - Lead: review PR #17, run a CSV preview and commit against seeded data in a browser, decide on the CHECKED_IN / CHECKED_OUT flag gap, then merge.
+
+---
+
+# Slice 7 — UI redesign and responsive pass
+
+- **Task ID:** fe-07 — redesign the front desk UI and check it across screen sizes
+- **Status:** `REVIEW`
+- **Contract version:** `API_CONTRACT v1` revision `r2` (no contract change)
+- **Base:** `origin/main` `64e9e5d` (PR #17 merged)
+
+## Scope completed
+- New shell: fixed sidebar from `lg`, compact top bar with the four links below it on phones, one "สร้างการจอง" action opening the same dialog from every page.
+- Shared primitives: `PageHeader`, icon set, card/chip/field tokens in `index.css`, restyled loading/empty/error states and `Placeholder`.
+- Room Matrix: per-night timeline, sticky room column, today's column highlighted, the five room states counted above the table, search by room/guest, status filters, 7/14/30-day ranges.
+- Front Desk Today and Housekeeping Board restyled with the same header/badge language; housekeeping keeps 5 s polling, per-room action workflow, and the separate out-of-service section.
+- Responsive fixes found on this pass:
+  - the matrix page scrolled the whole document horizontally because the `sr-only` spans in its cells are `position: absolute` and escaped the scroll container; the container is now `relative` and the page stays at viewport width;
+  - the mobile nav hid the fourth link in a scroll strip; it now wraps, so all four links are visible at 360 px.
+
+## Files changed
+- New: `frontend/src/components/PageHeader.tsx`, `icons.tsx`, `CreateBooking.tsx`
+- `frontend/src/index.css`, `components/AppLayout.tsx`, `components/states.tsx`, `pages/Placeholder.tsx`, `api/mutations.ts`
+- `frontend/src/features/matrix/MatrixPage.tsx`, `RoomMatrix.tsx`, `MatrixPage.test.tsx`
+- `frontend/src/features/today/TodayPage.tsx`, `FrontDeskRow.tsx`, `TodayPage.test.tsx`
+- `frontend/src/features/housekeeping/HousekeepingPage.tsx`, `RoomCard.tsx`
+
+## Tests executed (all on `agent/frontend/fe-07-ui-redesign` after rebasing onto `origin/main`)
+| Command (in `frontend/`) | Result | Notes |
+|---|---|---|
+| `npx tsc -b --noEmit` | PASS | exit 0 |
+| `npx eslint .` | PASS | exit 0 |
+| `npx vitest run` | PASS | 11 files, 84 tests (includes the 18 import-page tests merged in #17) |
+| `npm run build` | PASS | exit 0; `dist/assets/index-*.js` 354.54 kB |
+| Playwright script, Chromium against the dev server | PASS | `/`, `/today`, `/housekeeping`, `/import`, create dialog and reservation detail at 360, 390, 768, 1024, 1280, 1440, 1920 px: `document.scrollWidth === innerWidth` everywhere; matrix scrolls inside its card (360 px: scrollWidth 1476 / client 326) and also with the 30-day range |
+
+## Tests not executed
+- Backend smoke (`npm run api:smoke`) and any write against the dev database: NOT RUN (this change touches no API code).
+- `axe` / screen-reader walkthrough and real-device checks: NOT RUN.
+- The Playwright harness lives in the gitignored-by-intent `.tmp-e2e/` scratch folder and is not committed.
+
+## Known limitations / risks
+- `/import` (merged in #17) still uses its pre-redesign headings and badges, so it looks slightly different from the restyled screens. Restyling it was not part of this pass.
+- The matrix's horizontal scrollbar sits below a 30-row table on desktop, so a user may not notice it until scrolling down. A visible scroll hint would help.
+- Chip and range buttons are 24–28 px tall: they meet WCAG 2.2 AA (24 px) but are below the 44 px mobile guideline.
+- No functional change to booking, pricing or status rules.
+
+## Git information
+- Branch: `agent/frontend/fe-07-ui-redesign` (from `origin/main` `64e9e5d`)
+- Commit(s): `c12bb86` shell and primitives, `add1a37` notice fix, `c786806` matrix/today/housekeeping
+- Pull Request URL: https://github.com/GitNonta/mini-pms/pull/19
+
+## Suggested next owner and action
+- Lead: review the PR in a browser at 1440 px and 390 px, confirm the matrix counts and the check-in/check-out notices still behave, then merge.

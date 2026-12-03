@@ -15,6 +15,10 @@ const CONFIG = {
   'check-out': { status: 'CHECKED_OUT', label: 'เช็คเอาท์', done: 'เช็คเอาท์ห้อง' },
 } as const
 
+function initials(name: string): string {
+  return name.trim().split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join('').toUpperCase()
+}
+
 /** ROOM_NOT_READY carries the room number and cleanliness in error.details (API_CONTRACT 4.9); show them, not a generic text. */
 function errorText(err: unknown, reservation: Reservation): string {
   if (err instanceof ApiError && err.code === 'ROOM_NOT_READY') {
@@ -50,34 +54,40 @@ export default function FrontDeskRow({ reservation, room, action, onDone }: Prop
   }
 
   return (
-    <li className="rounded border border-slate-200 bg-white p-3">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        <p className="min-w-16 text-lg font-semibold">
-          <span className="sr-only">ห้อง </span>
-          {reservation.room.roomNumber}
-        </p>
-        <div className="min-w-48 flex-1">
-          <p className="font-medium">{reservation.guestName}</p>
-          <p className="text-sm text-slate-600">
-            {formatDate(reservation.checkIn)} – {formatDate(reservation.checkOut)} · {reservation.nights} คืน · {reservation.guestCount} คน · {formatTHB(reservation.totalAmount)}
+    <li className="border-b border-line px-4 py-3 last:border-b-0">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span
+          aria-hidden="true"
+          className="grid size-8 shrink-0 place-items-center rounded-full bg-canvas text-[11px] font-semibold text-ink-soft"
+        >
+          {initials(reservation.guestName)}
+        </span>
+        <div className="min-w-44 flex-1">
+          <p className="text-sm font-medium">{reservation.guestName}</p>
+          <p className="mt-0.5 text-xs text-ink-mute">
+            {formatDate(reservation.checkIn)} – {formatDate(reservation.checkOut)} · {reservation.nights} คืน ·{' '}
+            {reservation.guestCount} คน · {formatTHB(reservation.totalAmount)}
           </p>
         </div>
-        <div className="text-sm">
-          <span className="mr-1 text-slate-600">ห้อง:</span>
-          {room ? <HousekeepingBadge status={room.housekeepingStatus} /> : <span className="text-slate-600">ไม่ทราบสถานะ</span>}
+        <div className="flex items-center gap-1.5 text-xs text-ink-soft">
+          <span className="rounded-md bg-canvas px-1.5 py-0.5 font-medium text-ink">
+            <span className="sr-only">ห้อง </span>
+            {reservation.room.roomNumber}
+          </span>
+          {room ? <HousekeepingBadge status={room.housekeepingStatus} /> : <span className="text-ink-mute">ไม่ทราบสถานะ</span>}
         </div>
         <button
           type="button"
           onClick={run}
           disabled={mutation.isPending}
           aria-label={`${cfg.label}ห้อง ${reservation.room.roomNumber} ${reservation.guestName}`}
-          className="rounded border border-slate-900 bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          className="btn btn-primary ml-auto px-3 py-1.5 text-xs sm:text-sm"
         >
           {mutation.isPending ? 'กำลังดำเนินการ…' : cfg.label}
         </button>
       </div>
       {error != null && (
-        <p role="alert" className="mt-2 rounded border border-red-400 bg-red-50 p-2 text-sm font-medium text-red-900">
+        <p role="alert" className="mt-2 rounded-lg border border-red-300 bg-red-50 p-2 text-sm font-medium text-red-900">
           {errorText(error, reservation)}
         </p>
       )}

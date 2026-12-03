@@ -1,13 +1,13 @@
 import type { Reservation, ReservationStatus, Room } from '../../api/types'
-import HousekeepingBadge from '../../components/HousekeepingBadge'
+import { BanIcon, BrushIcon, CheckIcon } from '../../components/icons'
 import { formatDate } from '../../lib/date'
 import { OPERATIONAL_LABEL, RESERVATION_LABEL } from '../../lib/labels'
 import { buildSegments, groupRooms, indexByRoom } from '../../lib/matrix'
 
 const BOOKED_STYLE: Record<Exclude<ReservationStatus, 'CANCELLED'>, string> = {
-  CONFIRMED: 'border-indigo-700 bg-indigo-50 text-indigo-950',
-  CHECKED_IN: 'border-teal-700 bg-teal-100 text-teal-950',
-  CHECKED_OUT: 'border-slate-500 bg-slate-200 text-slate-800',
+  CONFIRMED: 'border-blue-400 bg-blue-50 text-blue-950 hover:bg-blue-100/80',
+  CHECKED_IN: 'border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100/80',
+  CHECKED_OUT: 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200/70',
 }
 
 function shortDay(day: string): { weekday: string; date: string } {
@@ -17,57 +17,147 @@ function shortDay(day: string): { weekday: string; date: string } {
   return { weekday, date: `${d} ${m}` }
 }
 
-function RoomHeader({ room }: { room: Room }) {
-  const outOfService = room.operationalStatus === 'OUT_OF_SERVICE'
-  return (
-    <th scope="row" className="sticky left-0 z-10 min-w-40 border-b border-r border-slate-200 bg-white px-3 py-2 text-left align-top">
-      <span className="font-semibold">{room.roomNumber}</span>
-      <span className="mt-1 flex flex-wrap gap-1 text-xs font-medium">
-        <HousekeepingBadge status={room.housekeepingStatus} />
-        {outOfService && <span className="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-white">{OPERATIONAL_LABEL.OUT_OF_SERVICE}</span>}
+function RoomStatus({ room, inHouse, leavesToday }: { room: Room; inHouse: boolean; leavesToday: boolean }) {
+  if (room.operationalStatus === 'OUT_OF_SERVICE') {
+    return (
+      <span className="flex items-center gap-1 text-ink-mute">
+        <BanIcon size={12} />
+        {OPERATIONAL_LABEL.OUT_OF_SERVICE}
       </span>
-    </th>
+    )
+  }
+  if (inHouse) {
+    return (
+      <span className="flex items-center gap-1 text-slate-700">
+        <span aria-hidden="true" className="size-1.5 rounded-full bg-slate-500" />
+        เข้าพักอยู่{leavesToday ? ' · ออกวันนี้' : ''}
+      </span>
+    )
+  }
+  if (room.housekeepingStatus === 'CLEAN') {
+    return (
+      <span className="flex items-center gap-1 text-emerald-700">
+        <CheckIcon size={12} />
+        สะอาดพร้อมเข้าพัก
+      </span>
+    )
+  }
+  if (room.housekeepingStatus === 'CLEANING') {
+    return (
+      <span className="flex items-center gap-1 text-sky-700">
+        <BrushIcon size={12} />
+        กำลังทำความสะอาด
+      </span>
+    )
+  }
+  return (
+    <span className="flex items-center gap-1 text-amber-700">
+      <span aria-hidden="true" className="size-1.5 rounded-full bg-amber-500" />
+      ยังไม่ทำความสะอาด
+    </span>
   )
 }
 
-function BookedCell({ reservation, span, continuesBefore, continuesAfter, onSelect }: { reservation: Reservation; span: number; continuesBefore: boolean; continuesAfter: boolean; onSelect: (r: Reservation) => void }) {
+function BookedCell({
+  reservation,
+  span,
+  continuesBefore,
+  continuesAfter,
+  onSelect,
+}: {
+  reservation: Reservation
+  span: number
+  continuesBefore: boolean
+  continuesAfter: boolean
+  onSelect: (r: Reservation) => void
+}) {
   if (reservation.status === 'CANCELLED') return null
   const label = RESERVATION_LABEL[reservation.status]
   return (
-    <td colSpan={span} className="border-b border-slate-200 p-0.5 align-top">
+    <td colSpan={span} className="border-b border-line p-1 align-middle">
       <button
         type="button"
         onClick={() => onSelect(reservation)}
         aria-label={`ห้อง ${reservation.room.roomNumber} ${reservation.guestName} ${label} เข้าพัก ${reservation.checkIn} ออก ${reservation.checkOut} เปิดรายละเอียด`}
         title={`${reservation.guestName} · ${reservation.checkIn} → ${reservation.checkOut} · ${label}`}
-        className={`block h-full min-h-11 w-full overflow-hidden border-l-4 px-2 py-1 text-left text-xs hover:brightness-95 focus-visible:outline-2 focus-visible:outline-slate-900 ${BOOKED_STYLE[reservation.status]} ${continuesBefore ? 'rounded-l-none' : 'rounded-l'} ${continuesAfter ? 'rounded-r-none' : 'rounded-r'}`}
+        className={`flex h-7 w-full items-center gap-1.5 overflow-hidden rounded-md border-l-[3px] px-1.5 text-left transition-colors ${BOOKED_STYLE[reservation.status]} ${
+          continuesBefore ? 'rounded-l-none' : ''
+        } ${continuesAfter ? 'rounded-r-none' : ''}`}
       >
-        <span className="block truncate font-medium">{continuesBefore ? '◂ ' : ''}{reservation.guestName}{continuesAfter ? ' ▸' : ''}</span>
-        <span className="block truncate">{label}</span>
+        <span
+          aria-hidden="true"
+          className="grid size-4 shrink-0 place-items-center rounded-[4px] bg-white/80 text-[9px] font-semibold uppercase"
+        >
+          {reservation.guestName.trim().charAt(0)}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-[11px] font-medium">
+          {continuesBefore ? '◂ ' : ''}
+          {reservation.guestName}
+          {continuesAfter ? ' ▸' : ''}
+        </span>
+        <span className="ml-auto flex shrink-0 items-center gap-1 text-[10px] opacity-70">
+          <span>{label}</span>
+          <span aria-hidden="true">·</span>
+          <span className="whitespace-nowrap">{reservation.nights} คืน</span>
+        </span>
       </button>
     </td>
   )
 }
 
-export default function RoomMatrix({ rooms, reservations, days, onSelect }: { rooms: Room[]; reservations: Reservation[]; days: string[]; onSelect: (r: Reservation) => void }) {
+export default function RoomMatrix({
+  rooms,
+  reservations,
+  days,
+  today,
+  onSelect,
+}: {
+  rooms: Room[]
+  reservations: Reservation[]
+  days: string[]
+  today: string
+  onSelect: (r: Reservation) => void
+}) {
   const groups = groupRooms(rooms)
   const byRoom = indexByRoom(reservations)
   const colCount = days.length + 1
+  const freePerDay = days.map((day) => rooms.filter((room) => !(byRoom.get(room.id) ?? []).some((r) => r.checkIn <= day && day < r.checkOut)).length)
 
   return (
-    <div tabIndex={0} role="region" aria-label="ตารางห้องพักและการจอง เลื่อนดูตามแนวนอนได้" className="overflow-x-auto rounded border border-slate-200 bg-white focus-visible:outline-2 focus-visible:outline-slate-900">
+    <div
+      tabIndex={0}
+      role="region"
+      aria-label="ตารางห้องพักและการจอง เลื่อนดูตามแนวนอนได้"
+      className="relative overflow-x-auto focus-visible:outline-2 focus-visible:outline-accent"
+    >
       <table className="w-full border-collapse text-sm">
-        <caption className="sr-only">ตารางการจองห้องพักรายคืน ช่วงวันที่เข้าพักนับจากวันเช็คอินถึงก่อนวันเช็คเอาท์</caption>
+        <caption className="sr-only">
+          ตารางการจองห้องพักรายคืน ช่วงวันที่เข้าพักนับจากวันเช็คอินถึงก่อนวันเช็คเอาท์
+        </caption>
         <thead>
           <tr>
-            <th scope="col" className="sticky left-0 z-10 border-b border-r border-slate-200 bg-slate-100 px-3 py-2 text-left">ห้อง</th>
-            {days.map((day) => {
+            <th
+              scope="col"
+              className="sticky left-0 z-10 w-33 min-w-33 border-b border-r border-line bg-surface px-3 py-2 text-left text-[11px] font-medium uppercase tracking-wide text-ink-mute"
+            >
+              ห้อง
+            </th>
+            {days.map((day, index) => {
               const { weekday, date } = shortDay(day)
+              const isToday = day === today
               return (
-                <th key={day} scope="col" className="min-w-16 border-b border-slate-200 bg-slate-100 px-1 py-2 text-center text-xs font-medium">
-                  <time dateTime={day}>
-                    <span className="block text-slate-600">{weekday}</span>
-                    {date}
+                <th
+                  key={day}
+                  scope="col"
+                  className={`min-w-24 border-b border-line px-2 py-1.5 text-left align-bottom ${isToday ? 'bg-canvas' : ''}`}
+                >
+                  <time dateTime={day} className="block">
+                    <span className={`block text-[11px] font-medium ${isToday ? 'text-ink' : 'text-ink-mute'}`}>
+                      {isToday ? 'วันนี้ · ' : ''}
+                      {weekday}
+                    </span>
+                    <span className="mt-0.5 block text-[13px] font-semibold leading-tight">{date}</span>
+                    <span className="mt-0.5 block text-[10px] font-normal text-ink-mute">{freePerDay[index]} ว่าง</span>
                   </time>
                 </th>
               )
@@ -77,25 +167,43 @@ export default function RoomMatrix({ rooms, reservations, days, onSelect }: { ro
         {groups.map((group) => (
           <tbody key={group.code}>
             <tr>
-              <th scope="colgroup" colSpan={colCount} className="border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-700">
+              <th
+                scope="colgroup"
+                colSpan={colCount}
+                className="border-b border-line bg-surface px-3 pb-1.5 pt-3.5 text-left text-xs font-semibold"
+              >
                 {group.name} ({group.rooms.length} ห้อง)
               </th>
             </tr>
-            {group.rooms.map((room) => (
-              <tr key={room.id} className={room.operationalStatus === 'OUT_OF_SERVICE' ? 'bg-slate-100' : undefined}>
-                <RoomHeader room={room} />
-                {buildSegments(days, byRoom.get(room.id) ?? []).map((seg) =>
-                  seg.kind === 'free' ? (
-                    <td key={seg.day} className="border-b border-slate-200 p-0.5 text-center text-xs text-slate-500">
-                      <span className="sr-only">ว่าง</span>
-                      <span aria-hidden="true">·</span>
-                    </td>
-                  ) : (
-                    <BookedCell key={`${seg.reservation.id}-${seg.span}`} {...seg} onSelect={onSelect} />
-                  ),
-                )}
-              </tr>
-            ))}
+            {group.rooms.map((room) => {
+              const stays = byRoom.get(room.id) ?? []
+              const current = stays.find((r) => r.status === 'CHECKED_IN' && r.checkIn <= today && today < r.checkOut)
+              return (
+                <tr key={room.id} className="group/row">
+                  <th
+                    scope="row"
+                    className="sticky left-0 z-10 border-b border-r border-line bg-surface px-3 py-1.5 text-left align-middle font-normal"
+                  >
+                    <span className="block text-[13px] font-semibold leading-tight">{room.roomNumber}</span>
+                    <span className="mt-0.5 block text-[11px]">
+                      <RoomStatus room={room} inHouse={Boolean(current)} leavesToday={current?.checkOut === today} />
+                    </span>
+                  </th>
+                  {buildSegments(days, stays).map((seg, index) =>
+                    seg.kind === 'free' ? (
+                      <td
+                        key={`${room.id}-free-${seg.day}`}
+                        className={`border-b border-line p-1 align-middle ${seg.day === today ? 'bg-canvas/60' : ''}`}
+                      >
+                        <span className="sr-only">ว่าง</span>
+                      </td>
+                    ) : (
+                      <BookedCell key={`${room.id}-${seg.reservation.id}-${index}`} {...seg} onSelect={onSelect} />
+                    ),
+                  )}
+                </tr>
+              )
+            })}
           </tbody>
         ))}
       </table>
