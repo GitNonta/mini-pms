@@ -206,6 +206,8 @@ importRoutes.post("/reservations/preview", upload.single("file"), async (req, re
         rowNumber,
         result: verdict.errors.length === 0 ? "VALID" : "INVALID",
         errors: verdict.errors,
+        // §4.12: the operator must see CHECKED_IN / CHECKED_OUT rows before importing.
+        status: verdict.status,
       })),
     },
   });

@@ -85,6 +85,52 @@ Smoke coverage (all against the real PostgreSQL constraint set): 3 room types an
 
 ---
 
+## Follow-up `be-01` — CSV preview row status (2026-12-03)
+
+- **Task:** `API_CONTRACT.md` §4.12 requires the preview to flag `CHECKED_IN` / `CHECKED_OUT` rows for operator review; the row payload had no status, so the import UI could not warn.
+- **Status:** `REVIEW`
+- **Branch:** `agent/backend/be-01-import-preview-status` (base `origin/main` `24fba7f`)
+- **PR:** https://github.com/GitNonta/mini-pms/pull/20
+
+### Files changed
+
+- `backend/src/routes/imports.ts` — preview rows now include `status: verdict.status` (+2 lines, one comment).
+- Not touched: `API_CONTRACT.md`, `DECISIONS.md`, `WORKLOG.md`, `backend/prisma/**`, `backend/tests/**`, `frontend/**`.
+
+### Change request for the Lead (contract §4.12)
+
+Add `status` to the preview row shape:
+
+```json
+{ "rowNumber": 2, "result": "VALID", "errors": [], "status": "CHECKED_IN" }
+```
+
+- Value: the `status` cell read from the CSV; blank → `CONFIRMED`, the same default the commit path uses, so the warning matches what will actually be imported.
+- Not validated in the preview payload: an unsupported value is echoed as-is while the row still carries `VALIDATION_ERROR`, so the operator sees the bad input rather than a silent `CONFIRMED`.
+- Impact: additive field, no existing client breaks. Frontend needs `status?: string` on `ImportRow` and should warn when it is `CHECKED_IN` / `CHECKED_OUT` before commit.
+- Lead action: update the §4.12 row example and the changelog (r3) in `API_CONTRACT.md`, record it in `DECISIONS.md`.
+
+### Tests executed
+
+| Command | Result | Evidence |
+|---|---|---|
+| `cd backend && npx tsc --noEmit -p tsconfig.json` | PASS | exit 0 |
+| `cd backend && TEST_DATABASE_URL=<pms_test> npx tsx ../.tmp-e2e/preview-status-check.ts` | PASS | HTTP 200; rows came back as `CHECKED_IN`, `CHECKED_OUT`, blank → `CONFIRMED`, `BOGUS` on the INVALID row; exit 0 |
+
+The check is an untracked throwaway (`.tmp-e2e/preview-status-check.ts`); it starts the real Express app against `pms_test` (the helper refuses any database whose name does not end in `_test`).
+
+### Tests not executed
+
+- `node --test backend/tests/**`: the whole `backend/tests/` directory is untracked in this working tree and owned by QA, so adding a committed regression test there would mean committing QA's uncommitted files. QA should assert `rows[].status` in the CSV section of `backend/tests/lifecycle-housekeeping-csv.test.ts`.
+- The dev server on `:4000` was not restarted; it still serves the previous build, so the new field only appears there after a restart.
+
+### Known limitations / risks
+
+- `GET /api/imports/:batchId` audit rows still omit `status`; only preview was in scope.
+- `status` is what the file says, not a server validation result: a `CANCELLED` row is valid and occupies no inventory, and `CHECKED_IN` / `CHECKED_OUT` rows import as-is without replaying historical housekeeping.
+
+---
+
 ## Follow-up `be-02` — QA defects DEFECT-01/02/03 (2026-12-03)
 
 - **Task:** fix the three reproducible backend defects in `.agent-reports/04-glm-qa.md` without changing the frozen contract, Schema or QA-owned tests.
