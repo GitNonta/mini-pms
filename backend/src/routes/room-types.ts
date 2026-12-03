@@ -2,7 +2,7 @@ import { Router } from "express";
 import { fail } from "../api-error";
 import { prisma } from "../db";
 import { money } from "../serialize";
-import { decimalString, parse, positiveId, updateRoomTypeBody } from "../validation";
+import { parse, positiveId, updateRoomTypeBody } from "../validation";
 
 export const roomTypeRoutes = Router();
 
@@ -21,7 +21,6 @@ roomTypeRoutes.get("/", async (_req, res) => {
 roomTypeRoutes.patch("/:id", async (req, res) => {
   const id = positiveId.parse(req.params.id);
   const patch = parse(updateRoomTypeBody, req.body);
-  decimalString.parse(patch.basePrice);
 
   const existing = await prisma.roomType.findUnique({ where: { id }, select: { id: true } });
   if (!existing) fail(404, "NOT_FOUND", `Room type ${id} does not exist.`, { id });
