@@ -12,7 +12,8 @@ const hk = (id: number, roomNumber: string, housekeepingStatus: HousekeepingStat
   roomType: { code: 'STANDARD', name: 'Standard' },
   operationalStatus,
   housekeepingStatus,
-  statusChangedAt: '2026-12-27T11:05:00+07:00',
+  // "now" keeps the room inside the default (current week) period filter.
+  statusChangedAt: new Date().toISOString(),
 })
 
 const ALLOWED: Record<HousekeepingStatus, HousekeepingStatus[]> = { DIRTY: ['CLEANING'], CLEANING: ['CLEAN', 'DIRTY'], CLEAN: ['DIRTY'] }
