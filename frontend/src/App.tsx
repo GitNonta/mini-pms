@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Route, Routes } from 'react-router-dom'
 import AppLayout from './components/AppLayout'
 import HousekeepingPage from './features/housekeeping/HousekeepingPage'
-import ImportPage from './features/import/ImportPage'
 import MatrixPage from './features/matrix/MatrixPage'
 import TodayPage from './features/today/TodayPage'
 import Placeholder from './pages/Placeholder'
@@ -21,7 +20,6 @@ export default function App({ queryClient = defaultClient }: { queryClient?: Que
           <Route index element={<MatrixPage />} />
           <Route path="today" element={<TodayPage />} />
           <Route path="housekeeping" element={<HousekeepingPage />} />
-          <Route path="import" element={<ImportPage />} />
           <Route path="*" element={<Placeholder title="ไม่พบหน้านี้" />} />
         </Route>
       </Routes>

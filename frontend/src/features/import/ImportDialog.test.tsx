@@ -35,7 +35,8 @@ function stubServer(opts: { previewRows?: ImportRow[]; lateConflicts?: number[];
     vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET'
       calls.push({ url, method, body: init?.body })
-      if (opts.network) throw new TypeError('offline')
+      // Only the import endpoints go offline: the calendar behind the popup keeps working.
+      if (opts.network && url.startsWith('/api/imports')) throw new TypeError('offline')
       if (url === '/api/imports/reservations/preview' && method === 'POST') {
         if (opts.previewFail) return opts.previewFail
         const file = (init!.body as FormData).get('file') as File
@@ -79,21 +80,31 @@ function stubServer(opts: { previewRows?: ImportRow[]; lateConflicts?: number[];
           },
         })
       }
-      // matrix / rooms etc.
+      // The calendar behind the popup: one room so its toolbar (holding the เปิดนำเข้า button) renders.
+      if (url.startsWith('/api/rooms')) {
+        return json({
+          data: [
+            { id: 1, roomNumber: '101', roomType: { code: 'STANDARD', name: 'Standard' }, basePrice: '1200.00', isActive: true, operationalStatus: 'ACTIVE', housekeepingStatus: 'CLEAN' },
+          ],
+        })
+      }
       return json({ data: [], meta: { page: 1, pageSize: 500, totalItems: 0, totalPages: 0 } })
     }),
   )
   return { calls, batches, importCalls: () => calls.filter((c) => c.url.startsWith('/api/imports')) }
 }
 
-function renderImport() {
+/** The calendar page is the way in: the import opens as a modal from its header. */
+async function renderImport() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   const spy = vi.spyOn(client, 'invalidateQueries')
   const view = render(
-    <MemoryRouter initialEntries={['/import']}>
+    <MemoryRouter initialEntries={['/']}>
       <App queryClient={client} />
     </MemoryRouter>,
   )
+  const user = userEvent.setup({ applyAccept: false })
+  await user.click(await screen.findByRole('button', { name: 'นำเข้า CSV' }))
   return { ...view, spy }
 }
 
@@ -112,11 +123,11 @@ async function upload(file: File) {
 
 afterEach(() => vi.unstubAllGlobals())
 
-describe('ImportPage upload', () => {
-  it('explains the format and shows the file input', () => {
+describe('CSV import popup on the calendar: upload', () => {
+  it('explains the format and shows the file input', async () => {
     stubServer()
-    renderImport()
-    expect(screen.getByRole('heading', { level: 1, name: 'นำเข้าการจองจาก CSV' })).toBeInTheDocument()
+    await renderImport()
+    expect(screen.getByRole('heading', { level: 2, name: 'นำเข้าการจองจาก CSV' })).toBeInTheDocument()
     expect(screen.getByLabelText('ไฟล์ CSV')).toHaveAttribute('accept', '.csv')
     expect(screen.getByText('roomNumber', { selector: 'code' })).toBeInTheDocument()
     expect(screen.getByText(/YYYY-MM-DD/)).toBeInTheDocument()
@@ -124,7 +135,7 @@ describe('ImportPage upload', () => {
 
   it('rejects a non-.csv file before any request', async () => {
     const { importCalls } = stubServer()
-    renderImport()
+    await renderImport()
     await upload(csv('notes.txt'))
     expect(await screen.findByRole('alert')).toHaveTextContent('รองรับเฉพาะไฟล์ .csv')
     expect(importCalls()).toHaveLength(0)
@@ -132,7 +143,7 @@ describe('ImportPage upload', () => {
 
   it('rejects a file over 2 MB before any request, accepts exactly 2 MB', async () => {
     const { importCalls } = stubServer()
-    renderImport()
+    await renderImport()
     await upload(csv('big.csv', 2 * 1024 * 1024 + 1))
     expect(await screen.findByRole('alert')).toHaveTextContent('2 MB')
     expect(importCalls()).toHaveLength(0)
@@ -140,7 +151,7 @@ describe('ImportPage upload', () => {
 
   it('asks for a file when none is chosen', async () => {
     const { importCalls } = stubServer()
-    renderImport()
+    await renderImport()
     await userEvent.click(screen.getByRole('button', { name: 'อัปโหลดและตรวจสอบ' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('กรุณาเลือกไฟล์')
     expect(importCalls()).toHaveLength(0)
@@ -153,7 +164,7 @@ describe('ImportPage upload', () => {
     [400, 'VALIDATION_ERROR', 'server VALIDATION_ERROR'],
   ])('shows a Thai alert for %s %s from the server', async (status, code, text) => {
     stubServer({ previewFail: new Response(JSON.stringify({ error: { code, message: `server ${code}` } }), { status }) })
-    renderImport()
+    await renderImport()
     await upload(csv())
     expect(await screen.findByRole('alert')).toHaveTextContent(text)
     expect(screen.getByLabelText('ไฟล์ CSV')).toBeInTheDocument()
@@ -161,16 +172,18 @@ describe('ImportPage upload', () => {
 
   it('shows a network error', async () => {
     stubServer({ network: true })
-    renderImport()
+    await renderImport()
     await upload(csv())
-    expect(await screen.findByRole('alert')).toHaveTextContent('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้')
+    // The calendar behind the popup is offline too, so scope the alert to the import dialog.
+    const popup = await screen.findByRole('dialog')
+    expect(await within(popup).findByRole('alert')).toHaveTextContent('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้')
   })
 })
 
-describe('ImportPage preview', () => {
+describe('CSV import popup: preview', () => {
   it('sends the file in multipart field "file" and lists every row with Thai reasons', async () => {
     const { importCalls } = stubServer()
-    renderImport()
+    await renderImport()
     await upload(csv('my.csv'))
     const heading = await screen.findByRole('heading', { name: /ขั้นที่ 2/ })
     await waitFor(() => expect(heading).toHaveFocus())
@@ -196,25 +209,26 @@ describe('ImportPage preview', () => {
 
   it('disables commit when there are 0 valid rows', async () => {
     stubServer({ previewRows: [{ rowNumber: 2, result: 'INVALID', errors: ['VALIDATION_ERROR'] }] })
-    renderImport()
+    await renderImport()
     await upload(csv())
     expect(await screen.findByRole('button', { name: 'ยืนยันนำเข้า 0 แถวที่ผ่าน' })).toBeDisabled()
   })
 
   it('cancel returns to the upload step', async () => {
     stubServer()
-    renderImport()
+    await renderImport()
     const user = await upload(csv())
     await user.click(await screen.findByRole('button', { name: 'ยกเลิก / เลือกไฟล์ใหม่' }))
     expect(screen.getByLabelText('ไฟล์ CSV')).toBeInTheDocument()
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    const popup = await screen.findByRole('dialog')
+    expect(within(popup).queryByRole('table')).not.toBeInTheDocument()
   })
 })
 
-describe('ImportPage commit', () => {
+describe('CSV import popup: commit', () => {
   it('commits once, cannot be double-submitted, shows IMPORTED/FAILED for every row and reloads the matrix data', async () => {
     const { importCalls } = stubServer({ lateConflicts: [5] })
-    const { spy } = renderImport()
+    const { spy } = await renderImport()
     const user = await upload(csv())
     const button = await screen.findByRole('button', { name: 'ยืนยันนำเข้า 2 แถวที่ผ่าน' })
     await user.dblClick(button)
@@ -242,17 +256,18 @@ describe('ImportPage commit', () => {
 
   it('reset after commit returns to a fresh upload step', async () => {
     stubServer()
-    renderImport()
+    await renderImport()
     const user = await upload(csv())
     await user.click(await screen.findByRole('button', { name: /ยืนยันนำเข้า/ }))
     await user.click(await screen.findByRole('button', { name: 'นำเข้าไฟล์อื่น' }))
     expect(screen.getByLabelText('ไฟล์ CSV')).toBeInTheDocument()
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    const popup = await screen.findByRole('dialog')
+    expect(within(popup).queryByRole('table')).not.toBeInTheDocument()
   })
 
   it('409 IMPORT_BATCH_ALREADY_COMMITTED loads the audit and says so', async () => {
     const { batches, importCalls } = stubServer({ lateConflicts: [5] })
-    renderImport()
+    await renderImport()
     const user = await upload(csv())
     const button = await screen.findByRole('button', { name: /ยืนยันนำเข้า/ })
     // someone else (another tab) commits first
@@ -265,12 +280,13 @@ describe('ImportPage commit', () => {
     expect(await screen.findByText(/รอบนำเข้านี้ยืนยันไปแล้ว จึงไม่นำเข้าซ้ำ/)).toBeInTheDocument()
     expect(importCalls().some((c) => c.url === '/api/imports/7' && c.method === 'GET')).toBe(true)
     expect(screen.getAllByRole('definition').map((d) => d.textContent)).toEqual(['reservations.csv', '4 แถว', '2 แถว', '0 แถว'])
-    expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(5)
+    const popup = await screen.findByRole('dialog')
+    expect(within(within(popup).getByRole('table')).getAllByRole('row')).toHaveLength(5)
   })
 
   it('404 IMPORT_BATCH_NOT_FOUND shows an alert and keeps the preview', async () => {
     stubServer({ commitFail: new Response(JSON.stringify({ error: { code: 'IMPORT_BATCH_NOT_FOUND', message: 'x' } }), { status: 404 }) })
-    renderImport()
+    await renderImport()
     const user = await upload(csv())
     await user.click(await screen.findByRole('button', { name: /ยืนยันนำเข้า/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent('ไม่พบรอบการนำเข้า')
@@ -279,7 +295,7 @@ describe('ImportPage commit', () => {
 
   it('500 on commit shows a Thai alert and allows retry', async () => {
     stubServer({ commitFail: new Response(JSON.stringify({ error: { code: 'INTERNAL_ERROR', message: 'x' } }), { status: 500 }) })
-    renderImport()
+    await renderImport()
     const user = await upload(csv())
     await user.click(await screen.findByRole('button', { name: /ยืนยันนำเข้า/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent('เซิร์ฟเวอร์ขัดข้อง')
@@ -288,7 +304,7 @@ describe('ImportPage commit', () => {
 
   it('network error on commit shows a Thai alert', async () => {
     stubServer()
-    renderImport()
+    await renderImport()
     const user = await upload(csv())
     const button = await screen.findByRole('button', { name: /ยืนยันนำเข้า/ })
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline') }))
