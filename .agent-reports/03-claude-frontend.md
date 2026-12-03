@@ -131,7 +131,7 @@ None left.
 ## Git information
 - Branch: `agent/frontend/fe-07-ui-redesign` (from `origin/main` `64e9e5d`)
 - Commit(s): `c12bb86` shell and primitives, `add1a37` notice fix, `c786806` matrix/today/housekeeping
-- Pull Request URL: see PR into `main`
+- Pull Request URL: https://github.com/GitNonta/mini-pms/pull/19
 
 ## Suggested next owner and action
 - Lead: review the PR in a browser at 1440 px and 390 px, confirm the matrix counts and the check-in/check-out notices still behave, then merge.
