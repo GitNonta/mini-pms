@@ -35,6 +35,7 @@
 ## Git information
 - Branch:
 - Commit(s):
+- Pull Request URL (PR into `main` is required before review):
 - Diff / patch location:
 
 ## Suggested next owner and action
