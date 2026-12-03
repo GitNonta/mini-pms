@@ -7,6 +7,7 @@ import {
   BuildingIcon,
   CalendarIcon,
   ChevronDownIcon,
+  DashboardIcon,
   HomeIcon,
   PlusIcon,
   RoomsIcon,
@@ -15,6 +16,7 @@ import {
 } from './icons'
 
 const LINKS = [
+  { to: '/dashboard', label: 'แดชบอร์ดรวม', short: 'แดชบอร์ด', end: false, Icon: DashboardIcon },
   { to: '/', label: 'ตารางห้อง', short: 'ตารางห้อง', end: true, Icon: RoomsIcon },
   { to: '/today', label: 'วันนี้ (Front Desk)', short: 'วันนี้', end: false, Icon: CalendarIcon },
   { to: '/housekeeping', label: 'แม่บ้าน', short: 'แม่บ้าน', end: false, Icon: SparkleIcon },
@@ -23,6 +25,7 @@ const LINKS = [
 
 /** Breadcrumb tail for the top bar; the sidebar link keeps the full label. */
 const PAGE_NAME: Record<string, string> = {
+  '/dashboard': 'แดชบอร์ดรวม',
   '/': 'ตารางห้อง',
   '/today': 'วันนี้',
   '/housekeeping': 'งานแม่บ้าน',

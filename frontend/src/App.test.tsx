@@ -32,6 +32,13 @@ describe('App shell', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'งานแม่บ้าน' })).toBeInTheDocument()
   })
 
+  it('navigates to the dashboard page from the sidebar link', async () => {
+    renderAt('/')
+    await userEvent.click(screen.getByRole('link', { name: 'แดชบอร์ดรวม' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'แดชบอร์ดรวม' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'แดชบอร์ดรวม' })).toHaveAttribute('aria-current', 'page')
+  })
+
   it('shows a not-found page for unknown routes', () => {
     renderAt('/nope')
     expect(screen.getByRole('heading', { level: 1, name: 'ไม่พบหน้านี้' })).toBeInTheDocument()
