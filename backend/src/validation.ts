@@ -66,6 +66,8 @@ export const createReservationBody = z.object({
   checkOut: isoDate,
   // ไม่ระบุ = CONFIRMED; PENDING คือขอให้เซิร์ฟเวอร์ถือห้องไว้ 15 นาที
   status: z.enum(["PENDING", "CONFIRMED"]).optional(),
+  // DIRECT = การจองที่เริ่มจากหน้าจองฝั่งแขก; EXCEL_IMPORT ตั้งได้เฉพาะทาง import
+  source: z.enum(["MANUAL", "DIRECT"]).optional(),
   guestCount: z.number().int().positive(),
   notes: z.string().max(4000).nullish(),
   ...contact,

@@ -3,7 +3,7 @@
 **Contract version:** `v1`  
 **Base path:** `/api`  
 **Status:** Lead-approved baseline for implementation  
-**Revision:** `r5` (2026-12-04 — monthly report §4.13, payments/accounting §4.14, `PENDING` hold) — ดู Changelog ท้ายไฟล์ และ `DECISIONS.md`
+**Revision:** `r7` (2026-12-04 — monthly report §4.13, payments/accounting §4.14, `PENDING` hold, optional `source` on create) — ดู Changelog ท้ายไฟล์ และ `DECISIONS.md`
 
 ทุก Agent ต้องใช้ชื่อ Field, Route, Enum และ Error Code ตามเอกสารนี้ ห้ามเปลี่ยนชื่อเพื่อความสะดวกเฉพาะฝั่งตนเอง
 
@@ -57,10 +57,10 @@ type ReservationStatus =
 
 type HousekeepingStatus = "DIRTY" | "CLEANING" | "CLEAN";
 type RoomOperationalStatus = "ACTIVE" | "OUT_OF_SERVICE";
-type ReservationSource = "MANUAL" | "EXCEL_IMPORT";
+type ReservationSource = "MANUAL" | "EXCEL_IMPORT" | "DIRECT";
 ```
 
-Other sources such as `DIRECT_WEB`, `AGODA`, and `BOOKING_COM` are reserved for future scope and must not imply OTA integration in MVP.
+`DIRECT` marks a booking started on the guest booking page (ADR-024); `MANUAL` covers anything the front desk creates. Other sources such as `AGODA` and `BOOKING_COM` are reserved for future scope and must not imply OTA integration in MVP.
 
 ## 3. Resource shapes
 
@@ -237,6 +237,7 @@ Rules:
 - Do not accept `nightlyRate`, `totalAmount`, or `nights` from client. `status` is accepted only as the literal `PENDING` or `CONFIRMED` (see below).
 - Server reads current room base price, snapshots it into `nightlyRate`, derives `nights`, and calculates `totalAmount`.
 - New reservations default to `CONFIRMED`, `source=MANUAL`.
+- `source` is optional on create and accepts only `MANUAL` or `DIRECT`; any other value returns `400 VALIDATION_ERROR`. `DIRECT` is what the guest booking page sends. `EXCEL_IMPORT` is never accepted here — only the CSV import sets it.
 - `status=PENDING` creates a 15-minute hold (`holdExpiresAt = now + 15 minutes`). A hold occupies the room, so it blocks other reservations and availability exactly like `CONFIRMED`.
 - A hold that is not confirmed by `holdExpiresAt` is cancelled automatically by the server (`PENDING → CANCELLED`) and releases the room; clients see the row disappear from the calendar.
 - Unknown `roomId` returns `404 ROOM_NOT_FOUND`.
@@ -574,3 +575,4 @@ No agent may silently invent endpoint names or payload fields.
 | r4 | 2026-12-04 | Added `PENDING` to `ReservationStatus` and `holdExpiresAt` to the `Reservation` shape; `POST /api/reservations` accepts `status: "PENDING"` for a 15-minute hold; documented `PENDING` transitions and automatic expiry | User-requested unconfirmed-booking hold on the calendar (ADR-020); additive change, contract version stays `v1`. |
 | r5 | 2026-12-04 | Added §4.14 Payments & Accounting endpoints: `GET/POST /api/payments`, `PATCH /api/payments/:id/receipt`, `GET /api/accounting/summary`, `GET /api/accounting/due`; new error code `RECEIPT_NUMBER_CONFLICT` | User-requested accountant workflow (receipts + collections, PRODUCT.md story 7); see ADR-021. |
 | r6 | 2026-12-04 | §4.14: `POST /api/payments` now accepts `CONFIRMED` reservations (deposit paid at booking time); `PENDING` stays non-payable (`409 INVALID_STATUS_TRANSITION`) | User-requested 3-step booking wizard (Stay → Guest → Payment); see ADR-022. |
+| r7 | 2026-12-04 | §2 adds `DIRECT` to `ReservationSource`; §4.7 accepts an optional `source` (`MANUAL` default, `DIRECT` for the guest booking page, `EXCEL_IMPORT` rejected) | Direct-booking P3.2 guest hold needs its own source to be measurable; additive change for admin clients, see ADR-024. |

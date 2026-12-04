@@ -147,6 +147,27 @@ describe("reservation hold (PENDING, 15 minutes)", () => {
     assert.equal(rebook.status, "CONFIRMED");
   });
 
+  it("tags a booking started on the guest page as DIRECT", async () => {
+    const created = await createReservation(server, room, { status: "PENDING", source: "DIRECT" });
+    assert.equal(created.status, "PENDING");
+    assert.equal(created.source, "DIRECT");
+
+    const reread = await server.call("GET", `/api/reservations/${created.id}`);
+    assert.equal(reread.body.data.source, "DIRECT");
+  });
+
+  it("rejects a source the client may not choose", async () => {
+    const res = await server.call("POST", "/api/reservations", {
+      roomId: room.id,
+      guestName: "Hold Guest",
+      checkIn: STAY.checkIn,
+      checkOut: STAY.checkOut,
+      guestCount: 1,
+      source: "EXCEL_IMPORT",
+    });
+    assertError(res, 400, "VALIDATION_ERROR");
+  });
+
   it("never expires a confirmed reservation", async () => {
     const created = await createReservation(server, room);
     assert.equal(created.status, "CONFIRMED");
