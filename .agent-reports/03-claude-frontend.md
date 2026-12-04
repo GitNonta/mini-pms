@@ -52,8 +52,8 @@
 ## Git
 
 - Branch: `agent/frontend/fe-14-guest-book-pay-15min` (จาก `agent/frontend/fe-13-guest-wizard-popup` ที่ Lead merge แล้ว)
-- Commits: ดู PR
-- PR: (ใส่ URL หลังเปิด)
+- Commits: `8eb7f37` feat: guest booking page requires payment within 15 minutes after booking
+- PR: https://github.com/GitNonta/mini-pms/pull/77 (base `main`, state OPEN — รอ Lead รีวิว/merge)
 
 
 ## ตรวจประเมินหน้าแม่บ้าน (2026-12-04, ตามคำขอผู้ใช้)
