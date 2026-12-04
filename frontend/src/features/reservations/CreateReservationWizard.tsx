@@ -28,6 +28,8 @@ const DEPOSIT_HINT = 'ชำระเงินทันทีหลังสร�
 interface Props {
   onClose: () => void
   onSaved: (message: string) => void
+  /** เติมห้อง+วันที่ไว้ก่อน (เช่น คลิกช่องว่างในตาราง) — roomId ต้องเป็นห้องจริงจาก GET /api/rooms */
+  seed?: { roomId: number; checkIn: string; checkOut: string }
 }
 
 interface StayState {
@@ -126,14 +128,19 @@ function groupAvailable(available: AvailableRoom[], rooms: Room[]) {
   return [...groups.values()].sort((a, b) => a.code.localeCompare(b.code))
 }
 
-export default function CreateReservationWizard({ onClose, onSaved }: Props) {
+export default function CreateReservationWizard({ onClose, onSaved, seed }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const alertRef = useRef<HTMLDivElement>(null)
 
   const today = todayAtHotel()
   const [step, setStep] = useState<Step>('stay')
-  const [stay, setStay] = useState<StayState>({ checkIn: today, checkOut: '', adults: 1, children: 0, roomId: null })
-  const [values, setValues] = useState<FormValues>(emptyValues({ checkIn: today }))
+  // เปิดจากช่องว่างในตาราง (seed): ห้องและวันที่เติมไว้แล้ว เช็คเอาท์เลื่อน 1 คืนพอดี
+  const [stay, setStay] = useState<StayState>(
+    seed
+      ? { checkIn: seed.checkIn, checkOut: seed.checkOut, adults: 1, children: 0, roomId: seed.roomId }
+      : { checkIn: today, checkOut: '', adults: 1, children: 0, roomId: null },
+  )
+  const [values, setValues] = useState<FormValues>(emptyValues({ checkIn: seed?.checkIn ?? today }))
   const [errors, setErrors] = useState<FormErrors>({})
   const [guestTouched, setGuestTouched] = useState(false)
   const [confirmPending, setConfirmPending] = useState(false)
@@ -305,6 +312,11 @@ export default function CreateReservationWizard({ onClose, onSaved }: Props) {
   }
 
   const tryClose = () => {
+    // เปิดจากการคลิกช่องว่างในตาราง (seed) แล้วยังไม่กรอกอะไรเอง: ปิดเงียบ ๆ ไม่ต้องถาม เพราะไม่มีข้อมูลจะหาย
+    if (seed && !guestTouched && !values.guestName && !values.phone && !values.email && !values.notes && !confirmPending) {
+      dialogRef.current?.close()
+      return
+    }
     if (guestTouched || stay.roomId != null || values.guestName || values.phone || values.email || values.notes || confirmPending) {
       setConfirmDismiss(true)
       return

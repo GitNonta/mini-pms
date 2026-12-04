@@ -196,7 +196,7 @@ function Shell({ toast }: { toast: string }) {
                 <CalendarIcon size={14} className="text-ink-mute" />
                 {formatDate(todayAtHotel())}
               </span>
-              <button type="button" onClick={openCreate} className="btn btn-primary h-8 px-2.5 text-xs lg:h-9 lg:px-3.5 lg:text-[13px]">
+              <button type="button" onClick={() => openCreate()} className="btn btn-primary h-8 px-2.5 text-xs lg:h-9 lg:px-3.5 lg:text-[13px]">
                 <PlusIcon size={15} />
                 สร้างการจอง
               </button>

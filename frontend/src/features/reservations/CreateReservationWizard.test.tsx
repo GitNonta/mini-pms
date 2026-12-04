@@ -106,7 +106,7 @@ function setup(handler: Handler) {
   function TestHost() {
     const openCreate = useCreateBooking()
     return (
-      <button type="button" onClick={openCreate}>
+      <button type="button" onClick={() => openCreate()}>
         เปิด wizard
       </button>
     )
