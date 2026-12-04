@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ApiError } from '../../api/client'
 import { useCreateReservation, useSetReservationStatus, useUpdateReservation } from '../../api/mutations'
-import type { HousekeepingStatus, Reservation, ReservationStatus, Room } from '../../api/types'
-import { formatDate, formatTimeAtHotel, todayAtHotel } from '../../lib/date'
+import type { Reservation, Room } from '../../api/types'
+import { formatDate } from '../../lib/date'
 import { describeError } from '../../lib/errors'
-import { HOUSEKEEPING_LABEL, RESERVATION_LABEL } from '../../lib/labels'
+import { RESERVATION_LABEL } from '../../lib/labels'
 import { formatTHB } from '../../lib/money'
 import { emptyValues, FIELD_ORDER, fromReservation, toPayload, validate, type FormErrors, type FormValues } from '../../lib/reservationForm'
 import ReservationForm from './ReservationForm'
@@ -15,85 +14,6 @@ interface Props {
   defaults?: Partial<FormValues>
   onClose: () => void
   onSaved: (message: string) => void
-}
-
-/** ROOM_NOT_READY carries room number and cleanliness in error.details (API_CONTRACT 4.9). */
-function statusErrorText(err: unknown, roomNumber: string): string {
-  if (err instanceof ApiError && err.code === 'ROOM_NOT_READY') {
-    const room = typeof err.details.roomNumber === 'string' ? err.details.roomNumber : roomNumber
-    const hk = err.details.housekeepingStatus
-    const state = typeof hk === 'string' && hk in HOUSEKEEPING_LABEL ? HOUSEKEEPING_LABEL[hk as HousekeepingStatus] : 'ไม่ทราบสถานะ'
-    return `เช็คอินไม่ได้: ห้อง ${room} ยังไม่พร้อม (ความสะอาด: ${state}) การจองยังเป็น “จองแล้ว”`
-  }
-  return describeError(err)
-}
-
-/** The one action the front desk needs at this moment: check the guest in, then out, then nothing. */
-function DeskAction({
-  status,
-  checkIn,
-  roomNumber,
-  checkinAt,
-  checkoutAt,
-  busy,
-  onStatus,
-}: {
-  status: ReservationStatus
-  checkIn: string
-  roomNumber: string
-  checkinAt: string | null
-  checkoutAt: string | null
-  busy: boolean
-  onStatus: (next: 'CHECKED_IN' | 'CHECKED_OUT') => void
-}) {
-  const today = todayAtHotel()
-  const tooEarly = status === 'CONFIRMED' && checkIn > today
-  const button = (next: 'CHECKED_IN' | 'CHECKED_OUT') => (
-    <button type="button" disabled={busy} onClick={() => onStatus(next)} className="btn btn-primary">
-      {busy ? 'กำลังดำเนินการ…' : next === 'CHECKED_IN' ? 'เช็คอิน' : 'เช็คเอาต์'}
-    </button>
-  )
-
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-line bg-sheet p-3">
-      {status === 'CONFIRMED' &&
-        (tooEarly ? (
-          <>
-            <button type="button" disabled className="btn btn-primary" aria-describedby="rd-desk-hint">
-              เช็คอิน
-            </button>
-            <p id="rd-desk-hint" className="text-[12.5px] text-ink-soft">
-              เปิดให้เช็คอินเมื่อถึงวันที่ {formatDate(checkIn)} (วันนี้ {formatDate(today)})
-            </p>
-          </>
-        ) : (
-          <>
-            {button('CHECKED_IN')}
-            <p className="text-[12.5px] text-ink-soft">ห้อง {roomNumber} ต้องสะอาดและเปิดให้บริการจึงจะเช็คอินได้</p>
-          </>
-        ))}
-
-      {status === 'CHECKED_IN' && (
-        <>
-          {button('CHECKED_OUT')}
-          <p className="text-[12.5px] text-ink-soft">
-            แขกเข้าพัก{checkinAt ? `เมื่อ ${formatTimeAtHotel(checkinAt)} น.` : 'อยู่'} · เช็คเอาต์แล้วห้องจะถูกส่งให้แม่บ้านทำความสะอาด
-          </p>
-        </>
-      )}
-
-      {status === 'CHECKED_OUT' && (
-        <div className="text-[12.5px] leading-relaxed text-ink-soft">
-          <p className="font-medium text-ok">
-            เช็คเอาท์แล้ว{checkoutAt ? ` เมื่อ ${formatTimeAtHotel(checkoutAt)} น.` : ''} · แจ้งแม่บ้านเข้าคิวทำความสะอาดห้อง {roomNumber} แล้ว
-          </p>
-          <p className="mt-0.5">ห้องจะกลับมา “สะอาดพร้อมเข้าพัก” และรับแขกได้อีกครั้งหลังแม่บ้านกดทำความสะอาดเสร็จ</p>
-        </div>
-      )}
-
-      {status === 'CANCELLED' && <p className="text-[12.5px] text-ink-soft">การจองนี้ถูกยกเลิกแล้ว ไม่มีขั้นตอนหน้าเคาน์เตอร์</p>}
-    </div>
-  )
 }
 
 function Details({ r }: { r: Reservation }) {
@@ -126,15 +46,12 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
   const [errors, setErrors] = useState<FormErrors>({})
   const [serverError, setServerError] = useState<unknown>(null)
   const [confirmingCancel, setConfirmingCancel] = useState(false)
-  // The dialog stays open through check-in so the same button can flip to check-out.
-  const [current, setCurrent] = useState(reservation)
-  const [statusNote, setStatusNote] = useState('')
 
   const create = useCreateReservation()
   const update = useUpdateReservation()
   const setStatus = useSetReservationStatus()
   const busy = create.isPending || update.isPending || setStatus.isPending
-  const editable = !current || current.status === 'CONFIRMED'
+  const editable = !reservation || reservation.status === 'CONFIRMED'
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -183,29 +100,7 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
     )
   }
 
-  const changeStatus = (next: 'CHECKED_IN' | 'CHECKED_OUT') => {
-    if (!current) return
-    setServerError(null)
-    setStatusNote('')
-    setStatus.mutate(
-      { id: current.id, status: next },
-      {
-        onSuccess: (r) => {
-          setCurrent(r)
-          const room = r.room.roomNumber
-          setStatusNote(
-            next === 'CHECKED_IN'
-              ? `เช็คอินห้อง ${room} แล้ว · เมื่อแขกออก กด “เช็คเอาต์” ที่ปุ่มเดิม`
-              : `เช็คเอาต์ห้อง ${room} แล้ว · ส่งงานให้แม่บ้านเรียบร้อย ปฏิทินจะแสดง “ยังไม่ทำความสะอาด” จนกว่าจะทำเสร็จ`,
-          )
-          onSaved(next === 'CHECKED_IN' ? `เช็คอิน ${r.reservationCode} แล้ว` : `เช็คเอาท์ ${r.reservationCode} แล้ว · ส่งงานให้แม่บ้านแล้ว`)
-        },
-        onError: setServerError,
-      },
-    )
-  }
-
-  const title = !current ? 'สร้างการจอง' : editable ? 'แก้ไขการจอง' : 'รายละเอียดการจอง'
+  const title = !reservation ? 'สร้างการจอง' : editable ? 'แก้ไขการจอง' : 'รายละเอียดการจอง'
 
   return (
     <dialog
@@ -222,25 +117,7 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
           </h2>
         </div>
 
-        {current && <Details r={current} />}
-
-        {current && (
-          <DeskAction
-            status={current.status}
-            checkIn={current.checkIn}
-            roomNumber={current.room.roomNumber}
-            checkinAt={current.checkinAt}
-            checkoutAt={current.checkoutAt}
-            busy={setStatus.isPending}
-            onStatus={changeStatus}
-          />
-        )}
-
-        {statusNote && (
-          <p role="status" className="rounded-lg border border-ok/25 bg-ok-soft p-3 text-[13px] font-medium text-ok">
-            {statusNote}
-          </p>
-        )}
+        {reservation && <Details r={reservation} />}
 
         {serverError != null && (
           <div
@@ -249,7 +126,7 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
             tabIndex={-1}
             className="rounded-lg border border-danger/25 bg-danger-soft p-3.5 text-sm text-danger"
           >
-            <p className="font-semibold">{(current ? statusErrorText(serverError, current.room.roomNumber) : describeError(serverError))}</p>
+            <p className="font-semibold">{describeError(serverError)}</p>
             {!confirmingCancel && editable && <p className="mt-1">ข้อมูลที่กรอกยังอยู่ครบ แก้ไขแล้วกดบันทึกอีกครั้ง</p>}
           </div>
         )}
@@ -290,7 +167,7 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
           <button type="button" onClick={() => dialogRef.current?.close()} className="btn btn-quiet">
             {editable ? 'ปิดโดยไม่บันทึก' : 'ปิด'}
           </button>
-          {current?.status === 'CONFIRMED' && !confirmingCancel && (
+          {reservation?.status === 'CONFIRMED' && !confirmingCancel && (
             <button type="button" onClick={() => setConfirmingCancel(true)} className="btn btn-danger ml-auto">
               ยกเลิกการจอง
             </button>
