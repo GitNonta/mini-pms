@@ -532,7 +532,7 @@ Success `200`:
 
 ### 4.14 Payments & Accounting endpoints
 
-Accounting records payments against reservations and issues receipt numbers. Payment methods are `CASH`, `CARD`, `TRANSFER`. Money is a decimal string (§1). Receipt numbers are issued server-side from a per-day counter (`receipt_counters`), formatted `RCP-<YYYYMMDD>-<4 digits>`; payment codes are `PAY-<YYYYMMDD>-<5 hex>` (ADR-017 pattern). Payments are allowed only for reservations in `CHECKED_IN` or `CHECKED_OUT`; otherwise `409 INVALID_STATUS_TRANSITION`. Unknown reservation or payment → `404 NOT_FOUND`.
+Accounting records payments against reservations and issues receipt numbers. Payment methods are `CASH`, `CARD`, `TRANSFER`. Money is a decimal string (§1). Receipt numbers are issued server-side from a per-day counter (`receipt_counters`), formatted `RCP-<YYYYMMDD>-<4 digits>`; payment codes are `PAY-<YYYYMMDD>-<5 hex>` (ADR-017 pattern). Payments are allowed for reservations in `CONFIRMED` (deposit paid at booking time, ADR-022), `CHECKED_IN` or `CHECKED_OUT`; a `PENDING` hold is not payable and returns `409 INVALID_STATUS_TRANSITION`. Unknown reservation or payment → `404 NOT_FOUND`.
 
 #### `GET /api/payments?from=&to=&reservationId=&page=&pageSize=`
 - `from`/`to` filter on the UTC calendar date of `paidAt`, inclusive. Ordered `paidAt` desc, `id` desc. Pagination identical to §4.6 (`meta.page/pageSize/totalItems/totalPages`).
@@ -540,7 +540,7 @@ Accounting records payments against reservations and issues receipt numbers. Pay
 
 #### `POST /api/payments`
 - Body: `{ reservationId: number>0, amount: "1200.00" (/^\d+(\.\d{1,2})$/, > 0), method: 'CASH'|'CARD'|'TRANSFER' (default 'CASH') }`.
-- `201` with the created Payment. Validation failure `400 VALIDATION_ERROR`; missing reservation `404 NOT_FOUND`; status not `CHECKED_IN`/`CHECKED_OUT` `409 INVALID_STATUS_TRANSITION`.
+- `201` with the created Payment. Validation failure `400 VALIDATION_ERROR`; missing reservation `404 NOT_FOUND`; reservation status `PENDING` (or any status other than `CONFIRMED`/`CHECKED_IN`/`CHECKED_OUT`) `409 INVALID_STATUS_TRANSITION`.
 
 #### `PATCH /api/payments/:id/receipt`
 - Issues the receipt for an existing payment. Idempotent: if already issued, `200` with the unchanged payment. Otherwise one transaction upserts the daily counter and sets `receiptNo = RCP-<YYYYMMDD of paidAt>-<counter, 4 digits>`, `receiptIssued = true`, `receiptIssuedAt = now()`. Unique-violation on `receipt_no` → `409 RECEIPT_NUMBER_CONFLICT`.
@@ -573,3 +573,4 @@ No agent may silently invent endpoint names or payload fields.
 | r3 | 2026-12-04 | Added additive `GET /api/reports/monthly?month=YYYY-MM&mode=BOOKED\|STAYED` endpoint (§4.13) with `MonthlyReport` summary, room-type breakdown, and daily series | User-requested Monthly Occupancy & Revenue Report feature (ADR-019); additive change, contract version stays `v1`. |
 | r4 | 2026-12-04 | Added `PENDING` to `ReservationStatus` and `holdExpiresAt` to the `Reservation` shape; `POST /api/reservations` accepts `status: "PENDING"` for a 15-minute hold; documented `PENDING` transitions and automatic expiry | User-requested unconfirmed-booking hold on the calendar (ADR-020); additive change, contract version stays `v1`. |
 | r5 | 2026-12-04 | Added §4.14 Payments & Accounting endpoints: `GET/POST /api/payments`, `PATCH /api/payments/:id/receipt`, `GET /api/accounting/summary`, `GET /api/accounting/due`; new error code `RECEIPT_NUMBER_CONFLICT` | User-requested accountant workflow (receipts + collections, PRODUCT.md story 7); see ADR-021. |
+| r6 | 2026-12-04 | §4.14: `POST /api/payments` now accepts `CONFIRMED` reservations (deposit paid at booking time); `PENDING` stays non-payable (`409 INVALID_STATUS_TRANSITION`) | User-requested 3-step booking wizard (Stay → Guest → Payment); see ADR-022. |

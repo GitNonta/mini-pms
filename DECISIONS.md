@@ -2,6 +2,20 @@
 
 บันทึกการตัดสินใจที่มีผลต่อหลาย Agent ทุกการเปลี่ยนแปลงสำคัญต้องเพิ่มรายการใหม่ ห้ามแก้ประวัติเก่าแบบเงียบ ๆ
 
+## ADR-022 — Booking wizard (Stay → Guest → Payment) and deposits on `CONFIRMED`
+
+- **Status:** Accepted (user-requested feature, 2026-12-04)
+- **Context:** ผู้ใช้ขอให้ popup สร้างการจองเป็นตัวช่วย 3 หน้าตามภาพอ้างอิง: (1) เลือกวันเข้า/ออก + จำนวนผู้ใหญ่/เด็ก แล้วระบบแนะนำห้องที่ว่างให้เลือก (2) ฟอร์มข้อมูลผู้ใช้ (3) หน้าชำระเงิน. ปัญหาคือ `POST /api/payments` เดิม (ADR-021) รับเฉพาะการจองสถานะ `CHECKED_IN`/`CHECKED_OUT` ทำให้เก็บเงินตอนจองไม่ได้
+- **Decision:**
+  - หน้า Stay ใช้ endpoint เดิมทั้งหมด: `GET /api/rooms/available?checkIn&checkOut` (§4.5) เพื่อกรองห้องว่างตามช่วงวัน, ราคา/คืนจาก `basePrice` ของห้อง, ระบบจัดกลุ่มตามประเภทห้องฝั่ง client (ไม่มี endpoint ใหม่); จำนวนผู้ใหญ่/เด็กเป็นข้อมูล UI ที่รวมเป็น `guestCount` ตอนบันทึก (contract ไม่มีฟิลด์แยก adult/child — ไม่ invent field ใหม่)
+  - หน้า Guest คือฟอร์มเดิม (`guestName`, `phone`, `email`, `notes`) ส่ง `POST /api/reservations` ตาม §4.7 ปกติ (สถานะ `CONFIRMED` ยกเว้นติ๊ก "รอยืนยันการจอง" → `PENDING` ตาม ADR-020)
+  - หน้า Payment เรียก `POST /api/payments` (§4.14) ทันทีหลังสร้างการจองสำเร็จ — **ขยายกฎสถานะ: `CONFIRMED` ชำระได้** (เงินมัดจำ/ชำระตอนจอง) ขณะที่ `PENDING` ยังต้อง `409 INVALID_STATUS_TRANSITION` เหมือนเดิม (ต้องยืนยันก่อน); กฎ `CHECKED_IN`/`CHECKED_OUT` เดิมคงอยู่ → สถานะที่ชำระได้คือ `CONFIRMED`, `CHECKED_IN`, `CHECKED_OUT`
+  - ขั้นตอนชำระเงิน**ข้ามได้** ("เก็บเงินภายหลัง") — การสร้างการจองไม่เคยถูกบล็อกด้วยการชำระเงิน; ถ้าชำระไม่สำเร็จ (เช่น 409 จาก race) ให้ผู้ใช้ยืนยันตัวเลือกปิด wizard โดยการจองยังอยู่
+  - ไม่เพิ่ม endpoint/field ใหม่ใดๆ; contract §4.14 แก้เฉพาะประโยคกฎสถานะ (r6)
+- **Reason:** ตรงกับภาพอ้างอิงที่ผู้ใช้ให้ และทำให้เก็บเงินตอน check-in หน้าเคาน์เตอร์ได้จริงโดยไม่แตะ schema; การจำกัดการชำระไว้ที่ `CONFIRMED` ขึ้นไป ป้องกันการรับเงินสำหรับการจองที่ยังเป็นแค่ hold และยังคงความสอดคล้องกับรายงานบัญชี (`paidAmount`/`balance` ใน §4.14 due) ซึ่งนับยอดรับจากการจองที่ไม่ cancel อยู่แล้ว
+- **Impact:** `API_CONTRACT.md` §4.14 (r6, แก้ 1 ประโยค), `backend/src/routes/payments.ts` (เงื่อนไขสถานะ), `backend/tests/accounting-payments.test.ts` (เคส CONFIRMED ชำระได้ / PENDING ยัง 409), frontend wizard ใหม่ใน `frontend/src/features/reservations/**` และ `frontend/src/components/CreateBooking.tsx`; ไม่มี migration/Prisma change
+
+
 ## ADR-001 — Single API vocabulary
 
 - **Status:** Accepted
