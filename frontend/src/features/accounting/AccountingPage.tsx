@@ -149,7 +149,6 @@ export default function AccountingPage() {
     setToast(payment.receiptNo ? `ออกใบเสร็จแล้ว ${payment.receiptNo}` : 'ออกใบเสร็จแล้ว')
     refresh()
   }
-
   return (
     <section aria-labelledby="acc-title">
       <PageHeader
@@ -190,7 +189,7 @@ export default function AccountingPage() {
       />
 
       <div aria-live="polite" className="sr-only">
-        {toast}
+        {toast ? 'การทำรายการสำเร็จ' : ''}
       </div>
 
       {summary.error ? (

@@ -88,7 +88,12 @@ export default function SummaryChart({ months, tab }: Props) {
         {months.map((m, i) => {
           const v = barValue(m)
           const y = yBar(v)
-          const label = tab === 'revenue' ? abbreviateNumber(Math.round(v / 1000) * 1000) : `${Math.round(v)}`
+          const label =
+            tab === 'revenue'
+              ? abbreviateNumber(Math.round(v / 1000) * 1000)
+              : tab === 'occupancy'
+                ? `${Math.round(v * 10) / 10}%`
+                : `${Math.round(v)}`
           return (
             <g key={m.month}>
               <rect x={x(i) - barWidth / 2} y={y} width={barWidth} height={Math.max(0, PAD.top + IH - y)} fill={BAR_BLUE} rx={3} />
