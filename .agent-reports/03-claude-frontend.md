@@ -1,8 +1,60 @@
 ﻿# Agent Handoff Report
 
-- **Agent / Role:** Frontend UI/UX Engineer (Claude) — fe-12 คลิกช่องว่างเพื่อสร้างการจอง
-- **Task ID:** fe-12 (ปัจจุบัน) — งานก่อนหน้า: fe-11 drag-to-move (PR #73), fe-wizard-booking (ADR-022)
-- **Status:** `DONE` — PR #74 ถูก merge เข้า main แล้ว (2026-12-04, ตาม fe-11 PR #73 ที่ merge ก่อนหน้า)
+- **Agent / Role:** Frontend UI/UX Engineer (Claude) — fe-14 หน้าแขก: ปุ่ม "จอง" แทน "ถือห้องไว้ 15 นาที" พร้อมข้อผูกพันชำระเงินภายใน 15 นาที
+- **Task ID:** fe-14 (ADR-025, ตามคำขอผู้ใช้ 2026-12-05) — งานก่อนหน้า: fe-13 (ป็อปอัป wizard บน /book), fe-12 (PR #74)
+- **Status:** `REVIEW` — รอ Lead รีวิว/merge PR
+- **Branch:** `agent/frontend/fe-14-guest-book-pay-15min`
+- **PR:** (ดู Git section ด้านล่าง)
+
+## Scope completed (fe-14)
+
+ตามคำขอผู้ใช้: "ถือห้องไว้ 15 นาที เปลี่ยนเป็นปุ่มจอง และบังคับเป็นชำระเงินภายใน 15 นาทีแทน ในหน้าผู้ใช้ (หน้าจองตรง /book)"
+
+- **ปุ่มยื่นฟอร์มแขกในป็อปอัป wizard (โหมดแขกเท่านั้น)** เปลี่ยนจาก "ถือห้องไว้ 15 นาที" เป็น **"จอง"** (busy: "กำลังจอง…")
+- **ข้อความบังคับชำระเงินภายใน 15 นาที** ทุกจุดที่แขกเห็น:
+  - ในป็อปอัป (ขั้นผู้เข้าพัก): "กด 'จอง' เพื่อล็อกห้องนี้ให้คุณ แล้วชำระเงินภายใน 15 นาที มิฉะนั้นระบบจะยกเลิกการจองและคืนห้องโดยอัตโนมัติ"
+  - แถบยืนยันหลังจองสำเร็จบน /book: หัวข้อ "จองสำเร็จ" + "กรุณาชำระเงินภายใน 15 นาที (ถึงเวลา HH:MM น.) มิฉะนั้นระบบจะยกเลิกการจองนี้และคืนห้องโดยอัตโนมัติ" (เวลาจาก `holdExpiresAt` จริงของ API)
+  - แถบหมายเหตุท้ายหน้า /book
+- **กลไกไม่เปลี่ยน** (ตาม API_CONTRACT §4.7 + ADR-020/024): ยังยื่น `POST /api/reservations` ด้วย `status=PENDING` + `source=DIRECT` — PENDING ที่ไม่ถูกยืนยันภายใน 15 นาทีถูกยกเลิกอัตโนมัติและคืนห้องโดย backend อยู่แล้ว ข้อความใหม่เป็นการสื่อสารข้อผูกพันต่อแขก ไม่มี endpoint/field/สถานะใหม่
+- ไม่แตะ flow หน้าเคาน์เตอร์: ปุ่ม "ถือห้องไว้ 15 นาที" ใน `ReservationForm` (ติ๊ก "รอยืนยันการจอง") และ wizard 3 ขั้นของพนักงานคงเดิมทุกประการ
+
+## Decision / contract alignment
+
+- บันทึกเป็น **ADR-025 ใน `DECISIONS.md`** (ข้อความเปลี่ยนเฉพาะฝั่งแขก; supersede CTA wording ของ ADR-024 เฉพาะ guest surface) — ไม่แก้ `API_CONTRACT.md` เพราะ wire format ไม่เปลี่ยน
+
+## Files changed
+
+- `frontend/src/features/reservations/CreateReservationWizard.tsx` — ปุ่มโหมดแขก "จอง" + ข้อความข้อผูกพัน + คอมเมนต์/JSDoc
+- `frontend/src/features/direct-booking/BookingSearchPage.tsx` — แถบยืนยัน "จองสำเร็จ / ชำระภายใน 15 นาที (ถึงเวลา …)" + หมายเหตุท้ายหน้า + คอมเมนต์
+- `frontend/src/features/direct-booking/BookingSearchPage.test.tsx` — ปรับ 3 เคสตามปุ่ม/ข้อความใหม่, rename helper `openHoldPopup` → `openBookingPopup`, เปลี่ยนชื่อเคสให้ตรงพฤติกรรม
+- `DECISIONS.md` — เพิ่ม ADR-025 (ที่เดียวนอก frontend/src ที่แตะ ตามกลไกอนุมัติของทีม)
+
+## Tests run
+
+- `npm test -- --run` (vitest, frontend/) → **22 files, 190/190 passed**
+- `npx tsc -b` → 0 error
+- `npx eslint src` → 0 problems
+- `npx vite build` → สำเร็จ (560ms; chunk-size warning เดิม)
+
+## Tests not run
+
+- ยังไม่ได้ smoke test บนเบราว์เซอร์จริง (backend ไม่มีการเปลี่ยนแปลง — api-smoke ไม่จำเป็น)
+
+## Risks / limitations
+
+- ข้อผูกพัน "ชำระภายใน 15 นาที" เป็นข้อความสื่อสารต่อแขก — การบังคับจริงยังคือการยกเลิกอัตโนมัติของ backend (§4.7); ยังไม่มีการชำระเงินออนไลน์ (G5 ยังไม่ผ่านตาม ADR-023/024)
+- หน้า /book ยังคงเป็น local prototype เท่านั้น — ห้าม expose สาธารณะก่อนเกต G1–G3 ผ่าน
+
+## Sub-agents used
+
+- (runtime นี้ไม่มีกลไก sub-agent แยก — ผู้เขียนรายงานทำงานเองตามข้อยกเว้นใน AGENTS.md §"If the runtime has no sub-agent mechanism")
+
+## Git
+
+- Branch: `agent/frontend/fe-14-guest-book-pay-15min` (จาก `agent/frontend/fe-13-guest-wizard-popup` ที่ Lead merge แล้ว)
+- Commits: ดู PR
+- PR: (ใส่ URL หลังเปิด)
+
 
 ## ตรวจประเมินหน้าแม่บ้าน (2026-12-04, ตามคำขอผู้ใช้)
 

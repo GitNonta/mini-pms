@@ -2,6 +2,18 @@
 
 บันทึกการตัดสินใจที่มีผลต่อหลาย Agent ทุกการเปลี่ยนแปลงสำคัญต้องเพิ่มรายการใหม่ ห้ามแก้ประวัติเก่าแบบเงียบ ๆ
 
+## ADR-025 — Guest direct booking CTA is "จอง" with a pay-within-15-minutes obligation (frontend-only wording change)
+
+- **Status:** Accepted (user request, 2026-12-05); supersedes the CTA wording of ADR-024 for the guest surface only
+- **Context:** ผู้ใช้ขอให้หน้าจองตรง (/book) ไม่ใช้ปุ่ม/คำว่า "ถือห้องไว้ 15 นาที" อีกต่อไป แต่ให้เป็นปุ่ม "จอง" พร้อมบังคับใจความว่าต้องชำระเงินภายใน 15 นาที ส่วนหลังบ้านยังไม่มีกลไกชำระออนไลน์ (G5 ยังไม่ผ่าน) และสัญญา §4.7 กำหนดว่า `PENDING` ที่ไม่ถูกยืนยันภายใน 15 นาทีถูกยกเลิกอัตโนมัติและคืนห้องเสมอ
+- **Decision:**
+  - ปุ่มยื่นฟอร์มแขกใน popup wizard (โหมดแขกเท่านั้น) เปลี่ยนเป็น "จอง" และโฟลว์ยังสร้างการจอง `status=PENDING` + `source=DIRECT` ผ่าน `POST /api/reservations` ตาม ADR-024 เดิม — ไม่มี endpoint/ฟิลด์/สถานะใหม่
+  - ทุกข้อความฝั่งแขกบนหน้า /book และใน popup ใช้คำว่า "จอง" และแจ้งข้อผูกพัน "ชำระเงินภายใน 15 นาที" (ถึงเวลาใด) แทน "ถือห้อง/ชำระที่เคาน์เตอร์แบบยืดหยุ่น"; การยืนยันบนหน้าแขกแสดงรหัสการจอง + เวลาสิ้นสุด 15 นาทีจาก `holdExpiresAt`
+  - ข้อความทั้งหมดเป็นการสื่อสารข้อผูกพันต่อแขกเท่านั้น: ระบบยังคงยกเลิกอัตโนมัติเมื่อครบกำหนดตามสัญญา ไม่มีการเปลี่ยนพฤติกรรมเซิร์ฟเวอร์
+  - ห้ามแตะ flow หน้าเคาน์เตอร์ (โหมดปกติ): ปุ่ม "ถือห้องไว้ 15 นาที" ใน `ReservationForm` (ติ๊ก "รอยืนยันการจอง") และ wizard 3 ขั้นของพนักงานคงเดิมทุกประการ
+- **Reason:** ตรงตามคำขอผู้ใช้ และใช้กลไก hold 15 นาทีที่มีอยู่แล้ว (ADR-020) เป็นตัวบังคับเวลา จึงไม่เพิ่มพื้นผิวความเสี่ยงใหม่และไม่ผูกติดเงื่อนไข G1–G6 ที่ยังไม่ผ่าน
+- **Impact:** เฉพาะ `frontend/src/features/reservations/CreateReservationWizard.tsx` (โหมดแขก), `frontend/src/features/direct-booking/BookingSearchPage.tsx` และทดสอบของทั้งสองไฟล์; ไม่แก้ contract/schema/backend
+
 ## ADR-024 — Direct booking P3.2 first slice: guest hold on the existing admin API, pay at property
 
 - **Status:** Accepted for a local prototype (Lead scope decision, 2026-12-04); public launch still blocked by ADR-023 gates G1–G3, G4 (policy), G5 (payments) and G6 (PDPA)

@@ -31,8 +31,8 @@ interface Props {
   /** เติมห้อง+วันที่ไว้ก่อน (เช่น คลิกช่องว่างในตาราง) — roomId ต้องเป็นห้องจริงจาก GET /api/rooms */
   seed?: { roomId: number; checkIn: string; checkOut: string }
   /**
-   * โหมดหน้าจองตรงฝั่งแขก (P3.2): ตัดขั้นชำระเงิน สร้างการจอง PENDING + DIRECT เท่านั้น
-   * (ยอดรวมยังโชว์เพื่อแจ้งแขก) และรายงานผลผ่าน onGuestHold แทนข้อความพนักงาน
+   * โหมดหน้าจองตรงฝั่งแขก (P3.2/ADR-025): ตัดขั้นชำระเงิน สร้างการจอง PENDING + DIRECT เท่านั้น
+   * (ยอดรวมยังโชว์เพื่อแจ้งแขก พร้อมข้อผูกพันชำระภายใน 15 นาที) และรายงานผลผ่าน onGuestHold แทนข้อความพนักงาน
    */
   guest?: { onHold: (reservation: Reservation) => void; cancel: () => void }
 }
@@ -499,7 +499,7 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
                 )}
                 {guest && (
                   <p className="text-[12px] text-ink-mute">
-                    กด “ถือห้องไว้ 15 นาที” เพื่อล็อกห้องนี้ให้คุณ แล้วชำระเงินที่โรงแรมภายในเวลาที่ระบบนัดหมาย
+                    กด “จอง” เพื่อล็อกห้องนี้ให้คุณ แล้วชำระเงินภายใน 15 นาที มิฉะนั้นระบบจะยกเลิกการจองและคืนห้องโดยอัตโนมัติ
                   </p>
                 )}
               </div>
@@ -608,7 +608,7 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
                 </button>
                 {guest ? (
                   <button type="button" disabled={busy} onClick={() => void holdForGuest()} className="btn btn-primary">
-                    {busy ? 'กำลังถือห้อง…' : 'ถือห้องไว้ 15 นาที'}
+                    {busy ? 'กำลังจอง…' : 'จอง'}
                   </button>
                 ) : (
                   <button
