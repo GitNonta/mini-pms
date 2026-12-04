@@ -75,6 +75,23 @@ function apiHandler(opts: { reservation?: { status: string }; payment?: () => Re
     if (method === 'POST' && url === '/api/reservations')
       return ok({ ...createdReservation, status: opts.reservation?.status ?? 'CONFIRMED' }, 201)
     if (method === 'POST' && url === '/api/payments') return (opts.payment ?? (() => ok({ id: 9 }, 201)))()
+    // ออกใบเสร็จทันทีหลังชำระ (wizard คลิกเดียวจบ): คืน payment ที่มีเลขที่ใบเสร็จครบ สำหรับเด้งพรีวิวพิมพ์
+    if (method === 'PATCH' && /^\/api\/payments\/\d+\/receipt$/.test(url))
+      return ok({
+        id: 9,
+        paymentNo: 'PAY-20261224-A1B2C',
+        reservationId: 101,
+        reservationCode: 'RSV-20261224-001',
+        guestName: 'สมชาย ใจดี',
+        roomNumber: '101',
+        amount: '3600.00',
+        method: 'CASH',
+        paidAt: '2026-12-24T10:00:00.000Z',
+        receiptIssued: true,
+        receiptNo: 'RCP-20261224-0001',
+        receiptIssuedAt: '2026-12-24T10:00:01.000Z',
+        createdAt: '2026-12-24T10:00:00.000Z',
+      })
     if (url.startsWith('/api/rooms/available')) return availableRooms()
     if (url.startsWith('/api/rooms')) return ok(roomMeta)
     return ok({})
@@ -201,7 +218,7 @@ describe('CreateReservationWizard — step 3 Payment', () => {
   })
 
   it('ชำระเงิน & สร้างการจอง posts the reservation first, then the payment in order', async () => {
-    const { calls, onSaved, onClose } = setup(apiHandler())
+    const { calls, onSaved } = setup(apiHandler())
     await goToPayment()
 
     // The amount defaults to the full total (1800 x 2 nights).
@@ -213,7 +230,23 @@ describe('CreateReservationWizard — step 3 Payment', () => {
     expect(posts.map((c) => c.url)).toEqual(['/api/reservations', '/api/payments'])
     expect(posts[0].body).toMatchObject({ status: 'CONFIRMED' })
     expect(posts[1].body).toEqual({ reservationId: 101, amount: '3600.00', method: 'CASH' })
-    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('หลังชำระเงินสำเร็จ เด้งพรีวิวพิมพ์ใบเสร็จ (ออกใบเสร็จทันทีแบบ idempotent) และปิด wizard หลังกดปิดใบเสร็จ', async () => {
+    const { calls, onClose } = setup(apiHandler())
+    await goToPayment()
+
+    await userEvent.click(screen.getByRole('button', { name: 'ชำระเงิน & สร้างการจอง' }))
+
+    // PATCH /payments/:id/receipt ถูกเรียกหลังชำระ แล้วพรีวิวใบเสร็จเด้งขึ้นทันที (heading + สำเนา print-only ใน body)
+    await vi.waitFor(() => expect(calls.some((c) => c.method === 'PATCH' && c.url === '/api/payments/9/receipt')).toBe(true))
+    const papers = await screen.findAllByText('ใบเสร็จรับเงิน')
+    expect(papers.length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByRole('button', { name: 'พิมพ์ใบเสร็จ' })).toBeInTheDocument()
+
+    // ปิดใบเสร็จ → wizard ปิดตาม (กลับไปหน้าหลักพร้อมข้อความสรุปที่ onSaved แล้ว)
+    await userEvent.click(screen.getAllByRole('button', { name: 'ปิดหน้าต่าง' })[1])
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
   })
 
   it('ticking รอยืนยันการจอง books as PENDING and the refused payment keeps the booking alive', async () => {
