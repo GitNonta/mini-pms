@@ -4,6 +4,7 @@ import { api } from '../../api/client'
 import type { DueRow, Payment, PaymentMethod } from '../../api/types'
 import { describeError } from '../../lib/errors'
 import { formatTHB } from '../../lib/money'
+import ReceiptDialog from './ReceiptDialog'
 
 interface Props {
   rows: DueRow[] | undefined
@@ -19,6 +20,7 @@ interface Props {
 export default function PaymentPanel({ rows, selected, onSelect, onPaid, onReceipt, receiptCandidate }: Props) {
   const [method, setMethod] = useState<PaymentMethod>('CASH')
   const [problem, setProblem] = useState<string | null>(null)
+  const [issued, setIssued] = useState<{ payment: Payment; due: DueRow | null } | null>(null)
 
   const pay = useMutation({
     mutationFn: (row: DueRow) =>
@@ -35,6 +37,7 @@ export default function PaymentPanel({ rows, selected, onSelect, onPaid, onRecei
     onSuccess: (res) => {
       setProblem(null)
       onReceipt(res.data)
+      setIssued({ payment: res.data, due: selected })
     },
     onError: (err) => setProblem(describeError(err)),
   })
@@ -141,6 +144,8 @@ export default function PaymentPanel({ rows, selected, onSelect, onPaid, onRecei
           </button>
         )}
       </div>
+
+      {issued && <ReceiptDialog payment={issued.payment} due={issued.due} onClose={() => setIssued(null)} />}
     </section>
   )
 }
