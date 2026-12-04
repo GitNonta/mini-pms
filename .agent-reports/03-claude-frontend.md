@@ -72,3 +72,13 @@ fe-wizard-booking (ADR-022 / contract r6)
 - **Tests run:** `npx eslint src/features/direct-booking` 0 · `npx vitest run src/features/direct-booking` 11/11 · `npx vitest run src/features/direct-booking src/App.test.tsx` 16/16 (รันก่อนย้ายฟอร์มเข้า slot)
 - **Tests not run / blockers:** `npm run typecheck` และ `npm run lint` ทั้งโปรเจกต์ล้มจากไฟล์ที่ agent อื่นแก้ค้างใน working tree (`CreateReservationWizard*.tsx`: TS6133 unused) — ไม่ใช่ไฟล์ของผู้เขียนรายงานนี้ และไม่ได้ถูกแตะ; ตรวจภาพด้วย Chrome headless 1600px และ 1366px แล้ว
 - **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`
+
+## 2026-12-04 — fe-book-glass-search (ย้ายแถบค้นหากลางภาพ + พื้นหลังโปร่งแสง)
+
+- **Status:** `REVIEW`
+- **Scope:** ตามที่ผู้ใช้วงตำแหน่งไว้ — การ์ดค้นหาวันเข้าพักย้ายจากขอบล่างขึ้นมากลางภาพแนวตั้ง (`lg:top-1/2 -translate-y-1/2`, กว้าง `min(92%, 46rem)`) และเปลี่ยนพื้นหลังเป็นกระจกฝ้าโปร่งแสง: `lg:bg-white/15` + `lg:backdrop-blur-md` + ขอบ `white/25` + เงา `shadow-lift`; ป้ายกำกับวันเช็คอิน/เช็คเอาท์เป็นสีขาวบนภาพ (`lg:text-white/90`) ส่วนช่องกรอกยังเป็นพื้นขาว `.field` ตามดีไซน์เดิม
+- **Files:** `HotelGallery.tsx` (ตำแหน่ง + สไตล์กระจกของ slot), `BookingSearchPage.tsx` (สีป้ายกำกับบนจอใหญ่)
+- **ตรวจด้วย Chrome headless 1500×900:** การ์ดกว้าง 736px, อยู่กลางภาพแนวตั้งพอดี, `background-color: rgba(255,255,255,0.15)`, `backdrop-filter: blur(12px)`
+- **Tests run:** `npx eslint frontend/src/features/direct-booking` 0 · `npx vitest run src/features/direct-booking src/App.test.tsx` 16/16
+- **Tests not run / blockers:** typecheck/lint ทั้งโปรเจกต์ยังแดงจากไฟล์ที่ agent อื่นแก้ค้าง (`CreateReservationWizard*.tsx`) — ไม่ได้แตะ; CI เป็นตัวยืนยัน
+- **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`

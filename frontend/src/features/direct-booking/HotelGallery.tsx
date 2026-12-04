@@ -113,7 +113,7 @@ export default function HotelGallery({ children }: { children?: ReactNode }) {
       </div>
 
       {children && (
-        <div className="border-t border-line p-3 sm:p-4 lg:absolute lg:bottom-12 lg:left-1/2 lg:w-[min(92%,46rem)] lg:-translate-x-1/2 lg:rounded-card lg:border lg:border-line lg:bg-sheet/95 lg:p-3.5 lg:shadow-sheet lg:backdrop-blur-sm">
+        <div className="border-t border-line p-3 sm:p-4 lg:absolute lg:left-1/2 lg:top-1/2 lg:w-[min(92%,46rem)] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-card lg:border lg:border-white/25 lg:bg-white/15 lg:p-3.5 lg:shadow-lift lg:backdrop-blur-md">
           {children}
         </div>
       )}
