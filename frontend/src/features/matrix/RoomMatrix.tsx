@@ -160,6 +160,7 @@ function BookedCell({
 function FreeCell({
   seg,
   room,
+  today,
   compact,
   dropReady,
   dragging,
@@ -167,6 +168,7 @@ function FreeCell({
 }: {
   seg: { kind: 'free'; day: string }
   room: Room
+  today: string
   compact: boolean
   dropReady: boolean
   dragging: Reservation | null
@@ -200,8 +202,8 @@ function FreeCell({
           : undefined
       }
       className={`border-b border-l border-line/70 align-middle transition-colors ${compact ? 'p-0.5' : 'p-1'} ${
-        active && hover ? 'bg-brand-soft ring-2 ring-inset ring-brand' : ''
-      }`}
+        day === today ? 'bg-brand-soft/30' : ''
+      } ${active && hover ? 'bg-brand-soft ring-2 ring-inset ring-brand' : ''}`}
     >
       <span className="sr-only">
         {active ? `ว่าง — ปล่อยเพื่อย้ายการจองที่ลากอยู่มาที่ห้อง ${room.roomNumber}` : 'ว่าง'}
@@ -322,6 +324,7 @@ export default function RoomMatrix({
                         key={`${room.id}-free-${seg.day}`}
                         seg={seg}
                         room={room}
+                        today={today}
                         compact={compact}
                         dragging={dragging}
                         dropReady={Boolean(onMoveRequest && dragging && dragging.room.id !== room.id)}
