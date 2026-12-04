@@ -374,10 +374,9 @@ describe("Inventory, Room Admin, Reservations & Server-Side Pricing", () => {
       assert.ok(data.reservationCode.trim().length > 0);
     });
 
-    it("ignores client-supplied nightlyRate, totalAmount, nights, and status on POST /api/reservations", async () => {
+    it("rejects a status the client may not set and ignores client-supplied price fields", async () => {
       const room205 = await findRoomByNumber(server.call, "205");
-
-      const res = await server.call("POST", "/api/reservations", {
+      const body = {
         roomId: room205.id,
         guestName: "Client Override Attempt",
         checkIn: "2026-12-24",
@@ -386,8 +385,17 @@ describe("Inventory, Room Admin, Reservations & Server-Side Pricing", () => {
         nightlyRate: "1.00",
         totalAmount: "3.00",
         nights: 99,
+      };
+
+      // Only PENDING (a 15-minute hold) and CONFIRMED may be requested (API_CONTRACT 4.7, ADR-020).
+      const rejected = await server.call("POST", "/api/reservations", {
+        ...body,
         status: "CHECKED_IN",
       });
+      assert.equal(rejected.status, 400);
+      assert.equal(rejected.body?.error?.code, "VALIDATION_ERROR");
+
+      const res = await server.call("POST", "/api/reservations", body);
 
       assert.equal(res.status, 201);
       const data = res.body?.data;

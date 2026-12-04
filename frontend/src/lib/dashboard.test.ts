@@ -32,6 +32,7 @@ function makeReservation(
     notes: null,
     checkinAt: null,
     checkoutAt: null,
+    holdExpiresAt: null,
     createdAt: '2026-12-01T08:00:00.000Z',
     updatedAt: '2026-12-01T08:00:00.000Z',
     ...overrides,

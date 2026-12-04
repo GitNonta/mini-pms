@@ -4,7 +4,7 @@ import { ApiError, fail, isOverlapViolation } from "../api-error";
 import { parseCsv } from "../csv";
 import { prisma } from "../db";
 import { createReservation } from "../reservations";
-import { isRealDate, parseIsoDate, positiveId, reservationStatuses } from "../validation";
+import { importableStatuses, isRealDate, parseIsoDate, positiveId } from "../validation";
 
 export const importRoutes = Router();
 
@@ -82,9 +82,9 @@ async function validateRow(
   }
 
   const status = raw.status || "CONFIRMED";
-  if (!(reservationStatuses as readonly string[]).includes(status)) {
+  if (!(importableStatuses as readonly string[]).includes(status)) {
     errors.push("VALIDATION_ERROR");
-    messages.push(`status must be one of ${reservationStatuses.join(", ")}.`);
+    messages.push(`status must be one of ${importableStatuses.join(", ")}.`);
   }
 
   if (room && (!room.isActive || room.operationalStatus === "OUT_OF_SERVICE")) {

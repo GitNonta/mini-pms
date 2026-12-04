@@ -34,6 +34,7 @@ function res(id: number, roomId: number, checkIn: string, checkOut: string, stat
     notes: null,
     checkinAt: null,
     checkoutAt: null,
+    holdExpiresAt: null,
     createdAt: '',
     updatedAt: '',
   }

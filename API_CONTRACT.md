@@ -49,6 +49,7 @@ Do not return stack traces, SQL messages, credentials, or private guest details 
 
 ```ts
 type ReservationStatus =
+  | "PENDING" // 15-minute hold awaiting front-desk confirmation (ADR-020)
   | "CONFIRMED"
   | "CHECKED_IN"
   | "CHECKED_OUT"
@@ -111,6 +112,7 @@ interface Reservation {
   notes: string | null;
   checkinAt: string | null;
   checkoutAt: string | null;
+  holdExpiresAt: string | null; // ISO timestamp set only while status is PENDING; null otherwise
   createdAt: string;
   updatedAt: string;
 }
@@ -232,9 +234,11 @@ Rules:
 - `guestName`, `roomId`, `checkIn`, `checkOut`, `guestCount` are required.
 - `guestCount` must be greater than zero. No upper capacity is assumed until confirmed.
 - `checkOut > checkIn`.
-- Do not accept `nightlyRate`, `totalAmount`, `nights`, or `status` from client as trusted values.
+- Do not accept `nightlyRate`, `totalAmount`, or `nights` from client. `status` is accepted only as the literal `PENDING` or `CONFIRMED` (see below).
 - Server reads current room base price, snapshots it into `nightlyRate`, derives `nights`, and calculates `totalAmount`.
 - New reservations default to `CONFIRMED`, `source=MANUAL`.
+- `status=PENDING` creates a 15-minute hold (`holdExpiresAt = now + 15 minutes`). A hold occupies the room, so it blocks other reservations and availability exactly like `CONFIRMED`.
+- A hold that is not confirmed by `holdExpiresAt` is cancelled automatically by the server (`PENDING → CANCELLED`) and releases the room; clients see the row disappear from the calendar.
 - Unknown `roomId` returns `404 ROOM_NOT_FOUND`.
 - A room with `isActive=false` or `operationalStatus=OUT_OF_SERVICE` returns `409 ROOM_NOT_BOOKABLE`.
 - Malformed dates (not a real calendar date in `YYYY-MM-DD`, e.g. `2026-13-45`) return `400 VALIDATION_ERROR`; invalid input must never produce `500`.
@@ -255,7 +259,7 @@ Used only to edit reservation details, not to change status.
 Allowed fields: `roomId`, `guestName`, `phone`, `email`, `checkIn`, `checkOut`, `guestCount`, `notes`.
 
 - Reject an empty update body.
-- Only `CONFIRMED` reservations may be edited in MVP; otherwise return `409 RESERVATION_NOT_EDITABLE`.
+- Only `CONFIRMED` and `PENDING` reservations may be edited in MVP; otherwise return `409 RESERVATION_NOT_EDITABLE`. Editing a hold never changes its `holdExpiresAt`.
 - A target room that is inactive or `OUT_OF_SERVICE` returns `409 ROOM_NOT_BOOKABLE`.
 - Success `200` returns the full updated `Reservation`.
 - Recalculate nights and total server-side.
@@ -274,6 +278,9 @@ Allowed transitions:
 
 | Current | Requested | Result |
 |---|---|---|
+| PENDING | CONFIRMED | Allow; clears `holdExpiresAt` and the booking becomes real (ADR-020) |
+| PENDING | CANCELLED | Allow; releases inventory immediately |
+| PENDING | CHECKED_IN / CHECKED_OUT | Reject `409 INVALID_STATUS_TRANSITION` (confirm first) |
 | CONFIRMED | CHECKED_IN | Allow only if room is `ACTIVE` and `CLEAN`; otherwise `409 ROOM_NOT_READY` with `details.roomNumber` and `details.housekeepingStatus` |
 | CONFIRMED | CANCELLED | Allow; no longer occupies inventory |
 | CHECKED_IN | CHECKED_OUT | Allow; set `checkoutAt`, set room `DIRTY`, create housekeeping log in one transaction |
@@ -540,3 +547,4 @@ No agent may silently invent endpoint names or payload fields.
 | r1 | — | Initial baseline | — |
 | r2 (pre-freeze) | 2026-12-03 | Added `GET /api/reservations/:id`; added `checkInOn` / `checkOutOn` filters; raised `pageSize` max to 500; defined response shapes for status/edit/housekeeping endpoints; added error codes `ROOM_NOT_BOOKABLE`, `RESERVATION_NOT_EDITABLE`, `IMPORT_BATCH_NOT_FOUND`; specified `ROOM_NOT_READY` and `ROOM_NOT_FOUND` on create; documented CSV encoding/date format; clarified `guest` vs snapshot fields | Gaps found in document audit (see `AUDIT_REPORT.md`, ADR-008). Contract was not frozen yet, so the version stays `v1`. |
 | r3 | 2026-12-04 | Added additive `GET /api/reports/monthly?month=YYYY-MM&mode=BOOKED\|STAYED` endpoint (§4.13) with `MonthlyReport` summary, room-type breakdown, and daily series | User-requested Monthly Occupancy & Revenue Report feature (ADR-019); additive change, contract version stays `v1`. |
+| r4 | 2026-12-04 | Added `PENDING` to `ReservationStatus` and `holdExpiresAt` to the `Reservation` shape; `POST /api/reservations` accepts `status: "PENDING"` for a 15-minute hold; documented `PENDING` transitions and automatic expiry | User-requested unconfirmed-booking hold on the calendar (ADR-020); additive change, contract version stays `v1`. |

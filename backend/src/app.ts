@@ -1,5 +1,7 @@
 import express from "express";
 import { errorHandler, notFoundHandler, requestId } from "./api-error";
+import { prisma } from "./db";
+import { expirePendingHolds } from "./reservations";
 import { housekeepingRoutes } from "./routes/housekeeping";
 import { importRoutes } from "./routes/imports";
 import { reportRoutes } from "./routes/reports";
@@ -11,6 +13,15 @@ export const app = express();
 
 app.use(express.json({ limit: "100kb" }));
 app.use(requestId);
+
+// คืนห้องที่ถือไว้ครบ 15 นาทีแล้วแต่ยังไม่ยืนยัน ก่อนประมวลผลคำขอใด ๆ เพื่อให้ทุกคำขอเห็นข้อมูลจริง (ADR-020)
+// ถ้า sweep ล้มเหลวก็ปล่อยผ่าน เพราะการหมดอายุจะถูกเก็บกวาดในคำขอถัดไป
+app.use("/api", (_req, _res, next) => {
+  prisma.$transaction((tx) => expirePendingHolds(tx)).then(
+    () => next(),
+    () => next(),
+  );
+});
 
 app.use("/api/room-types", roomTypeRoutes);
 app.use("/api/rooms", roomRoutes);
