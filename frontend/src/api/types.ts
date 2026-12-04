@@ -118,3 +118,82 @@ export interface ImportBatch {
   committedAt: string | null
   rows: ImportRow[]
 }
+
+// Accounting (API_CONTRACT 4.14; shapes frozen by the Lead — do not add fields)
+
+export type PaymentMethod = 'CASH' | 'CARD' | 'TRANSFER'
+
+export interface Payment {
+  id: number
+  paymentNo: string
+  reservationId: number
+  reservationCode: string
+  guestName: string
+  roomNumber: string
+  amount: Money
+  method: PaymentMethod
+  paidAt: string
+  receiptIssued: boolean
+  receiptNo: string | null
+  receiptIssuedAt: string | null
+  createdAt: string
+}
+
+/** Row of GET /api/accounting/due?date=YYYY-MM-DD — money fields are decimal strings. */
+export interface DueRow {
+  reservationId: number
+  reservationCode: string
+  guestName: string
+  roomNumber: string
+  roomTypeCode: RoomTypeCode
+  checkIn: DateString
+  checkOut: DateString
+  checkinAt: string | null
+  nights: number
+  totalAmount: Money
+  paidAmount: Money
+  balance: Money
+  status: 'PAID' | 'UNPAID'
+  lastPaymentId: number | null
+  receiptIssued: boolean
+  receiptNo: string | null
+}
+
+export interface AccountingTotals {
+  collected: Money
+  receiptsIssued: number
+  paymentsCount: number
+  uncollected: Money
+}
+
+export interface AccountingDeltas {
+  collectedPct: number | null
+  receiptsPct: number | null
+}
+
+export interface MethodTotal {
+  method: PaymentMethod
+  count: number
+  total: Money
+}
+
+export interface MonthPoint {
+  month: string
+  revenue: Money
+  receipts: number
+  bookings: number
+  occupancyPct: number
+}
+
+export interface AccountingSummary {
+  from: DateString
+  to: DateString
+  prevFrom: DateString
+  prevTo: DateString
+  currency: 'THB'
+  totals: AccountingTotals
+  deltas: AccountingDeltas
+  byMethod: MethodTotal[]
+  byMonth: MonthPoint[]
+  recent: Payment[]
+}

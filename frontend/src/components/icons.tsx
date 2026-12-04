@@ -154,3 +154,11 @@ export const BedIcon = (p: IconProps) => (
     <circle cx="6.75" cy="10.5" r="1.75" />
   </Icon>
 )
+
+export const WalletIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M19 7.5H5.5a2 2 0 0 1 0-4H16v4" />
+    <path d="M3.5 5.5v11a2 2 0 0 0 2 2H19a1.5 1.5 0 0 0 1.5-1.5v-10A1.5 1.5 0 0 0 19 5.5" />
+    <path d="M16.5 13h.01" />
+  </Icon>
+)

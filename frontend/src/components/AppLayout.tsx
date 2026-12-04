@@ -12,6 +12,7 @@ import {
   RoomsIcon,
   SparkleIcon,
   UploadIcon,
+  WalletIcon,
 } from './icons'
 
 const LINKS = [
@@ -19,6 +20,7 @@ const LINKS = [
   { to: '/today', label: 'วันนี้ (Front Desk)', short: 'วันนี้', end: false, Icon: CalendarIcon },
   { to: '/housekeeping', label: 'แม่บ้าน', short: 'แม่บ้าน', end: false, Icon: SparkleIcon },
   { to: '/import', label: 'นำเข้า CSV', short: 'CSV', end: false, Icon: UploadIcon },
+  { to: '/accounting', label: 'บัญชี (Accounting)', short: 'บัญชี', end: false, Icon: WalletIcon },
 ]
 
 /** Breadcrumb tail for the top bar; the sidebar link keeps the full label. */
@@ -27,6 +29,7 @@ const PAGE_NAME: Record<string, string> = {
   '/today': 'วันนี้',
   '/housekeeping': 'งานแม่บ้าน',
   '/import': 'นำเข้า CSV',
+  '/accounting': 'บัญชี (Accounting)',
 }
 
 function Sidebar() {
