@@ -113,10 +113,21 @@
 - **PR:** #43 → main (merge commit `f5ecb0f`); ลบ branch ต้นทาง local+remote แล้ว
 
 ### รอบเก็บงาน: README + `.env.example` + full checks — 2026-12-04
-- **สถานะ:** REVIEW — งานอยู่บน branch `docs/readme-and-final-checks`; PR #44 เปิดเข้า `main` เพื่อ review (Lead ไม่ merge PR ของตัวเอง)
+- **สถานะ:** DONE — PR #44 merged เข้า `main` แล้ว (`fcf8b7d` เป็น commit สุดท้ายของ branch; merge เข้า `main` หลัง PR #45) ตามคำสั่งผู้ใช้ "Merge PR #44 เข้า main"
 - **สิ่งที่พบจากการตรวจทั้ง repo:** ไม่มี `README.md` (โจทย์บังคับ 3 หัวข้อ), `backend/.env.example` มีอยู่แต่ไม่มีคำอธิบายว่าค่าไหนใช้ทำอะไรและสัมพันธ์กับ README ที่ยังไม่มี, สถานะ Step 3A/3B/4 ใน WORKLOG ค้างที่ `IN_PROGRESS`/`TODO`, และ revision ในหัว `API_CONTRACT.md` ค้างที่ `r3` ทั้งที่ Changelog ถึง `r5` แล้ว
 - **ไฟล์ที่เพิ่ม/แก้:** `README.md` (ใหม่), `backend/.env.example` (เพิ่มคำอธิบายภาษาไทย + ระเบียบ `TEST_DATABASE_URL`; **ค่า connection/รหัสผ่านเดิมไม่เปลี่ยน**), `WORKLOG.md`, `API_CONTRACT.md` (แก้เฉพาะบรรทัด revision เป็น `r5`; ไม่เปลี่ยนสัญญา/route/field ใด ๆ)
 - **Checks (Lead รันจริงบน `main` 2026-12-04 16:27):** backend `npx tsc --noEmit` exit 0, `npm run build` exit 0, `npm test` **89/89 ผ่าน 28 suites**; frontend `npm run typecheck` exit 0, `npm run lint` exit 0, `npm test` **161/161 ผ่าน 18 ไฟล์**, `npm run build` exit 0; `npx prisma generate` exit 0
 - **Not run:** browser E2E (ยังไม่มี Playwright/Cypress), `npm run api:smoke` (ไม่ได้รันในรอบนี้ — integration tests ชุด `backend/tests/**` ครอบเส้นทางเดียวกัน), และไม่ได้ทดสอบติดตั้งบนเครื่องใหม่จริง (ขั้นตอนใน README อ้างคำสั่งที่เคยรันบนเครื่องนี้)
 - **Next:** E2E เส้นทางหลัก, ชั้นควบคุมการเข้าถึงก่อนใช้งานจริง, ตัดสิน ADR-010
+
+### ออกใบเสร็จในคลิกเดียว → ลบการ์ด "ออกใบเสร็จใหม่" และย้ายไปปุ่มในตาราง (PR #46, #47) — 2026-12-04
+- **สถานะ:** DONE — PR #46 merged @ `8ab6ed1`, PR #47 merged @ `798e8c6` (ผู้ใช้สั่ง merge ทั้งสองครั้ง); `main` ในเครื่องซิงก์ตามแล้ว
+- **บริบท:** ผู้ใช้ส่งภาพ dialog "ออกใบเสร็จใหม่" (มีช่องทางการชำระ เงินสด/โอนเงิน + ปุ่ม "บันทึกการชำระ") แล้วสั่ง "ลบส่วนนี้ออกแล้วเปลี่ยนการดำเนินการเป็นออกใบเสร็จ" — รอบแรกเข้าใจว่าให้ตัดเฉพาะช่องทางการชำระ จึงต้องแก้รอบสองเมื่อผู้ใช้ชี้ว่ายังไม่ได้ลบทั้งส่วน (วงการ์ดขวาในภาพ)
+- **PR #46 (`agent/frontend/acc-05-receipt-only-panel`):** `PaymentPanel.tsx` เขียนใหม่เป็น dropdown เลือกการจอง + ยอดรวม + ปุ่มเดียว "ออกใบเสร็จ" (ตัด fieldset ช่องทางการชำระ); ถ้ามีการชำระล่าสุดที่ยังไม่ออกใบเสร็จ → `PATCH /api/payments/:id/receipt`; ถ้าไม่มีและ balance > 0 → `POST /api/payments` (CASH) แล้ว `PATCH` ต่อในคลิกเดียว; ลบ prop `onPaid`/`afterPaid` ที่ไม่ใช้แล้ว
+- **PR #47 (`agent/frontend/acc-06-receipt-from-table`):** **ลบ `PaymentPanel.tsx` ทั้งไฟล์** และเอาการ์ดขวาออกจากหน้า `/accounting`; ปุ่มในตาราง "รายการใบเสร็จล่าสุด" เปลี่ยนจาก `ดูรายละเอียด` เป็น `ออกใบเสร็จ` (แถวที่ `รอออกใบเสร็จ` → `PATCH /api/payments/:id/receipt` แล้วเปิดพรีวิวพิมพ์; แถวที่ออกแล้ว → `ดูใบเสร็จ` เปิดพรีวิวเดิมไม่ยิง API ซ้ำ); ลบ `selectedId`/`selectableIds`/`receiptCandidate`; error จาก API แสดงเป็นแถบ `role="alert"` เหนือตาราง; ตารางขยายเต็มความกว้าง
+- **ไฟล์ (PR #47):** 4 ไฟล์เปลี่ยน — `ReceiptsTable.tsx` (เขียนใหม่), `AccountingPage.tsx`, `AccountingPage.test.tsx`, ลบ `PaymentPanel.tsx`; รวม +88/−202
+- **Checks (รันจริงบนเครื่องนี้):** frontend `npm run typecheck` exit 0, `npm run lint` exit 0, `npx vitest run` **18 ไฟล์ผ่าน** (accounting 13 เทสต์), `npm run build` exit 0 — รันทั้งบน branch และซ้ำบน `main` หลัง merge; CI ของ PR #46/#47 ผ่านทั้ง `Node.js (backend)` และ `Node.js (frontend)`
+- **ตรวจด้วยตา:** Chrome headless (โปรไฟล์ใหม่ ไม่มี cache) ถ่ายหน้า `localhost:5173/accounting` — การ์ดขวาหายจริง, ปุ่มในตารางเป็น `ออกใบเสร็จ`/`ดูใบเสร็จ`; ระหว่างทางยืนยันว่า dev server เดิมไม่ได้ค้างโค้ดเก่า (ไม่มี service worker, `dist` ว่าง, ไฟล์ที่ Vite เสิร์ฟตรงกับ `main`) และรีสตาร์ท vite หนึ่งครั้ง
+- **ข้อมูลทดสอบใน DB dev (ไม่ใช่โค้ด):** สร้างการจอง `RSV-20261204-B6728` (id 122, ห้อง 104) เช็คอินแล้ว ชำระบางส่วน `PAY-20261204-490AB` ฿1,200 จาก ฿2,400 เพื่อให้เห็นแถว "รอออกใบเสร็จ" — ลบได้ด้วยการเช็คเอาท์/ยกเลิกภายหลัง
+- **ยังค้าง:** `API_CONTRACT.md` หัวไฟล์ยังเป็น `Revision: r5` แต่ Changelog มีถึง `r6` (มาจาก PR #45) — ยังไม่ได้แก้; หน้าไม่ออกใบเสร็จให้ยอดค้างที่ยังไม่มีการชำระเงิน (เดิมการ์ดทำได้) ตามที่ผู้ใช้กำหนดให้ใช้ปุ่มในตาราง
 
