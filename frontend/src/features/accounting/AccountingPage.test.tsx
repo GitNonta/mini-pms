@@ -218,11 +218,32 @@ const baseWorld = (): World => ({
       receiptNo: 'RT-9',
     }),
   ],
+  payments: [
+    payment({
+      id: 9,
+      paymentNo: 'PAY-20261224-0009',
+      reservationId: 12,
+      reservationCode: 'RSV-012',
+      guestName: 'สมหญิง รักดี',
+      roomNumber: '301',
+      amount: '7000.00',
+      receiptIssued: true,
+      receiptNo: 'RT-9',
+      receiptIssuedAt: '2026-12-24T11:00:00+07:00',
+    }),
+  ],
   rooms: [hkRoom(1, '101', 'DIRTY'), hkRoom(9, '901', 'CLEAN')],
   reservations: [reservation(11, '2026-12-24', '2026-12-27', 'CHECKED_IN'), reservation(12, '2026-12-25', '2026-12-28', 'CHECKED_IN')],
 })
 
 afterEach(() => vi.unstubAllGlobals())
+
+/** Choose RSV-011 in the payment panel once the due rows have loaded into the select. */
+async function pickReservation11() {
+  const select = (await screen.findByLabelText(/เลือกการจอง/)) as HTMLSelectElement
+  await vi.waitFor(() => expect(within(select).getAllByRole('option').length).toBeGreaterThan(1))
+  await userEvent.selectOptions(select, '11')
+}
 
 // ---------- tests ----------
 
@@ -256,32 +277,41 @@ describe('AccountingPage', () => {
     expect(chip.textContent).toMatch(/^\d{1,2} .+\. \d{4} – \d{1,2} .+\. \d{4}$/)
   })
 
-  it('lists due rows with ชำระแล้ว and รอเก็บเงิน pills', async () => {
-    stubServer(baseWorld())
+  it('lists the latest receipts from the summary, and ดูรายการทั้งหมด loads the full period', async () => {
+    const world = baseWorld()
+    world.payments = [...world.payments!, payment({ id: 10, reservationCode: 'RSV-013', receiptIssued: false })]
+    const calls = stubServer(world)
     renderAccounting()
 
     const table = await screen.findByRole('table', { name: 'รายการใบเสร็จล่าสุด' })
-    expect(within(table).getByText('RSV-011')).toBeInTheDocument()
-    expect(within(table).getByText('RSV-012')).toBeInTheDocument()
-    expect(within(table).getByText('รอเก็บเงิน')).toBeInTheDocument()
-    expect(within(table).getByText('ชำระแล้ว')).toBeInTheDocument()
-    expect(within(table).getAllByText('฿5,400.00')).toHaveLength(1)
-    // the list asks for today's due rows
-    const calls = (fetch as ReturnType<typeof vi.fn>).mock.calls as [string][]
-    expect(calls.find(([u]) => u.startsWith('/api/accounting/due'))![0]).toMatch(/date=\d{4}-\d{2}-\d{2}$/)
+    expect(within(table).getByText('RT-9')).toBeInTheDocument()
+    expect(within(table).getByText('ออกใบเสร็จแล้ว')).toBeInTheDocument()
+    expect(within(table).getByText('รอออกใบเสร็จ')).toBeInTheDocument()
+    expect(within(table).getByText('฿7,000.00')).toBeInTheDocument()
+    expect(calls.some((c) => c.url.startsWith('/api/payments'))).toBe(false)
+
+    await userEvent.click(screen.getByRole('button', { name: 'ดูรายการทั้งหมด →' }))
+    await vi.waitFor(() => expect(calls.some((c) => c.method === 'GET' && c.url.startsWith('/api/payments'))).toBe(true))
+    expect(screen.getByRole('button', { name: /แสดงเฉพาะล่าสุด/ })).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('selecting a row via ดูรายละเอียด fills the panel and the ยอดรวม box', async () => {
-    stubServer(baseWorld())
+  it('ดูรายละเอียด on a receipt row selects its stay in the panel; rows outside today are disabled', async () => {
+    const world = baseWorld()
+    world.payments = [...world.payments!, payment({ id: 10, reservationId: 99, reservationCode: 'RSV-099' })]
+    stubServer(world)
     renderAccounting()
     const select = (await screen.findByLabelText(/เลือกการจอง/)) as HTMLSelectElement
     expect(select).toHaveValue('')
 
-    await userEvent.click(await screen.findByRole('button', { name: 'ดูรายละเอียดการจอง RSV-011' }))
+    const open12 = await screen.findByRole('button', { name: 'ดูรายละเอียดการจอง RSV-012' })
+    await vi.waitFor(() => expect(open12).toBeEnabled())
+    expect(screen.getByRole('button', { name: 'ดูรายละเอียดการจอง RSV-099' })).toBeDisabled()
+    await userEvent.click(open12)
+    expect(select).toHaveValue('12')
+
+    await pickReservation11()
     expect(select).toHaveValue('11')
-    // ยอดรวม now shows the selected row's balance (the table still shows totalAmount)
-    const totals = screen.getAllByText('฿5,400.00')
-    expect(totals.length).toBeGreaterThanOrEqual(2)
+    expect(screen.getAllByText('฿5,400.00').length).toBeGreaterThanOrEqual(1) // ยอดรวม = selected balance
     expect(screen.getByRole('button', { name: 'บันทึกการชำระ' })).toBeEnabled()
   })
 
@@ -289,7 +319,7 @@ describe('AccountingPage', () => {
     const world = baseWorld()
     const calls = stubServer(world)
     renderAccounting()
-    await userEvent.click(await screen.findByRole('button', { name: 'ดูรายละเอียดการจอง RSV-011' }))
+    await pickReservation11()
     await userEvent.click(screen.getByRole('radio', { name: 'โอนเงิน' }))
     await userEvent.click(screen.getByRole('button', { name: 'บันทึกการชำระ' }))
 
@@ -306,7 +336,7 @@ describe('AccountingPage', () => {
     const world = baseWorld()
     const calls = stubServer(world)
     renderAccounting()
-    await userEvent.click(await screen.findByRole('button', { name: 'ดูรายละเอียดการจอง RSV-011' }))
+    await pickReservation11()
     await userEvent.click(screen.getByRole('button', { name: 'บันทึกการชำระ' }))
     await screen.findByText('บันทึกการชำระแล้ว')
 
@@ -321,15 +351,15 @@ describe('AccountingPage', () => {
     world.due = [dueRow({ status: 'PAID', paidAmount: '5400.00', balance: '0.00' })]
     stubServer(world)
     renderAccounting()
-    await userEvent.click(await screen.findByRole('button', { name: 'ดูรายละเอียดการจอง RSV-011' }))
+    await pickReservation11()
     await userEvent.click(screen.getByRole('button', { name: 'บันทึกการชำระ' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('เปลี่ยนสถานะนี้ไม่ได้จากสถานะปัจจุบัน')
     expect(screen.getByRole('button', { name: 'บันทึกการชำระ' })).toBeEnabled()
   })
 
-  it('shows the empty state when no stay is due today', async () => {
-    stubServer({ ...baseWorld(), due: [] })
+  it('shows the empty state when there are no receipts in the period', async () => {
+    stubServer({ ...baseWorld(), payments: [] })
     renderAccounting()
     expect(await screen.findByText('ยังไม่มีรายการ')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()

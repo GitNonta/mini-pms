@@ -286,3 +286,61 @@ None left.
 
 ## Suggested next owner and action
 - Lead: review the PR in a browser at 1440 px and 390 px, confirm the matrix counts and the check-in/check-out notices still behave, then merge.
+
+---
+
+# Addendum — acc-04: "รายการใบเสร็จล่าสุด" shows real receipts
+
+- **Agent / Role:** Frontend UI/UX Engineer (Claude)
+- **Task ID:** acc-04
+- **Status:** `REVIEW`
+- **Contract version:** `API_CONTRACT v1` revision `r5` (unchanged)
+
+## Scope completed
+
+- Bug: the "รายการใบเสร็จล่าสุด" table rendered `GET /api/accounting/due` rows (today's check-ins), so it was empty on days without check-ins; "ดูรายการทั้งหมด" linked to `/reports` (occupancy report, not receipts).
+- The table now lists receipts from `summary.recent` (newest first) with receipt no. (falls back to payment no.), date/time, guest, room, amount and an ออกใบเสร็จแล้ว / รอออกใบเสร็จ pill.
+- "ดูรายการทั้งหมด" is an in-page toggle loading `GET /api/payments?from&to&page=1&pageSize=100` for the selected period.
+- "ดูรายละเอียด" selects the stay in the payment panel only for reservations in today's due list; other rows are disabled.
+
+## Files created or changed
+
+- Created: `frontend/src/features/accounting/ReceiptsTable.tsx`
+- Removed: `frontend/src/features/accounting/DueTable.tsx`
+- Changed: `frontend/src/features/accounting/AccountingPage.tsx`, `AccountingPage.test.tsx`
+- Not touched: backend/**, `API_CONTRACT.md`, `DECISIONS.md`, `WORKLOG.md`
+
+## Decisions or contract changes requested
+
+- None. Expanded view is capped at 100 rows; the CSV download still fetches every page.
+
+## Sub-agents used
+
+- None. The orchestrator edited `frontend/src/**` directly (deviation from the sub-agent delegation rule); Lead may re-review the diff.
+
+## Tests executed
+
+| Command | Result | Notes |
+|---|---|---|
+| `npx tsc -b` (frontend/) | PASS (no output) | |
+| `npx vitest run` (frontend/) | PASS — 18 files, 160/160 tests | AccountingPage tests updated |
+| `npx eslint src/features/accounting` | PASS (no output) | |
+| Live probe of `:4000` and vite `:5173` `/api/accounting/*`, `/api/payments` | PASS | 200 with data |
+
+Re-run before committing (taking-over session, on `agent/frontend/acc-04-receipts-list`): `npm run typecheck` exit 0, `npm test` 18 files/160 tests pass, `npx eslint src/features/accounting` exit 0, `npm run build` exit 0 (`dist/assets/index-*.js` 491.49 kB, `.css` 56.84 kB).
+
+## Tests not executed
+
+- Visual check of the new table in a real browser: NOT RUN.
+
+## Known limitations / risks
+
+- Expanded view shows at most 100 payments per period.
+- The "แจ้งเตือนล่าสุด" card's "ดูทั้งหมด →" still links to `/housekeeping`.
+- The first attempt at this change was overwritten in the working tree by a concurrent branch/main update; it was redone on its own branch.
+
+## Git information
+
+- Branch: `agent/frontend/acc-04-receipts-list` (from `main` `25983bf`)
+- Commit(s): see the branch
+- Pull Request URL: (opened by the taking-over session into `main`)

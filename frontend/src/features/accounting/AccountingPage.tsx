@@ -16,7 +16,7 @@ import { ErrorState } from '../../components/states'
 import { addDays, todayAtHotel } from '../../lib/date'
 import { formatTHB } from '../../lib/money'
 import { deltaPct, downloadPaymentsCsv, formatThaiBuddhistShort, periodRange, previousRange, type PeriodDays } from './accounting'
-import DueTable from './DueTable'
+import ReceiptsTable from './ReceiptsTable'
 import NotificationsCard from './NotificationsCard'
 import PaymentPanel from './PaymentPanel'
 import SummaryChart, { CHART_TABS, type ChartTab } from './SummaryChart'
@@ -91,7 +91,20 @@ export default function AccountingPage() {
   const housekeeping = useHousekeepingRooms()
   const weekReservations = useReservationsBetween(weekFrom, today)
 
+  const [showAllReceipts, setShowAllReceipts] = useState(false)
+  const allPayments = useQuery({
+    queryKey: accountingKeys.payments({ from, to, page: 1, pageSize: 100 }),
+    queryFn: () => fetchPayments({ from, to, page: 1, pageSize: 100 }),
+    enabled: showAllReceipts,
+  })
+  const receiptRows = useMemo(() => {
+    const source = showAllReceipts ? allPayments.data?.data : summary.data?.recent
+    return source ? [...source].sort((a, b) => b.id - a.id) : undefined
+  }, [showAllReceipts, allPayments.data, summary.data])
+  const receiptsError = showAllReceipts ? allPayments.error : null
+
   const rows = due.data
+  const dueIds = useMemo(() => new Set((due.data ?? []).map((r) => r.reservationId)), [due.data])
   const selected = (rows ?? []).find((r) => r.reservationId === selectedId) ?? null
 
   // The "ออกใบเสร็จ" candidate: the newest payment of the selected stay whose receipt is still unissued.
@@ -231,12 +244,15 @@ export default function AccountingPage() {
 
           <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <div className="min-w-0 space-y-3">
-              <DueTable
-                rows={rows}
-                error={due.error}
-                onRetry={() => void due.refetch()}
+              <ReceiptsTable
+                rows={receiptRows}
+                error={receiptsError}
+                onRetry={() => void allPayments.refetch()}
+                expanded={showAllReceipts}
+                onToggleExpanded={() => setShowAllReceipts((v) => !v)}
+                selectableIds={dueIds}
                 selectedId={selectedId}
-                onSelect={(row) => setSelectedId(row.reservationId)}
+                onSelect={setSelectedId}
               />
 
               <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
