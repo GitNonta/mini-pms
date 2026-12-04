@@ -1,5 +1,81 @@
 # Agent Handoff Report
 
+> Previous slices report is preserved at the bottom of this file.
+
+- **Agent / Role:** Frontend UI/UX Engineer (Claude) — Accounting slice
+- **Model / Runtime:** OpenHands local sub-agent (orchestrated by Lead session)
+- **Task ID:** acc-02 — Accounting page at `/accounting` per the accountant reference (API_CONTRACT §4.14)
+- **Status:** `REVIEW`
+- **Contract version:** `API_CONTRACT v1` revision `r4` (§4.14; committed by the Lead on this branch)
+- **Schema version / migration:** n/a (frontend)
+
+## Scope completed (acc-02)
+
+- New route `/accounting` + sidebar entry "บัญชี (Accounting)" (WalletIcon) + breadcrumb name; no other shell changes.
+- Header: wallet icon + title "รายงานรับชำระในเช็คอินวันนี้", subtitle "จัดการโอนเงิน รับชำระเงิน และออกใบเสร็จ"; Thai Buddhist date-range chip ("28 ธ.ค. 2569 – 4 ธ.ค. 2569" style), period tabs 7/30/90 วัน (7 default, `periodRange()` = today−(days−1)…today), "ดาวน์โหลดรายงาน" CSV button (UTF-8 BOM, contract columns, `accounting-<from>_<to>.csv`, all pages fetched).
+- KPI row of 4: รายได้รวม (period) + delta chip (↑ green / ↓ red, hidden when null), จำนวนการเข้าพัก (room-nights clamped to the window, non-cancelled, delta vs previous window), ใบเสร็จออกแล้ว + delta, อัตราการเข้าพัก (room-nights ÷ (30×days), 1 dp) + delta.
+- "รายการใบเสร็จล่าสุด" table from `GET /api/accounting/due?date=today` with exactly the reference columns (เลขที่ใบเสร็จ / วันที่ออก with check-in date + time / เอกสาร(แขก) / เลขห้อง / ยอดเงิน / สถานะ pill ชำระแล้ว·รอเก็บเงิน / การดำเนินการ "ดูรายละเอียด"); loading/empty/error states with retry.
+- "ออกใบเสร็จใหม่" panel: reservation select (`code · guest · room`), ช่องทางการชำระ radios โอนเงินสด (CASH) / โอนเงิน (TRANSFER), ยอดรวม box (balance, ฿ 0.00 when none), primary "บันทึกการชำระ" (POST /api/payments with amount = balance decimal string), then "ออกใบเสร็จ" (PATCH newest payment receipt) with toast "ออกใบเสร็จแล้ว RCP-…", API errors (400/404/409) shown inline; buttons disabled while pending.
+- "จางชางสรุป" chart card: tabs รายได้รับเงิน / อัตราการเข้าพัก / จำนวนการจอง; inline-SVG dual-axis chart (no chart library) — blue bars for the active series with value labels, green occupancy line on the right 0–100% axis, K-abbreviated money axis, Thai Buddhist month ticks.
+- "แจ้งเตือนล่าสุด" card from real data only: DIRTY rooms, OUT_OF_SERVICE rooms, this week's non-cancelled booking count, latest payment (`ใบเสร็จ PAY-… ถูกบันทึก · เมื่อสักครู่`).
+- TanStack Query keys `accountingKeys.summary/due/payments`; types `Payment`, `DueRow`, `AccountingSummary` mirroring §4.14 exactly; pure helpers in `accounting.ts` (`periodRange`, `previousRange`, `formatThaiBuddhistShort`, `monthLabel`, `deltaPct`, `abbreviateNumber`, `paymentsCsv`, `downloadPaymentsCsv`).
+- Deviation from the brief (recorded by the Lead): the brief's "ดูรายการทั้งหมด →" links point to `/reports`, which does not exist on `main`; the link targets the existing `/housekeeping` and in-page anchors instead, so no dead route ships. `/reports` can be added later with §4.13.
+- Chart/card accent `#2563eb` for this page's primary button + bars per the reference; everything else uses existing theme tokens.
+
+## Files created or changed (acc-02)
+
+- Created: `frontend/src/features/accounting/AccountingPage.tsx`, `DueTable.tsx`, `PaymentPanel.tsx`, `SummaryChart.tsx`, `NotificationsCard.tsx`, `accounting.ts`, `AccountingPage.test.tsx`, `accounting.test.ts`
+- Changed: `frontend/src/App.tsx` (route), `frontend/src/api/queries.ts` (keys + fetchers), `frontend/src/api/types.ts` (§4.14 types), `frontend/src/components/AppLayout.tsx` (nav + page name), `frontend/src/components/icons.tsx` (WalletIcon, DownloadIcon)
+- Not touched: backend/**, shared docs, WORKLOG.md, other pages' behavior
+
+## Decisions or contract changes requested (acc-02)
+
+- None. Consumes §4.14 as frozen; no invented fields.
+
+## Sub-agents used (acc-02)
+
+- Frontend implementation sub-agent (OpenHands child conversation 1f95dd4d) — wrote the page, helpers and tests; orchestrator verified every command itself and exercised the running UI (see Tests executed).
+
+## Tests executed (acc-02)
+
+| Command | Result | Evidence / Notes |
+|---|---|---|
+| `npm run typecheck` (frontend/) | PASS (exit 0) | run by the orchestrator on this branch |
+| `npm test` (frontend/) | PASS — 13 files, 108/108 tests | includes the new AccountingPage suite (14 cases) and helper units |
+| `npm run build` (frontend/) | PASS | 106 modules, dist emitted |
+| Live UI check (vite :3100 → backend :4100) | PASS | due table rendered 7 real rows with รอเก็บเงิน pills; ดูรายละเอียด filled the panel (ยอดรวม ฿1,200.00); บันทึกการชำระ → toast "บันทึกการชำระแล้ว", row flipped to ชำระแล้ว, KPI รายได้รวม ฿1,200.00, chart bar appeared; ออกใบเสร็จ → toast "ออกใบเสร็จแล้ว RCP-20261204-0001", KPI ใบเสร็จ 1 ใบ; receipt number verified server-side |
+
+## Tests not executed (acc-02)
+
+- Real CSV download via the browser (jsdom test covers payload/filename; the browser download dialog was not manually confirmed).
+- Accessibility audit pass (axe) — not run on this new page yet.
+
+## Known limitations / risks (acc-02)
+
+- KPI "จำนวนการเข้าพัก"/"อัตราการเข้าพัก" are computed client-side from `GET /api/reservations` (as briefed); the server's `/api/accounting/summary` computes its own occupancy for byMonth — the two use the same stay-overlap semantics but are separate code paths.
+- If `main` later adds `/reports`, repoint the table card link.
+
+## Blockers / help needed (acc-02)
+
+- None.
+
+## Git information (acc-02)
+
+- Branch: `agent/frontend/acc-02-accounting-page`
+- Commit(s): `6530188`, `fb1c93f`, `d08772d`, `b852695`, `bfc35b4` + Lead contract commit(s) on top
+- Pull Request URL: (opened by the Lead into `main`)
+- Diff / patch location: `git diff main..agent/frontend/acc-02-accounting-page`
+
+## Suggested next owner and action
+
+- Lead: review PR together with the acc-01 backend PR (contract §4.14 pairs both).
+
+---
+
+# Previous report — slices 0–6 (merged)
+
+# Agent Handoff Report
+
 - **Agent / Role:** Frontend UI/UX Engineer (Claude)
 - **Model / Runtime:** Claude Sonnet 5.5 / Claude Code CLI
 - **Task ID:** Step 3A — slices 0–6 (scaffold, foundation, Room Matrix, Reservation form, Front Desk Today, Housekeeping Board, CSV import)

@@ -14,6 +14,7 @@ import {
   ReportIcon,
   RoomsIcon,
   SparkleIcon,
+  WalletIcon,
 } from './icons'
 
 const LINKS = [
@@ -21,6 +22,7 @@ const LINKS = [
   { to: '/', label: 'ตารางห้อง', short: 'ตารางห้อง', end: true, Icon: RoomsIcon },
   { to: '/today', label: 'วันนี้ (Front Desk)', short: 'วันนี้', end: false, Icon: CalendarIcon },
   { to: '/housekeeping', label: 'แม่บ้าน', short: 'แม่บ้าน', end: false, Icon: SparkleIcon },
+  { to: '/accounting', label: 'บัญชี (Accounting)', short: 'บัญชี', end: false, Icon: WalletIcon },
   { to: '/reports', label: 'รายงานรายเดือน', short: 'รายงาน', end: false, Icon: ReportIcon },
 ]
 
@@ -30,6 +32,7 @@ const PAGE_NAME: Record<string, string> = {
   '/': 'ตารางห้อง',
   '/today': 'วันนี้',
   '/housekeeping': 'งานแม่บ้าน',
+  '/accounting': 'บัญชี (Accounting)',
   '/reports': 'รายงานรายเดือน',
 }
 

@@ -1,6 +1,17 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from './client'
-import type { DataResponse, HousekeepingRoom, MonthlyReport, PageMeta, ReportMode, Reservation, Room } from './types'
+import type {
+  AccountingSummary,
+  DataResponse,
+  DueRow,
+  HousekeepingRoom,
+  MonthlyReport,
+  PageMeta,
+  Payment,
+  ReportMode,
+  Reservation,
+  Room,
+} from './types'
 
 interface Page<T> extends DataResponse<T[]> {
   meta: PageMeta
@@ -65,4 +76,43 @@ export function useReservations(query: ReservationQuery, refetchInterval?: numbe
 
 export function useMonthlyReport(month: string, mode: ReportMode) {
   return useQuery({ queryKey: queryKeys.monthlyReport(month, mode), queryFn: () => fetchMonthlyReport(month, mode) })
+}
+
+// Accounting (API_CONTRACT 4.14)
+
+export interface PaymentsQuery {
+  from?: string
+  to?: string
+  reservationId?: number
+  page?: number
+  pageSize?: number
+  [key: string]: string | number | undefined
+}
+
+export async function fetchPayments(query: PaymentsQuery): Promise<Page<Payment>> {
+  return api.get<Page<Payment>>('/payments', query)
+}
+
+export const accountingKeys = {
+  summary: (from: string, to: string) => ['accounting-summary', from, to] as const,
+  due: (date: string) => ['accounting-due', date] as const,
+  payments: (query: PaymentsQuery) => ['payments', query] as const,
+}
+
+export function useAccountingSummary(from: string, to: string) {
+  return useQuery({
+    queryKey: accountingKeys.summary(from, to),
+    queryFn: async () => (await api.get<DataResponse<AccountingSummary>>('/accounting/summary', { from, to })).data,
+  })
+}
+
+export function useAccountingDue(date: string) {
+  return useQuery({
+    queryKey: accountingKeys.due(date),
+    queryFn: async () => (await api.get<DataResponse<DueRow[]>>('/accounting/due', { date })).data,
+  })
+}
+
+export function usePayments(query: PaymentsQuery) {
+  return useQuery({ queryKey: accountingKeys.payments(query), queryFn: () => fetchPayments(query) })
 }
