@@ -103,6 +103,7 @@ interface World {
   rooms?: HousekeepingRoom[]
   reservations?: Reservation[]
   summaryDown?: boolean
+  postConflict?: boolean
 }
 
 // ---------- เซิร์ฟเวอร์จำลอง ----------
@@ -147,7 +148,7 @@ function stubServer(world: World) {
         if (!row) {
           return new Response(JSON.stringify({ error: { code: 'NOT_FOUND', message: 'no' }, requestId: 'r' }), { status: 404 })
         }
-        if (row.status !== 'UNPAID') {
+        if (world.postConflict || row.status !== 'UNPAID') {
           return new Response(JSON.stringify({ error: { code: 'INVALID_STATUS_TRANSITION', message: 'no' }, requestId: 'r' }), { status: 409 })
         }
         const created = payment({
@@ -312,50 +313,51 @@ describe('AccountingPage', () => {
     await pickReservation11()
     expect(select).toHaveValue('11')
     expect(screen.getAllByText('฿5,400.00').length).toBeGreaterThanOrEqual(1) // ยอดรวม = selected balance
-    expect(screen.getByRole('button', { name: 'บันทึกการชำระ' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'ออกใบเสร็จ' })).toBeEnabled()
   })
 
-  it('บันทึกการชำระ POSTs the balance and method, shows the toast and refreshes', async () => {
+  it('ออกใบเสร็จ records the balance and issues the receipt in one click', async () => {
     const world = baseWorld()
     const calls = stubServer(world)
     renderAccounting()
     await pickReservation11()
-    await userEvent.click(screen.getByRole('radio', { name: 'โอนเงิน' }))
-    await userEvent.click(screen.getByRole('button', { name: 'บันทึกการชำระ' }))
+    await userEvent.click(screen.getByRole('button', { name: 'ออกใบเสร็จ' }))
 
-    expect(await screen.findByText('บันทึกการชำระแล้ว')).toBeInTheDocument()
+    expect(await screen.findByText('ออกใบเสร็จแล้ว RT-111')).toBeInTheDocument()
     const post = calls.find((c) => c.method === 'POST')!
-    expect(post).toMatchObject({ url: '/api/payments', body: { reservationId: 11, amount: '5400.00', method: 'TRANSFER' } })
+    expect(post).toMatchObject({ url: '/api/payments', body: { reservationId: 11, amount: '5400.00', method: 'CASH' } })
+    const patch = calls.find((c) => c.method === 'PATCH')!
+    expect(patch.url).toBe('/api/payments/111/receipt')
     // due + summary ถูกดึงใหม่หลังการเขียน
     const gets = calls.filter((c) => c.method === 'GET')
     expect(gets.filter((c) => c.url.startsWith('/api/accounting/due')).length).toBeGreaterThanOrEqual(2)
     expect(gets.filter((c) => c.url.startsWith('/api/accounting/summary')).length).toBeGreaterThanOrEqual(2)
   })
 
-  it('ออกใบเสร็จ PATCHes the newest payment and announces the receipt number', async () => {
+  it('ใช้การชำระเดิมที่ยังไม่ออกใบเสร็จ โดยไม่สร้างรายการชำระซ้ำ', async () => {
     const world = baseWorld()
+    world.payments = [...world.payments!, payment({ id: 55, reservationId: 11 })]
     const calls = stubServer(world)
     renderAccounting()
     await pickReservation11()
-    await userEvent.click(screen.getByRole('button', { name: 'บันทึกการชำระ' }))
-    await screen.findByText('บันทึกการชำระแล้ว')
+    await userEvent.click(screen.getByRole('button', { name: 'ออกใบเสร็จ' }))
 
-    await userEvent.click(await screen.findByRole('button', { name: 'ออกใบเสร็จ' }))
-    expect(await screen.findByText('ออกใบเสร็จแล้ว RT-111')).toBeInTheDocument()
+    expect(await screen.findByText('ออกใบเสร็จแล้ว RT-55')).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
     const patch = calls.find((c) => c.method === 'PATCH')!
-    expect(patch.url).toBe('/api/payments/111/receipt')
+    expect(patch.url).toBe('/api/payments/55/receipt')
   })
 
   it('keeps the panel usable and shows the API reason on a 409', async () => {
     const world = baseWorld()
-    world.due = [dueRow({ status: 'PAID', paidAmount: '5400.00', balance: '0.00' })]
+    world.postConflict = true
     stubServer(world)
     renderAccounting()
     await pickReservation11()
-    await userEvent.click(screen.getByRole('button', { name: 'บันทึกการชำระ' }))
+    await userEvent.click(screen.getByRole('button', { name: 'ออกใบเสร็จ' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('เปลี่ยนสถานะนี้ไม่ได้จากสถานะปัจจุบัน')
-    expect(screen.getByRole('button', { name: 'บันทึกการชำระ' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'ออกใบเสร็จ' })).toBeEnabled()
   })
 
   it('shows the empty state when there are no receipts in the period', async () => {
