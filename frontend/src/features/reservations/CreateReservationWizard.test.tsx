@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, vi } from 'vitest'
 import type { Room } from '../../api/types'
-import { addDays, todayAtHotel } from '../../lib/date'
+import { addDays, formatDateLong, todayAtHotel } from '../../lib/date'
 import { CreateBookingProvider, useCreateBooking } from '../../components/CreateBooking'
 
 const today = todayAtHotel()
@@ -128,14 +128,19 @@ async function openWizard() {
 
 async function pickStay() {
   await openWizard()
-  const checkInField = screen.getByLabelText('วันเช็คอิน')
-  await userEvent.clear(checkInField)
-  await userEvent.type(checkInField, checkIn)
-  const checkOutField = screen.getByLabelText('วันเช็คเอาท์')
-  await userEvent.clear(checkOutField)
-  await userEvent.type(checkOutField, checkOut)
+  await pickRange(checkIn, checkOut)
   await screen.findByText('Deluxe')
   await userEvent.click(screen.getByRole('button', { name: /Deluxe/ }))
+}
+
+/** เลือกช่วงวันบนปฏิทินเขียว (เลือกวันเข้า → วันออก → ยืนยัน) */
+/** pick range on green calendar */
+async function pickRange(start: string, end: string) {
+  await userEvent.click(screen.getByLabelText('วันเช็คอิน'))
+  await userEvent.click(screen.getByRole('button', { name: 'รีเซ็ต' }))
+  await userEvent.click(screen.getByRole('button', { name: formatDateLong(start) }))
+  await userEvent.click(screen.getByRole('button', { name: formatDateLong(end) }))
+  await userEvent.click(screen.getByRole('button', { name: 'ยืนยัน' }))
 }
 
 async function goToPayment() {
@@ -155,19 +160,13 @@ describe('CreateReservationWizard — step 1 Stay', () => {
 
     expect(screen.getByRole('button', { name: 'ถัดไป' })).toBeDisabled()
 
-    const checkInField = screen.getByLabelText('วันเช็คอิน')
-    await userEvent.clear(checkInField)
-    await userEvent.type(checkInField, checkIn)
-    const checkOutField = screen.getByLabelText('วันเช็คเอาท์')
-    await userEvent.clear(checkOutField)
-    await userEvent.type(checkOutField, checkOut)
+    await pickRange(checkIn, checkOut)
 
     expect(await screen.findByText('Deluxe')).toBeInTheDocument()
     expect(screen.getByText('Standard')).toBeInTheDocument()
     // ต่อประเภทจาก useAvailableRooms (DELUXE 1 ห้อง, STANDARD 2 ห้อง) — ไม่ใช้ยอดรวม
     expect(screen.getByText(/1 ห้องว่าง/)).toBeInTheDocument()
     expect(screen.getByText(/2 ห้องว่าง/)).toBeInTheDocument()
-    expect(screen.getByText('2 คืน')).toBeInTheDocument()
     expect(calls.some((c) => c.url.includes('/api/rooms/available'))).toBe(true)
     expect(screen.getByRole('button', { name: 'ถัดไป' })).toBeDisabled() // still no room picked
 
@@ -183,12 +182,7 @@ describe('CreateReservationWizard — step 1 Stay', () => {
       return ok({})
     })
     await openWizard()
-    const checkInField = screen.getByLabelText('วันเช็คอิน')
-    await userEvent.clear(checkInField)
-    await userEvent.type(checkInField, checkIn)
-    const checkOutField = screen.getByLabelText('วันเช็คเอาท์')
-    await userEvent.clear(checkOutField)
-    await userEvent.type(checkOutField, checkOut)
+    await pickRange(checkIn, checkOut)
 
     expect(await screen.findByText(/ไม่มีห้องว่างในช่วงวันที่เลือก/, { exact: false })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'ถัดไป' })).toBeDisabled()

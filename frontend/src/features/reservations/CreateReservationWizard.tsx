@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError } from '../../api/client'
 import { useAvailableRooms, useRooms } from '../../api/queries'
 import { useCreatePayment, useCreateReservation } from '../../api/mutations'
@@ -9,6 +9,7 @@ import { formatDate, formatTimeAtHotel, isValidDate, nightsBetween, todayAtHotel
 import { describeError } from '../../lib/errors'
 import { formatTHB, multiplyDecimal } from '../../lib/money'
 import { emptyValues, toPayload, validate, type FormErrors, type FormValues } from '../../lib/reservationForm'
+import DateRangeField from '../../components/DateRangeField'
 import ReservationForm from './ReservationForm'
 import RoomTypeList from './RoomTypeList'
 
@@ -38,42 +39,15 @@ interface StayState {
 }
 
 function StayDates({ stay, onChange }: { stay: StayState; onChange: (patch: Partial<StayState>) => void }) {
-  const today = todayAtHotel()
-  const nights = isValidDate(stay.checkIn) && isValidDate(stay.checkOut) ? nightsBetween(stay.checkIn, stay.checkOut) : 0
-
   return (
     <div className="rounded-lg border border-line bg-sheet p-3">
-      <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-mute">Check-in</p>
-          <label htmlFor="cw-checkin" className="block text-[12.5px] font-medium text-ink-soft">
-            วันเช็คอิน
-          </label>
-          <input
-            id="cw-checkin"
-            type="date"
-            value={stay.checkIn}
-            min={today}
-            onChange={(e) => onChange({ checkIn: e.target.value, checkOut: e.target.value >= stay.checkOut ? '' : stay.checkOut })}
-            className="field mt-1 text-[13px]"
-          />
-        </div>
-        <div className="pb-2 text-center text-[12px] font-medium text-ink-mute">{nights > 0 ? `${nights} คืน` : 'เลือกวัน'}</div>
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-mute">Check-out</p>
-          <label htmlFor="cw-checkout" className="block text-[12.5px] font-medium text-ink-soft">
-            วันเช็คเอาท์
-          </label>
-          <input
-            id="cw-checkout"
-            type="date"
-            value={stay.checkOut}
-            min={stay.checkIn || today}
-            onChange={(e) => onChange({ checkOut: e.target.value })}
-            className="field mt-1 text-[13px]"
-          />
-        </div>
-      </div>
+      <DateRangeField
+        checkIn={stay.checkIn}
+        checkOut={stay.checkOut}
+        required={false}
+        idPrefix="cw"
+        onChange={(field, value) => onChange(field === 'checkIn' ? { checkIn: value, checkOut: value !== '' && value >= stay.checkOut ? '' : stay.checkOut } : { checkOut: value })}
+      />
     </div>
   )
 }
