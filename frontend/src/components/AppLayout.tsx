@@ -203,12 +203,6 @@ function Shell({ toast }: { toast: string }) {
                 <PlusIcon size={15} />
                 สร้างการจอง
               </button>
-              <span
-                title="Front Office"
-                className="hidden size-9 place-items-center rounded-full border border-line bg-surface text-[11px] font-semibold text-ink-soft sm:grid"
-              >
-                FO
-              </span>
             </div>
           </header>
 

@@ -202,13 +202,6 @@ export default function TodayPage() {
             <BellIcon size={17} />
             {alerts.length > 0 && <span aria-hidden="true" className="absolute right-2 top-2 size-1.5 rounded-full bg-danger" />}
           </button>
-          <span className="flex items-center gap-2 rounded-lg border border-line bg-surface py-1 pl-1 pr-2.5 shadow-card">
-            <span className="grid size-8 place-items-center rounded-full bg-[#2563eb] text-[11px] font-semibold text-white">FO</span>
-            <span className="hidden leading-tight sm:block">
-              <span className="block text-[12px] font-semibold">Front Office</span>
-              <span className="block text-[10.5px] text-ink-mute">Front Desk</span>
-            </span>
-          </span>
         </div>
       </div>
 
