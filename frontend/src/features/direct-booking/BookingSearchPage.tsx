@@ -1,9 +1,18 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ApiError } from '../../api/client'
+import { useCreateReservation } from '../../api/mutations'
 import { useAvailableRooms, useRooms } from '../../api/queries'
-import type { Money } from '../../api/types'
+import type { Money, Reservation } from '../../api/types'
 import { EmptyState, ErrorState, LoadingState } from '../../components/states'
-import { addDays, formatDate, isValidDate, nightsBetween, todayAtHotel } from '../../lib/date'
+import {
+  addDays,
+  formatDate,
+  formatTimeAtHotel,
+  isValidDate,
+  nightsBetween,
+  todayAtHotel,
+} from '../../lib/date'
 import { formatTHB, multiplyDecimal } from '../../lib/money'
 
 interface Range {
@@ -16,7 +25,18 @@ interface TypeGroup {
   name: string
   price: Money
   rooms: number
+  /** ห้องแรกที่ว่างของประเภทนี้ — ใช้เป็น roomId ตอนขอถือห้อง */
+  roomId: number
 }
+
+interface GuestForm {
+  guestName: string
+  phone: string
+  email: string
+  guestCount: string
+}
+
+const EMPTY_GUEST: GuestForm = { guestName: '', phone: '', email: '', guestCount: '2' }
 
 function validate({ checkIn, checkOut }: Range): { checkIn?: string; checkOut?: string } {
   const errors: { checkIn?: string; checkOut?: string } = {}
@@ -26,9 +46,29 @@ function validate({ checkIn, checkOut }: Range): { checkIn?: string; checkOut?: 
   return errors
 }
 
+function validateGuest(values: GuestForm): Partial<Record<keyof GuestForm, string>> {
+  const errors: Partial<Record<keyof GuestForm, string>> = {}
+  if (!values.guestName.trim()) errors.guestName = 'กรุณากรอกชื่อผู้เข้าพัก'
+  // เจ้าหน้าที่ต้องโทรยืนยัน/แจ้งเรื่องห้อง จึงต้องมีเบอร์ติดต่อ (DIRECT_BOOKING_SPEC.md §6)
+  if (!values.phone.trim()) errors.phone = 'กรุณากรอกเบอร์โทรศัพท์'
+  if (values.email.trim() && !/^\S+@\S+\.\S+$/.test(values.email.trim())) errors.email = 'รูปแบบอีเมลไม่ถูกต้อง'
+  if (!/^\d+$/.test(values.guestCount) || Number(values.guestCount) < 1) errors.guestCount = 'จำนวนผู้เข้าพักต้องตั้งแต่ 1 คน'
+  return errors
+}
+
+/** ข้อความภาษาแขก ไม่ใช่รหัส error ดิบ (DIRECT_BOOKING_SPEC.md §9 ข้อ 8) */
+function holdErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.code === 'RESERVATION_CONFLICT') return 'ห้องประเภทนี้เพิ่งถูกจองไปแล้ว กรุณาเลือกประเภทห้องอื่น'
+    if (error.code === 'ROOM_NOT_BOOKABLE') return 'ห้องนี้ปิดปรับปรุงอยู่ กรุณาเลือกประเภทห้องอื่น'
+  }
+  return 'ขออภัย ระบบถือห้องไม่สำเร็จ กรุณาลองใหม่อีกครั้ง หรือโทรหาโรงแรม'
+}
+
 /**
- * หน้าจองตรงฝั่งแขก (P3.1) — อ่านห้องว่างจริงจาก GET /api/rooms/available เท่านั้น
- * ไม่มีการสร้าง แก้ไข หรือยกเลิกการจองจากหน้านี้ และไม่แสดงเลขห้อง (ดู DIRECT_BOOKING_SPEC.md §5)
+ * หน้าจองตรงฝั่งแขก (P3.1 อ่านห้องว่าง + P3.2 ขอถือห้อง 15 นาที)
+ * ใช้ endpoint เดิมของสัญญา: GET /api/rooms/available (§4.5) และ POST /api/reservations
+ * ด้วย status=PENDING + source=DIRECT (§4.7) — ไม่มี public endpoint และไม่รับชำระเงินออนไลน์
  */
 export default function BookingSearchPage() {
   const today = todayAtHotel()
@@ -37,6 +77,13 @@ export default function BookingSearchPage() {
   const [draft, setDraft] = useState<Range>(initial)
   const [applied, setApplied] = useState<Range>(initial)
   const [errors, setErrors] = useState<{ checkIn?: string; checkOut?: string }>({})
+
+  const [holdType, setHoldType] = useState<TypeGroup | null>(null)
+  const [guest, setGuest] = useState<GuestForm>(EMPTY_GUEST)
+  const [guestErrors, setGuestErrors] = useState<Partial<Record<keyof GuestForm, string>>>({})
+  const [hold, setHold] = useState<Reservation | null>(null)
+  const [holdError, setHoldError] = useState<string | null>(null)
+  const createHold = useCreateReservation()
 
   const nights = nightsBetween(applied.checkIn, applied.checkOut)
   const avail = useAvailableRooms(applied.checkIn, applied.checkOut, true)
@@ -49,7 +96,7 @@ export default function BookingSearchPage() {
     const key = type?.code ?? 'OTHER'
     const group = groups.find((g) => g.key === key)
     if (group) group.rooms += 1
-    else groups.push({ key, name: type?.name ?? 'ห้องพัก', price: room.basePrice, rooms: 1 })
+    else groups.push({ key, name: type?.name ?? 'ห้องพัก', price: room.basePrice, rooms: 1, roomId: room.id })
   }
 
   const submit = (event: React.FormEvent) => {
@@ -57,6 +104,43 @@ export default function BookingSearchPage() {
     const found = validate(draft)
     setErrors(found)
     if (Object.keys(found).length === 0) setApplied(draft)
+  }
+
+  const openHold = (group: TypeGroup) => {
+    setHoldType(group)
+    setGuestErrors({})
+    setHoldError(null)
+  }
+
+  const submitHold = (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!holdType) return
+    const found = validateGuest(guest)
+    setGuestErrors(found)
+    if (Object.keys(found).length > 0) return
+
+    setHoldError(null)
+    createHold.mutate(
+      {
+        roomId: holdType.roomId,
+        guestName: guest.guestName.trim(),
+        phone: guest.phone.trim(),
+        email: guest.email.trim() || null,
+        checkIn: applied.checkIn,
+        checkOut: applied.checkOut,
+        guestCount: Number(guest.guestCount),
+        notes: null,
+        status: 'PENDING',
+        source: 'DIRECT',
+      },
+      {
+        onSuccess: (reservation) => {
+          setHold(reservation)
+          setHoldType(null)
+        },
+        onError: (error) => setHoldError(holdErrorMessage(error)),
+      },
+    )
   }
 
   return (
@@ -137,10 +221,130 @@ export default function BookingSearchPage() {
 
           {avail.isPending && <LoadingState label="กำลังตรวจห้องว่าง" />}
           {avail.isError && <ErrorState error={avail.error} onRetry={() => avail.refetch()} />}
-          {avail.isSuccess && groups.length === 0 && (
+          {avail.isSuccess && groups.length === 0 && !hold && (
             <EmptyState title="ไม่มีห้องว่างในช่วงวันที่เลือก">
               ลองเลื่อนวันเข้าพัก หรือติดต่อพนักงานต้อนรับเพื่อรอคิว
             </EmptyState>
+          )}
+
+          {hold && (
+            <div role="status" className="card mt-4 border-brand/40 p-4">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-mute">ถือห้องให้แล้ว</p>
+              <p className="mt-1 text-[15px] font-semibold">รหัสการจอง {hold.reservationCode}</p>
+              <p className="mt-2 text-[13px] text-ink-soft">
+                {hold.nights} คืน · รวม {formatTHB(hold.totalAmount)}
+              </p>
+              <p className="mt-2 text-[13px] leading-relaxed">
+                ระบบถือห้องนี้ไว้ให้ 15 นาที (ถึงเวลา{' '}
+                {hold.holdExpiresAt ? formatTimeAtHotel(hold.holdExpiresAt) : '-'} น.) กรุณาชำระเงินที่เคาน์เตอร์
+                ภายในเวลาดังกล่าว มิฉะนั้นระบบจะคืนห้องโดยอัตโนมัติ
+              </p>
+              <button className="btn btn-quiet mt-3 h-9 text-xs" onClick={() => setHold(null)}>
+                จองอีกห้อง
+              </button>
+            </div>
+          )}
+
+          {holdType && (
+            <form onSubmit={submitHold} noValidate className="card mt-4 p-4">
+              <h3 className="text-[15px] font-semibold">
+                จอง {holdType.name} · {formatTHB(holdType.price)} / คืน
+              </h3>
+              <p className="mt-1 text-[12px] text-ink-mute">ชำระเงินที่โรงแรม ไม่ต้องจ่ายล่วงหน้าออนไลน์</p>
+
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="guest-name" className="block text-[12.5px] font-medium text-ink-soft">
+                    ชื่อผู้เข้าพัก
+                  </label>
+                  <input
+                    id="guest-name"
+                    value={guest.guestName}
+                    onChange={(event) => setGuest({ ...guest, guestName: event.target.value })}
+                    aria-invalid={guestErrors.guestName ? true : undefined}
+                    aria-describedby={guestErrors.guestName ? 'guest-name-error' : undefined}
+                    className={`field mt-1 ${guestErrors.guestName ? 'field-invalid' : ''}`}
+                  />
+                  {guestErrors.guestName && (
+                    <p id="guest-name-error" className="mt-1 text-[12px] font-medium text-danger">
+                      {guestErrors.guestName}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label htmlFor="guest-phone" className="block text-[12.5px] font-medium text-ink-soft">
+                    เบอร์โทรศัพท์
+                  </label>
+                  <input
+                    id="guest-phone"
+                    inputMode="tel"
+                    value={guest.phone}
+                    onChange={(event) => setGuest({ ...guest, phone: event.target.value })}
+                    aria-invalid={guestErrors.phone ? true : undefined}
+                    aria-describedby={guestErrors.phone ? 'guest-phone-error' : undefined}
+                    className={`field mt-1 ${guestErrors.phone ? 'field-invalid' : ''}`}
+                  />
+                  {guestErrors.phone && (
+                    <p id="guest-phone-error" className="mt-1 text-[12px] font-medium text-danger">
+                      {guestErrors.phone}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label htmlFor="guest-email" className="block text-[12.5px] font-medium text-ink-soft">
+                    อีเมล (ไม่บังคับ)
+                  </label>
+                  <input
+                    id="guest-email"
+                    type="email"
+                    value={guest.email}
+                    onChange={(event) => setGuest({ ...guest, email: event.target.value })}
+                    aria-invalid={guestErrors.email ? true : undefined}
+                    aria-describedby={guestErrors.email ? 'guest-email-error' : undefined}
+                    className={`field mt-1 ${guestErrors.email ? 'field-invalid' : ''}`}
+                  />
+                  {guestErrors.email && (
+                    <p id="guest-email-error" className="mt-1 text-[12px] font-medium text-danger">
+                      {guestErrors.email}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label htmlFor="guest-count" className="block text-[12.5px] font-medium text-ink-soft">
+                    จำนวนผู้เข้าพัก
+                  </label>
+                  <input
+                    id="guest-count"
+                    type="number"
+                    min={1}
+                    value={guest.guestCount}
+                    onChange={(event) => setGuest({ ...guest, guestCount: event.target.value })}
+                    aria-invalid={guestErrors.guestCount ? true : undefined}
+                    aria-describedby={guestErrors.guestCount ? 'guest-count-error' : undefined}
+                    className={`field mt-1 ${guestErrors.guestCount ? 'field-invalid' : ''}`}
+                  />
+                  {guestErrors.guestCount && (
+                    <p id="guest-count-error" className="mt-1 text-[12px] font-medium text-danger">
+                      {guestErrors.guestCount}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-3 flex items-center gap-2">
+                <button type="submit" className="btn btn-primary h-9 text-xs" disabled={createHold.isPending}>
+                  {createHold.isPending ? 'กำลังถือห้อง…' : 'ถือห้องไว้ 15 นาที'}
+                </button>
+                <button type="button" className="btn btn-quiet h-9 text-xs" onClick={() => setHoldType(null)}>
+                  ยกเลิก
+                </button>
+              </div>
+              {holdError && (
+                <p role="alert" className="mt-2 text-[12px] font-medium text-danger">
+                  {holdError}
+                </p>
+              )}
+            </form>
           )}
 
           {avail.isSuccess && groups.length > 0 && (
@@ -153,15 +357,16 @@ export default function BookingSearchPage() {
                     <li key={group.key} className="card p-4">
                       <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-mute">{group.key}</p>
                       <p className="mt-1 text-[15px] font-semibold">{group.name}</p>
-                      <p className="mt-2 text-[13px] text-ink-soft">
-                        {formatTHB(group.price)} / คืน
-                      </p>
+                      <p className="mt-2 text-[13px] text-ink-soft">{formatTHB(group.price)} / คืน</p>
                       <p className="mt-1 text-[12px] text-ink-mute">เหลือ {group.rooms} ห้อง</p>
                       {total && (
                         <p className="mt-3 border-t border-line pt-2 text-[13px] font-medium">
                           รวม {nights} คืน {formatTHB(total)}
                         </p>
                       )}
+                      <button className="btn btn-primary mt-3 h-9 w-full text-xs" onClick={() => openHold(group)}>
+                        เลือกห้องนี้
+                      </button>
                     </li>
                   )
                 })}
@@ -171,8 +376,8 @@ export default function BookingSearchPage() {
         </section>
 
         <p className="mt-8 rounded-lg border border-line bg-sheet px-3 py-2.5 text-[12px] leading-relaxed text-ink-soft">
-          หน้านี้แสดงข้อมูลห้องว่างเท่านั้น ยังไม่เปิดรับจองออนไลน์ — ติดต่อพนักงานต้อนรับเพื่อยืนยันการจอง
-          เจ้าหน้าที่จะยืนยันและเก็บมัดจำให้ในระบบ
+          การกด “ถือห้องไว้ 15 นาที” จะล็อกห้องจริงในระบบและคืนห้องอัตโนมัติเมื่อครบเวลา ยังไม่มีการรับชำระเงินออนไลน์ —
+          ชำระที่เคาน์เตอร์แล้วเจ้าหน้าที่จะยืนยันการจองให้
         </p>
       </main>
     </div>

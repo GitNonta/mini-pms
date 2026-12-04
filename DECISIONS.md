@@ -2,6 +2,20 @@
 
 บันทึกการตัดสินใจที่มีผลต่อหลาย Agent ทุกการเปลี่ยนแปลงสำคัญต้องเพิ่มรายการใหม่ ห้ามแก้ประวัติเก่าแบบเงียบ ๆ
 
+## ADR-024 — Direct booking P3.2 first slice: guest hold on the existing admin API, pay at property
+
+- **Status:** Accepted for a local prototype (Lead scope decision, 2026-12-04); public launch still blocked by ADR-023 gates G1–G3, G4 (policy), G5 (payments) and G6 (PDPA)
+- **Context:** `DIRECT_BOOKING_SPEC.md` §8 วาง P3.2 = hold + ฟอร์มแขก + ยืนยันแบบ pay-at-property + อีเมลยืนยัน แต่ G1 (auth), G2 (public surface แยก), G3 (abuse protection), G4 (นโยบายมัดจำ/ยกเลิก), G5 (ผู้ให้บริการเงิน) และ G6 (PDPA) ยังไม่มีคำตอบ จึงยังเปิด public endpoint ไม่ได้ อย่างไรก็ตามสเปก §12 ระบุว่าการเตรียม migration `source=DIRECT` ทำได้ทันที และกลไก hold 15 นาที (ADR-020) มีอยู่แล้วในสัญญา §4.7
+- **Decision:**
+  - ทำ P3.2 เฉพาะส่วนที่ไม่ต้องมี public surface: หน้า `/book` เพิ่มฟอร์มแขกและปุ่ม “ถือห้องไว้ 15 นาที” ซึ่งเรียก `POST /api/reservations` ตัวเดิม (§4.7) ด้วย `status=PENDING` + `source=DIRECT` — ไม่มี route ใหม่ ไม่มี `/public/*`
+  - เพิ่ม `DIRECT` ใน `reservations_source_check` (migration `20261204160000_direct_source`) และให้ `source` เป็นฟิลด์เสริมของ create body ที่รับเฉพาะ `MANUAL`/`DIRECT`; `EXCEL_IMPORT` ยังตั้งได้ทาง import เท่านั้น
+  - การชำระเงินรอบนี้เป็น **pay at property**: ไม่มีใบเสร็จ/ชำระออนไลน์ และ `PENDING` ยังชำระไม่ได้ตาม §4.14; เจ้าหน้าที่เปลี่ยน `PENDING → CONFIRMED` หลังรับเงินด้วย transition เดิม (§4.9)
+  - **ไม่มีอีเมลยืนยัน** รอบนี้ เพราะยังไม่มีผู้ให้บริการอีเมลและยังไม่ผ่าน G6 — แขกเห็นรหัสการจองและเวลาหมด hold บนหน้าจอแทน
+  - หน้านี้ต้องไม่ถูก deploy สู่สาธารณะก่อน G1–G3 ผ่าน (เหมือน `AGENTS.md`) และไม่เพิ่ม idempotency key/rate limit เพราะยังไม่มี public surface ให้ป้องกัน — ทั้งสองอย่างเป็นเงื่อนไขของ P3.2 เต็มรูปแบบ
+- **Reason:** ได้ขั้นตอนจองจริง (ล็อกห้อง, กันจองซ้อนด้วย exclusion constraint เดิม, คืนห้องอัตโนมัติ, วัดผลด้วย `source`) โดยไม่สร้างพื้นผิวความปลอดภัยใหม่หรือรับเงินก่อนมีนโยบาย ตรงกับลำดับที่ปลอดภัยในสเปก §8
+- **Impact:** `API_CONTRACT.md` (r7: enum + ฟิลด์ `source` ของ §4.7), migration ใหม่, `backend/src/validation.ts`, `backend/tests/pending-hold.test.ts`, `frontend/src/features/direct-booking/**`, `frontend/src/api/{types,mutations}.ts`; ไม่แตะ schema.prisma
+- **Open questions (ต้องตอบก่อนเปิดใช้จริง):** G4 มัดจำ/ยกเลิก/คืนเงิน, G6 ระยะเวลาเก็บข้อมูลแขกและผู้รับผิดชอบ, จำนวน hold ต่อ IP/อีเมล, และใครเป็นผู้ยืนยัน hold เมื่อแขกไม่มาชำระ
+
 ## ADR-022 — Booking wizard (Stay → Guest → Payment) and deposits on `CONFIRMED`
 
 - **Status:** Accepted (user-requested feature, 2026-12-04)
