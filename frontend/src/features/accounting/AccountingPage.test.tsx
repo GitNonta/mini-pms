@@ -103,7 +103,7 @@ interface World {
   rooms?: HousekeepingRoom[]
   reservations?: Reservation[]
   summaryDown?: boolean
-  postConflict?: boolean
+  patchConflict?: boolean
 }
 
 // ---------- เซิร์ฟเวอร์จำลอง ----------
@@ -148,7 +148,7 @@ function stubServer(world: World) {
         if (!row) {
           return new Response(JSON.stringify({ error: { code: 'NOT_FOUND', message: 'no' }, requestId: 'r' }), { status: 404 })
         }
-        if (world.postConflict || row.status !== 'UNPAID') {
+        if (row.status !== 'UNPAID') {
           return new Response(JSON.stringify({ error: { code: 'INVALID_STATUS_TRANSITION', message: 'no' }, requestId: 'r' }), { status: 409 })
         }
         const created = payment({
@@ -173,6 +173,9 @@ function stubServer(world: World) {
       }
       const receiptMatch = /^\/api\/payments\/(\d+)\/receipt$/.exec(url)
       if (receiptMatch && method === 'PATCH') {
+        if (world.patchConflict) {
+          return new Response(JSON.stringify({ error: { code: 'INVALID_STATUS_TRANSITION', message: 'no' }, requestId: 'r' }), { status: 409 })
+        }
         const id = Number(receiptMatch[1])
         const target = (world.payments ?? []).find((p) => p.id === id)
         if (!target) {
@@ -239,13 +242,6 @@ const baseWorld = (): World => ({
 
 afterEach(() => vi.unstubAllGlobals())
 
-/** เลือก RSV-011 ในแผงชำระเงิน เมื่อแถวที่ครบกำหนดโหลดเข้า select แล้ว */
-async function pickReservation11() {
-  const select = (await screen.findByLabelText(/เลือกการจอง/)) as HTMLSelectElement
-  await vi.waitFor(() => expect(within(select).getAllByRole('option').length).toBeGreaterThan(1))
-  await userEvent.selectOptions(select, '11')
-}
-
 // ---------- เทสต์ ----------
 
 describe('AccountingPage', () => {
@@ -296,68 +292,54 @@ describe('AccountingPage', () => {
     expect(screen.getByRole('button', { name: /แสดงเฉพาะล่าสุด/ })).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('ดูรายละเอียด on a receipt row selects its stay in the panel; rows outside today are disabled', async () => {
-    const world = baseWorld()
-    world.payments = [...world.payments!, payment({ id: 10, reservationId: 99, reservationCode: 'RSV-099' })]
-    stubServer(world)
+  it('no longer renders the ออกใบเสร็จใหม่ panel', async () => {
+    stubServer(baseWorld())
     renderAccounting()
-    const select = (await screen.findByLabelText(/เลือกการจอง/)) as HTMLSelectElement
-    expect(select).toHaveValue('')
-
-    const open12 = await screen.findByRole('button', { name: 'ดูรายละเอียดการจอง RSV-012' })
-    await vi.waitFor(() => expect(open12).toBeEnabled())
-    expect(screen.getByRole('button', { name: 'ดูรายละเอียดการจอง RSV-099' })).toBeDisabled()
-    await userEvent.click(open12)
-    expect(select).toHaveValue('12')
-
-    await pickReservation11()
-    expect(select).toHaveValue('11')
-    expect(screen.getAllByText('฿5,400.00').length).toBeGreaterThanOrEqual(1) // ยอดรวม = selected balance
-    expect(screen.getByRole('button', { name: 'ออกใบเสร็จ' })).toBeEnabled()
+    await screen.findByRole('heading', { name: 'รายงานรับชำระในเช็คอินวันนี้' })
+    expect(screen.queryByRole('heading', { name: 'ออกใบเสร็จใหม่' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/เลือกการจอง/)).not.toBeInTheDocument()
   })
 
-  it('ออกใบเสร็จ records the balance and issues the receipt in one click', async () => {
+  it('ออกใบเสร็จ on a pending row issues the receipt and opens the dialog', async () => {
     const world = baseWorld()
+    world.payments = [...world.payments!, payment({ id: 10, reservationId: 11, reservationCode: 'RSV-011' })]
     const calls = stubServer(world)
     renderAccounting()
-    await pickReservation11()
-    await userEvent.click(screen.getByRole('button', { name: 'ออกใบเสร็จ' }))
 
-    expect(await screen.findByText('ออกใบเสร็จแล้ว RT-111')).toBeInTheDocument()
-    const post = calls.find((c) => c.method === 'POST')!
-    expect(post).toMatchObject({ url: '/api/payments', body: { reservationId: 11, amount: '5400.00', method: 'CASH' } })
+    await userEvent.click(await screen.findByRole('button', { name: 'ออกใบเสร็จ PAY-20261224-0001' }))
+
+    expect(await screen.findByText('ออกใบเสร็จแล้ว RT-10')).toBeInTheDocument()
     const patch = calls.find((c) => c.method === 'PATCH')!
-    expect(patch.url).toBe('/api/payments/111/receipt')
+    expect(patch.url).toBe('/api/payments/10/receipt')
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+    expect(await screen.findByRole('heading', { name: 'ใบเสร็จรับเงิน' })).toBeInTheDocument()
     // due + summary ถูกดึงใหม่หลังการเขียน
     const gets = calls.filter((c) => c.method === 'GET')
     expect(gets.filter((c) => c.url.startsWith('/api/accounting/due')).length).toBeGreaterThanOrEqual(2)
     expect(gets.filter((c) => c.url.startsWith('/api/accounting/summary')).length).toBeGreaterThanOrEqual(2)
   })
 
-  it('ใช้การชำระเดิมที่ยังไม่ออกใบเสร็จ โดยไม่สร้างรายการชำระซ้ำ', async () => {
-    const world = baseWorld()
-    world.payments = [...world.payments!, payment({ id: 55, reservationId: 11 })]
-    const calls = stubServer(world)
+  it('an issued row opens the receipt without calling the API', async () => {
+    const calls = stubServer(baseWorld())
     renderAccounting()
-    await pickReservation11()
-    await userEvent.click(screen.getByRole('button', { name: 'ออกใบเสร็จ' }))
 
-    expect(await screen.findByText('ออกใบเสร็จแล้ว RT-55')).toBeInTheDocument()
-    expect(calls.some((c) => c.method === 'POST')).toBe(false)
-    const patch = calls.find((c) => c.method === 'PATCH')!
-    expect(patch.url).toBe('/api/payments/55/receipt')
+    await userEvent.click(await screen.findByRole('button', { name: 'ดูใบเสร็จ RT-9' }))
+
+    expect(await screen.findByRole('heading', { name: 'ใบเสร็จรับเงิน' })).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'PATCH')).toBe(false)
   })
 
-  it('keeps the panel usable and shows the API reason on a 409', async () => {
+  it('shows the API reason when the receipt cannot be issued', async () => {
     const world = baseWorld()
-    world.postConflict = true
+    world.patchConflict = true
+    world.payments = [...world.payments!, payment({ id: 10, reservationId: 11, reservationCode: 'RSV-011' })]
     stubServer(world)
     renderAccounting()
-    await pickReservation11()
-    await userEvent.click(screen.getByRole('button', { name: 'ออกใบเสร็จ' }))
+
+    await userEvent.click(await screen.findByRole('button', { name: 'ออกใบเสร็จ PAY-20261224-0001' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('เปลี่ยนสถานะนี้ไม่ได้จากสถานะปัจจุบัน')
-    expect(screen.getByRole('button', { name: 'ออกใบเสร็จ' })).toBeEnabled()
+    expect(screen.queryByRole('heading', { name: 'ใบเสร็จรับเงิน' })).not.toBeInTheDocument()
   })
 
   it('shows the empty state when there are no receipts in the period', async () => {

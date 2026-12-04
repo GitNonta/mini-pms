@@ -18,7 +18,6 @@ import { formatTHB } from '../../lib/money'
 import { deltaPct, downloadPaymentsCsv, formatThaiBuddhistShort, periodRange, previousRange, type PeriodDays } from './accounting'
 import ReceiptsTable from './ReceiptsTable'
 import NotificationsCard from './NotificationsCard'
-import PaymentPanel from './PaymentPanel'
 import SummaryChart, { CHART_TABS, type ChartTab } from './SummaryChart'
 
 const PERIODS: PeriodDays[] = [7, 30, 90]
@@ -78,7 +77,6 @@ export default function AccountingPage() {
   const client = useQueryClient()
   const [period, setPeriod] = useState<PeriodDays>(7)
   const [chartTab, setChartTab] = useState<ChartTab>('revenue')
-  const [selectedId, setSelectedId] = useState<number | null>(null)
   const [toast, setToast] = useState('')
 
   const today = todayAtHotel()
@@ -104,16 +102,6 @@ export default function AccountingPage() {
   const receiptsError = showAllReceipts ? allPayments.error : null
 
   const rows = due.data
-  const dueIds = useMemo(() => new Set((due.data ?? []).map((r) => r.reservationId)), [due.data])
-  const selected = (rows ?? []).find((r) => r.reservationId === selectedId) ?? null
-
-  // ตัวเลือก "ออกใบเสร็จ": การชำระเงินล่าสุดของการเข้าพักที่เลือกซึ่งยังไม่ได้ออกใบเสร็จ
-  const receiptCandidate = useMemo<Payment | null>(() => {
-    if (!selected) return null
-    const forReservation = (summary.data?.recent ?? []).filter((p) => p.reservationId === selected.reservationId)
-    const newest = forReservation.sort((a, b) => b.id - a.id)[0]
-    return newest && !newest.receiptIssued ? newest : null
-  }, [summary.data, selected])
 
   const refresh = () => {
     void client.invalidateQueries({ queryKey: accountingKeys.due(today) })
@@ -238,18 +226,16 @@ export default function AccountingPage() {
             />
           </div>
 
-          <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-            <div className="min-w-0 space-y-3">
-              <ReceiptsTable
-                rows={receiptRows}
-                error={receiptsError}
-                onRetry={() => void allPayments.refetch()}
-                expanded={showAllReceipts}
-                onToggleExpanded={() => setShowAllReceipts((v) => !v)}
-                selectableIds={dueIds}
-                selectedId={selectedId}
-                onSelect={setSelectedId}
-              />
+          <div className="space-y-3">
+            <ReceiptsTable
+              rows={receiptRows}
+              error={receiptsError}
+              onRetry={() => void allPayments.refetch()}
+              expanded={showAllReceipts}
+              onToggleExpanded={() => setShowAllReceipts((v) => !v)}
+              dueRows={rows}
+              onIssued={afterReceipt}
+            />
 
               <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
                 <section aria-labelledby="acc-chart-title" className="card min-w-0">
@@ -293,15 +279,6 @@ export default function AccountingPage() {
                   latestPayment={summary.data?.recent[0] ?? null}
                 />
               </div>
-            </div>
-
-            <PaymentPanel
-              rows={rows}
-              selected={selected}
-              onSelect={(id) => setSelectedId(id ? Number(id) : null)}
-              onReceipt={afterReceipt}
-              receiptCandidate={receiptCandidate}
-            />
           </div>
         </>
       )}

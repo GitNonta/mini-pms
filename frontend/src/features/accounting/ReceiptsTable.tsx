@@ -1,7 +1,12 @@
-import type { Payment } from '../../api/types'
+import { useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
+import { api } from '../../api/client'
+import type { DueRow, Payment } from '../../api/types'
 import { EmptyState, ErrorState, LoadingState } from '../../components/states'
 import { formatDate, formatTimeAtHotel } from '../../lib/date'
+import { describeError } from '../../lib/errors'
 import { formatTHB } from '../../lib/money'
+import ReceiptDialog from './ReceiptDialog'
 
 interface Props {
   rows: Payment[] | undefined
@@ -9,14 +14,30 @@ interface Props {
   onRetry: () => void
   expanded: boolean
   onToggleExpanded: () => void
-  /** การจองที่เปิดในแผงชำระเงินได้ (เช็คอินของวันนี้) */
-  selectableIds: Set<number>
-  selectedId: number | null
-  onSelect: (reservationId: number) => void
+  /** แถวที่ครบกำหนดของวันนี้ ใช้เติมรายละเอียดการเข้าพักในใบเสร็จ */
+  dueRows: DueRow[] | undefined
+  /** เรียกหลังออกใบเสร็จสำเร็จ ให้หน้าหลักรีเฟรชและขึ้นข้อความ */
+  onIssued: (payment: Payment) => void
 }
 
 /** การ์ดซ้ายของหน้าบัญชี: ใบเสร็จ/การชำระเงินของช่วงเวลาที่เลือก (ใหม่สุดก่อน) */
-export default function ReceiptsTable({ rows, error, onRetry, expanded, onToggleExpanded, selectableIds, selectedId, onSelect }: Props) {
+export default function ReceiptsTable({ rows, error, onRetry, expanded, onToggleExpanded, dueRows, onIssued }: Props) {
+  const [problem, setProblem] = useState<string | null>(null)
+  const [openReceipt, setOpenReceipt] = useState<Payment | null>(null)
+
+  const issue = useMutation({
+    mutationFn: async (row: Payment) => {
+      const res = await api.patch<{ data: Payment }>(`/payments/${row.id}/receipt`, {})
+      return res.data
+    },
+    onSuccess: (payment) => {
+      setProblem(null)
+      setOpenReceipt(payment)
+      onIssued(payment)
+    },
+    onError: (err) => setProblem(describeError(err)),
+  })
+
   return (
     <section aria-labelledby="acc-due-title" className="card min-w-0 overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
@@ -32,6 +53,12 @@ export default function ReceiptsTable({ rows, error, onRetry, expanded, onToggle
           {expanded ? 'แสดงเฉพาะล่าสุด ↑' : 'ดูรายการทั้งหมด →'}
         </button>
       </div>
+
+      {problem && (
+        <p role="alert" className="border-b border-danger/20 bg-danger-soft px-4 py-2 text-[13px] text-danger">
+          {problem}
+        </p>
+      )}
 
       {error ? (
         <ErrorState error={error} onRetry={onRetry} />
@@ -62,8 +89,9 @@ export default function ReceiptsTable({ rows, error, onRetry, expanded, onToggle
               {rows.map((row) => {
                 const issued = row.receiptIssued
                 const when = row.receiptIssuedAt ?? row.paidAt
+                const busy = issue.isPending && issue.variables?.id === row.id
                 return (
-                  <tr key={row.id} aria-selected={row.reservationId === selectedId}>
+                  <tr key={row.id}>
                     <th scope="row" className="whitespace-nowrap font-medium tabular-nums">
                       {row.receiptNo ?? row.paymentNo}
                     </th>
@@ -87,12 +115,12 @@ export default function ReceiptsTable({ rows, error, onRetry, expanded, onToggle
                     <td className="text-right">
                       <button
                         type="button"
-                        onClick={() => onSelect(row.reservationId)}
-                        disabled={!selectableIds.has(row.reservationId)}
-                        aria-label={`ดูรายละเอียดการจอง ${row.reservationCode}`}
-                        className="btn btn-quiet h-8 px-2.5 text-xs"
+                        onClick={() => (issued ? setOpenReceipt(row) : issue.mutate(row))}
+                        disabled={busy}
+                        aria-label={`${issued ? 'ดูใบเสร็จ' : 'ออกใบเสร็จ'} ${row.receiptNo ?? row.paymentNo}`}
+                        className="btn btn-quiet h-8 px-2.5 text-xs disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        ดูรายละเอียด
+                        {busy ? 'กำลังออก…' : issued ? 'ดูใบเสร็จ' : 'ออกใบเสร็จ'}
                       </button>
                     </td>
                   </tr>
@@ -101,6 +129,14 @@ export default function ReceiptsTable({ rows, error, onRetry, expanded, onToggle
             </tbody>
           </table>
         </div>
+      )}
+
+      {openReceipt && (
+        <ReceiptDialog
+          payment={openReceipt}
+          due={(dueRows ?? []).find((r) => r.reservationId === openReceipt.reservationId) ?? null}
+          onClose={() => setOpenReceipt(null)}
+        />
       )}
     </section>
   )
