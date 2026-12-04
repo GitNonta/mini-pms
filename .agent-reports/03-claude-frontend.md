@@ -82,3 +82,11 @@ fe-wizard-booking (ADR-022 / contract r6)
 - **Tests run:** `npx eslint frontend/src/features/direct-booking` 0 · `npx vitest run src/features/direct-booking src/App.test.tsx` 16/16
 - **Tests not run / blockers:** typecheck/lint ทั้งโปรเจกต์ยังแดงจากไฟล์ที่ agent อื่นแก้ค้าง (`CreateReservationWizard*.tsx`) — ไม่ได้แตะ; CI เป็นตัวยืนยัน
 - **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`
+## 2026-12-04 — acc-10 fix: popup ใบเสร็จไม่ขึ้นหลังกด "ชำระเงิน & สร้างการจอง" ใน wizard
+- **Status:** `REVIEW`
+- **Root cause (ยืนยันด้วยการอ่านโค้ด + test จำลอง):** `CreateBookingProvider` (CreateBooking.tsx) เรียก `setOpen(false)` ทันทีเมื่อ wizard ส่ง `onSaved` หลังชำระเงินสำเร็จ — การถอด wizard ในเฟรมเดียวกันดึง `ReceiptDialog` (ซึ่ง mount อยู่ในต้นไม้ JSX ของ wizard) หายไปด้วย ทำให้ popup ใบเสร็จที่จะเด้งขึ้นไม่เคยแสดง (เงื่อนไข `if (receiptPayment) setReceipt(...)` แล้ว `onSaved(...)` รันติดกัน — state set แต่ tree หายก่อน commit การแสดงผลที่มองเห็น)
+- **Fix:** ยก state ใบเสร็จออกจาก wizard ขึ้นไปอยู่ที่ `CreateBookingProvider` ผ่าน context ใหม่ (`useSaveReceipt`) และ render `ReceiptDialog` ที่ระดับ provider (นอกต้นไม้ wizard) — ใบเสร็จจึงอยู่รอดแม้ wizard ถูกถอด, ปิดใบเสร็จปุ่มเดียวจบ flow ตามเดิม
+- **Files:** แก้ `frontend/src/components/CreateBooking.tsx` (context + provider-level ReceiptDialog), `frontend/src/features/reservations/CreateReservationWizard.tsx` (เรียก `saveReceipt` ผ่าน context แทน state ในตัว, ตัด nested ReceiptDialog + import ที่ไม่ใช้), `frontend/src/features/reservations/CreateReservationWizard.test.tsx` (เปิด wizard ผ่าน provider จริงด้วย TestHost/useCreateBooking เพื่อทดสอบ unmount จริง; เคสใบเสร็จเขียนใหม่เป็น "ใบเสร็จอยู่รอดแม้ wizard ถูกปิด" + ปิดใบเสร็จแล้วหน้าจอกลับสู่ปกติ)
+- **Tests run:** `npx vitest run` → 21 files / 182 tests passed (รวมเคสใหม่) · `npx tsc --noEmit` → 0 error · `npx eslint src --max-warnings 0` → 0 · `npm run build` → exit 0
+- **Tests not run:** คลิกจริงบนเบราว์เซอร์ (browser tooling ของ session นี้ใช้ไม่ได้และ repo ไม่มี Playwright) — ครอบคลุมด้วย jsdom test ที่เปิด wizard ผ่าน provider และ assert ว่าใบเสร็จยังอยู่หลัง wizard ถูกถอด; ควรทดสอบซ้ำด้วยมือหลัง merge
+- **ไม่แตะ:** backend, `API_CONTRACT.md`, schema, `WORKLOG.md`

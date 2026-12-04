@@ -2,7 +2,8 @@
 import { api, ApiError } from '../../api/client'
 import { useAvailableRooms, useRooms } from '../../api/queries'
 import { useCreatePayment, useCreateReservation } from '../../api/mutations'
-import type { AvailableRoom, DataResponse, DueRow, Payment, PaymentMethod, Reservation, Room } from '../../api/types'
+import { useSaveReceipt } from '../../components/CreateBooking'
+import type { AvailableRoom, DataResponse, Payment, PaymentMethod, Reservation, Room } from '../../api/types'
 import { XIcon, CheckIcon } from '../../components/icons'
 import { formatDate, formatTimeAtHotel, isValidDate, nightsBetween, todayAtHotel } from '../../lib/date'
 import { describeError } from '../../lib/errors'
@@ -10,7 +11,6 @@ import { formatTHB, multiplyDecimal } from '../../lib/money'
 import { emptyValues, toPayload, validate, type FormErrors, type FormValues } from '../../lib/reservationForm'
 import ReservationForm from './ReservationForm'
 import RoomTypeList from './RoomTypeList'
-import ReceiptDialog from '../accounting/ReceiptDialog'
 
 const STEPS = [
   { key: 'stay', label: 'ที่พัก', caption: 'Stay' },
@@ -170,14 +170,13 @@ export default function CreateReservationWizard({ onClose, onSaved }: Props) {
   const [method, setMethod] = useState<PaymentMethod>('CASH')
   const [payProblem, setPayProblem] = useState<string | null>(null)
   const [confirmDismiss, setConfirmDismiss] = useState(false)
-  const [receipt, setReceipt] = useState<{ payment: Payment; due: DueRow | null } | null>(null)
-
   const rooms = useRooms()
   const datesReady = isValidDate(stay.checkIn) && isValidDate(stay.checkOut) && nightsBetween(stay.checkIn, stay.checkOut) >= 1
   const available = useAvailableRooms(stay.checkIn, stay.checkOut, datesReady)
 
   const create = useCreateReservation()
   const pay = useCreatePayment()
+  const saveReceipt = useSaveReceipt()
   const busy = create.isPending || pay.isPending
 
   const nights = isValidDate(stay.checkIn) && isValidDate(stay.checkOut) ? nightsBetween(stay.checkIn, stay.checkOut) : 0
@@ -305,9 +304,9 @@ export default function CreateReservationWizard({ onClose, onSaved }: Props) {
       } catch {
         receiptPayment = paid
       }
-      if (receiptPayment) setReceipt({ payment: receiptPayment, due: null })
       if (receiptPayment) {
-        // แสดงใบเสร็จเหนือ wizard ต่อ แทนการปิดทันที ผู้ใช้จึงกดพิมพ์ได้ทันทีหลังชำระ
+        // เก็บใบเสร็จนอกต้นไม้ wizard (ผ่าน context) — onSaved ปิด wizard ทันที ใบเสร็จที่ mount ข้างในจะหายตาม
+        saveReceipt({ payment: receiptPayment, due: null })
         onSaved(`สร้างการจอง ${r.reservationCode} แล้ว · รับชำระ ${formatTHB(normalized)} เรียบร้อย`)
         return
       }
@@ -606,19 +605,6 @@ export default function CreateReservationWizard({ onClose, onSaved }: Props) {
             )}
           </div>
         </div>
-
-        {receipt && (
-          <ReceiptDialog
-            payment={receipt.payment}
-            due={receipt.due}
-            onClose={() => {
-              setReceipt(null)
-              // ปิดใบเสร็จ = จบขั้นตอน ปิด wizard ตามไปด้วย (การจองสร้างแล้ว ข้อมูลซ้ำไม่ได้)
-              dialogRef.current?.close()
-              onClose()
-            }}
-          />
-        )}
       </form>
     </dialog>
   )
