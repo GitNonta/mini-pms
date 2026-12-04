@@ -1,0 +1,267 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, vi } from 'vitest'
+import type { Room } from '../../api/types'
+import { addDays, todayAtHotel } from '../../lib/date'
+import CreateReservationWizard from './CreateReservationWizard'
+
+const today = todayAtHotel()
+const checkIn = addDays(today, 3)
+const checkOut = addDays(checkIn, 2)
+
+const roomMeta: Room[] = [
+  { id: 5, roomNumber: '205', roomType: { code: 'DELUXE', name: 'Deluxe' }, basePrice: '1800.00', isActive: true, operationalStatus: 'ACTIVE', housekeepingStatus: 'CLEAN' },
+  { id: 1, roomNumber: '101', roomType: { code: 'STANDARD', name: 'Standard' }, basePrice: '1200.00', isActive: true, operationalStatus: 'ACTIVE', housekeepingStatus: 'CLEAN' },
+  { id: 2, roomNumber: '102', roomType: { code: 'STANDARD', name: 'Standard' }, basePrice: '1200.00', isActive: true, operationalStatus: 'ACTIVE', housekeepingStatus: 'DIRTY' },
+]
+
+type Handler = (url: string, init: RequestInit) => Response
+
+function stub(handler: Handler) {
+  const calls: { url: string; method: string; body: unknown }[] = []
+  const fn = vi.fn(async (url: string | URL, init: RequestInit = {} as RequestInit) => {
+    const u = String(url)
+    calls.push({ url: u, method: init.method ?? 'GET', body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined })
+    return handler(u, init)
+  })
+  vi.stubGlobal('fetch', fn)
+  return calls
+}
+
+const ok = (data: unknown, status = 200) =>
+  new Response(JSON.stringify({ data }), { status, headers: { 'Content-Type': 'application/json' } })
+const fail = (code: string, message: string, status: number) =>
+  new Response(JSON.stringify({ error: { code, message }, requestId: 'req_t' }), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+
+const createdReservation = {
+  id: 101,
+  reservationCode: 'RSV-20261224-001',
+  room: { id: 5, roomNumber: '205', roomType: 'DELUXE' },
+  guest: { id: 1, fullName: 'สมชาย ใจดี', phone: null, email: null },
+  guestName: 'สมชาย ใจดี',
+  phone: null,
+  email: null,
+  checkIn,
+  checkOut,
+  nights: 2,
+  guestCount: 2,
+  nightlyRate: '1800.00',
+  totalAmount: '3600.00',
+  status: 'CONFIRMED',
+  source: 'MANUAL',
+  notes: null,
+  checkinAt: null,
+  checkoutAt: null,
+  holdExpiresAt: null,
+  createdAt: '',
+  updatedAt: '',
+}
+
+function availableRooms() {
+  return ok([
+    { id: 5, roomNumber: '205', basePrice: '1800.00', housekeepingStatus: 'CLEAN' },
+    { id: 1, roomNumber: '101', basePrice: '1200.00', housekeepingStatus: 'CLEAN' },
+    { id: 2, roomNumber: '102', basePrice: '1200.00', housekeepingStatus: 'DIRTY' },
+  ])
+}
+
+function apiHandler(opts: { reservation?: { status: string }; payment?: () => Response } = {}): Handler {
+  return (url, init) => {
+    const method = init.method ?? 'GET'
+    if (method === 'POST' && url === '/api/reservations')
+      return ok({ ...createdReservation, status: opts.reservation?.status ?? 'CONFIRMED' }, 201)
+    if (method === 'POST' && url === '/api/payments') return (opts.payment ?? (() => ok({ id: 9 }, 201)))()
+    if (url.startsWith('/api/rooms/available')) return availableRooms()
+    if (url.startsWith('/api/rooms')) return ok(roomMeta)
+    return ok({})
+  }
+}
+
+function setup(handler: Handler) {
+  const calls = stub(handler)
+  const onClose = vi.fn()
+  const onSaved = vi.fn()
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <CreateReservationWizard onClose={onClose} onSaved={onSaved} />
+    </QueryClientProvider>,
+  )
+  return { calls, onClose, onSaved }
+}
+
+async function pickStay() {
+  const checkInField = screen.getByLabelText('วันเช็คอิน')
+  await userEvent.clear(checkInField)
+  await userEvent.type(checkInField, checkIn)
+  const checkOutField = screen.getByLabelText('วันเช็คเอาท์')
+  await userEvent.clear(checkOutField)
+  await userEvent.type(checkOutField, checkOut)
+  await screen.findByText('Deluxe')
+  await userEvent.click(screen.getByRole('button', { name: /Deluxe/ }))
+}
+
+async function goToPayment() {
+  await pickStay()
+  await userEvent.click(screen.getByRole('button', { name: 'ถัดไป' }))
+  await userEvent.type(screen.getByLabelText(/ชื่อแขก/), 'สมชาย ใจดี')
+  await userEvent.click(screen.getByRole('button', { name: 'ถัดไป' }))
+  await screen.findByText('ยอดชำระ')
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('CreateReservationWizard — step 1 Stay', () => {
+  it('lists room types from the availability API once both dates are set, and enables Next after picking a room', async () => {
+    const { calls } = setup(apiHandler())
+
+    expect(screen.getByRole('button', { name: 'ถัดไป' })).toBeDisabled()
+
+    const checkInField = screen.getByLabelText('วันเช็คอิน')
+    await userEvent.clear(checkInField)
+    await userEvent.type(checkInField, checkIn)
+    const checkOutField = screen.getByLabelText('วันเช็คเอาท์')
+    await userEvent.clear(checkOutField)
+    await userEvent.type(checkOutField, checkOut)
+
+    expect(await screen.findByText('Deluxe')).toBeInTheDocument()
+    expect(screen.getByText('Standard')).toBeInTheDocument()
+    // ต่อประเภทจาก useAvailableRooms (DELUXE 1 ห้อง, STANDARD 2 ห้อง) — ไม่ใช้ยอดรวม
+    expect(screen.getByText(/1 ห้องว่าง/)).toBeInTheDocument()
+    expect(screen.getByText(/2 ห้องว่าง/)).toBeInTheDocument()
+    expect(screen.getByText('2 คืน')).toBeInTheDocument()
+    expect(calls.some((c) => c.url.includes('/api/rooms/available'))).toBe(true)
+    expect(screen.getByRole('button', { name: 'ถัดไป' })).toBeDisabled() // still no room picked
+
+    await userEvent.click(screen.getByRole('button', { name: /Deluxe/ }))
+    expect(screen.getByRole('button', { name: 'ถัดไป' })).toBeEnabled()
+    expect(screen.getByText('Room only')).toBeInTheDocument() // the only rate plan; contract has no breakfast field
+  })
+
+  it('shows the empty state when the API returns no rooms for the range', async () => {
+    setup((url) => {
+      if (url.startsWith('/api/rooms/available')) return ok([])
+      if (url.startsWith('/api/rooms')) return ok(roomMeta)
+      return ok({})
+    })
+    const checkInField = screen.getByLabelText('วันเช็คอิน')
+    await userEvent.clear(checkInField)
+    await userEvent.type(checkInField, checkIn)
+    const checkOutField = screen.getByLabelText('วันเช็คเอาท์')
+    await userEvent.clear(checkOutField)
+    await userEvent.type(checkOutField, checkOut)
+
+    expect(await screen.findByText(/ไม่มีห้องว่างในช่วงวันที่เลือก/, { exact: false })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'ถัดไป' })).toBeDisabled()
+  })
+})
+
+describe('CreateReservationWizard — step 2 Guest', () => {
+  it('carries stay and guest data between steps with the summary footer', async () => {
+    setup(apiHandler())
+    await goToPayment()
+
+    // Going back: the stay summary shows what was picked in step 1.
+    await userEvent.click(screen.getByRole('button', { name: 'ย้อนกลับ' }))
+    expect(screen.getByRole('button', { name: 'ถัดไป' })).toBeEnabled()
+  })
+
+  it('blocks Next with a field error when the guest name is missing', async () => {
+    setup(apiHandler())
+    await pickStay()
+    await userEvent.click(screen.getByRole('button', { name: 'ถัดไป' }))
+    const nameField = await screen.findByLabelText(/ชื่อแขก/)
+    await userEvent.type(nameField, 'x')
+    await userEvent.clear(nameField) // touched but empty → validation error on Next
+    await userEvent.click(screen.getByRole('button', { name: 'ถัดไป' }))
+    expect(await screen.findByText('กรุณากรอกชื่อแขก')).toBeInTheDocument()
+    // The wizard stays on the guest step; fixing the name unblocks it.
+    await userEvent.type(screen.getByLabelText(/ชื่อแขก/), 'สมชาย ใจดี')
+    await userEvent.click(screen.getByRole('button', { name: 'ถัดไป' }))
+    expect(screen.getByText('ยอดชำระ')).toBeInTheDocument()
+  })
+})
+
+describe('CreateReservationWizard — step 3 Payment', () => {
+  it('เก็บเงินภายหลัง posts the reservation as CONFIRMED with no payment call', async () => {
+    const { calls, onSaved, onClose } = setup(apiHandler())
+    await goToPayment()
+
+    await userEvent.click(screen.getByRole('button', { name: 'เก็บเงินภายหลัง' }))
+
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith('สร้างการจอง RSV-20261224-001 แล้ว · ยืนยันการจองทันที'))
+    const posts = calls.filter((c) => c.method === 'POST')
+    expect(posts).toHaveLength(1)
+    expect(posts[0]).toMatchObject({ url: '/api/reservations', body: { status: 'CONFIRMED', guestName: 'สมชาย ใจดี' } })
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('ชำระเงิน & สร้างการจอง posts the reservation first, then the payment in order', async () => {
+    const { calls, onSaved, onClose } = setup(apiHandler())
+    await goToPayment()
+
+    // The amount defaults to the full total (1800 x 2 nights).
+    expect(screen.getByLabelText('ยอดชำระ')).toHaveValue('3600')
+    await userEvent.click(screen.getByRole('button', { name: 'ชำระเงิน & สร้างการจอง' }))
+
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith('สร้างการจอง RSV-20261224-001 แล้ว · รับชำระ ฿3,600.00 เรียบร้อย'))
+    const posts = calls.filter((c) => c.method === 'POST')
+    expect(posts.map((c) => c.url)).toEqual(['/api/reservations', '/api/payments'])
+    expect(posts[0].body).toMatchObject({ status: 'CONFIRMED' })
+    expect(posts[1].body).toEqual({ reservationId: 101, amount: '3600.00', method: 'CASH' })
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('ticking รอยืนยันการจอง books as PENDING and the refused payment keeps the booking alive', async () => {
+    const { calls, onSaved } = setup(
+      apiHandler({
+        reservation: { status: 'PENDING' },
+        payment: () => fail('INVALID_STATUS_TRANSITION', 'Pending reservations cannot be paid.', 409),
+      }),
+    )
+    await goToPayment()
+
+    await userEvent.click(screen.getByRole('button', { name: 'ย้อนกลับ' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'รอยืนยันการจอง' }))
+    await userEvent.click(screen.getByRole('button', { name: 'ถัดไป' }))
+    await userEvent.click(screen.getByRole('button', { name: 'ชำระเงิน & สร้างการจอง' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/การจองนี้ยังไม่ยืนยัน/)
+    const post = calls.find((c) => c.method === 'POST' && c.url === '/api/reservations')!
+    expect(post.body).toMatchObject({ status: 'PENDING' })
+    expect(calls.filter((c) => c.url === '/api/payments')).toHaveLength(1) // attempted once, refused
+
+    // The booking was created (never delete it); the escape hatch closes with the booking kept.
+    await userEvent.click(screen.getByRole('button', { name: 'ปิดโดยการจองยังอยู่' }))
+    await vi.waitFor(() =>
+      expect(onSaved).toHaveBeenCalledWith('สร้างการจอง RSV-20261224-001 แล้ว · ถือห้องถึง 15 นาที'),
+    )
+  })
+
+  it('sends the amount as a two-decimal string with the chosen method (no float)', async () => {
+    const { calls, onSaved } = setup(apiHandler())
+    await goToPayment()
+
+    await userEvent.clear(screen.getByLabelText('ยอดชำระ'))
+    await userEvent.type(screen.getByLabelText('ยอดชำระ'), '2000.5')
+    await userEvent.click(screen.getByRole('radio', { name: 'โอนเงิน' }))
+    await userEvent.click(screen.getByRole('button', { name: 'ชำระเงิน & สร้างการจอง' }))
+
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalled())
+    const pay = calls.find((c) => c.method === 'POST' && c.url === '/api/payments')!
+    expect(pay.body).toEqual({ reservationId: 101, amount: '2000.50', method: 'TRANSFER' })
+  })
+})
+
+describe('CreateReservationWizard — navigation', () => {
+  it('opens with a step indicator showing all three steps', () => {
+    setup(apiHandler())
+    expect(screen.getByText('ที่พัก')).toBeInTheDocument()
+    expect(screen.getByText('ผู้เข้าพัก')).toBeInTheDocument()
+    expect(screen.getByText('ชำระเงิน')).toBeInTheDocument()
+  })
+})

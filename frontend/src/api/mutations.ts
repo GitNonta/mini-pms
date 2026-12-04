@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ReservationPayload } from '../lib/reservationForm'
 import { isStaleReservationError } from '../lib/errors'
 import { api } from './client'
-import type { DataResponse, HousekeepingStatus, Reservation, ReservationStatus, Room } from './types'
+import type { DataResponse, HousekeepingStatus, Payment, PaymentMethod, Reservation, ReservationStatus, Room } from './types'
 
 /**
  * หลังการเขียนข้อมูลทุกครั้ง เมทริกซ์และรายการห้องต้องโหลดใหม่จากเซิร์ฟเวอร์
@@ -17,6 +17,8 @@ function useRefresh() {
   return () => {
     void client.invalidateQueries({ queryKey: ['reservations'] })
     void client.invalidateQueries({ queryKey: ['rooms'] })
+    // การถือห้องเปลี่ยนห้องว่างทันที หน้าจองฝั่งแขกจึงต้องเห็นผลด้วย
+    void client.invalidateQueries({ queryKey: ['available-rooms'] })
   }
 }
 
@@ -24,7 +26,7 @@ export function useCreateReservation() {
   const refresh = useRefresh()
   return useMutation({
     // PENDING คือการขอถือห้องไว้ 15 นาที เซิร์ฟเวอร์จะประทับ holdExpiresAt (API_CONTRACT 4.7)
-    mutationFn: async (payload: ReservationPayload & { status?: 'PENDING' | 'CONFIRMED' }) =>
+    mutationFn: async (payload: ReservationPayload & { status?: 'PENDING' | 'CONFIRMED'; source?: 'DIRECT' }) =>
       (await api.post<DataResponse<Reservation>>('/reservations', payload)).data,
     onSuccess: refresh,
   })
@@ -36,6 +38,19 @@ export function useUpdateReservation() {
     mutationFn: async ({ id, payload }: { id: number; payload: ReservationPayload }) =>
       (await api.patch<DataResponse<Reservation>>(`/reservations/${id}`, payload)).data,
     onSuccess: refresh,
+  })
+}
+
+/** บันทึกการชำระเงิน (API_CONTRACT 4.14) amount เป็นสตริงทศนิยม เช่น "5400.00" ห้ามส่ง float */
+export function useCreatePayment() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { reservationId: number; amount: string; method: PaymentMethod }) =>
+      (await api.post<DataResponse<Payment>>('/payments', input)).data,
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['reservations'] })
+      void client.invalidateQueries({ queryKey: ['payments'] })
+    },
   })
 }
 

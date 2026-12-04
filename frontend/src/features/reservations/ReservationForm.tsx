@@ -40,9 +40,20 @@ interface Props {
   isCreate?: boolean
   pendingHold?: boolean
   onPendingHoldChange?: (checked: boolean) => void
+  /** Wizard guest step: ชื่อแขก เบอร์โทร อีเมล หมายเหตุ เท่านั้น (วัน/ห้อง/จำนวนถูกเลือกไว้แล้วในขั้นที่พัก) */
+  guestOnly?: boolean
 }
 
-export default function ReservationForm({ values, errors, rooms, onChange, isCreate = false, pendingHold = false, onPendingHoldChange }: Props) {
+export default function ReservationForm({
+  values,
+  errors,
+  rooms,
+  onChange,
+  isCreate = false,
+  pendingHold = false,
+  onPendingHoldChange,
+  guestOnly = false,
+}: Props) {
   const text = (field: keyof FormValues, label: string, opts: { type?: string; required?: boolean; hint?: string; autoComplete?: string } = {}) => {
     const id = `rf-${field}`
     return (
@@ -64,54 +75,75 @@ export default function ReservationForm({ values, errors, rooms, onChange, isCre
 
   return (
     <div className="grid gap-x-3 gap-y-3 sm:grid-cols-3 md:grid-cols-6">
-      <div className="sm:col-span-3 md:col-span-6">
-        <Field id="rf-roomId" label="ห้อง *" error={errors.roomId}>
-          <select
-            id="rf-roomId"
-            value={values.roomId}
-            required
-            aria-invalid={errors.roomId ? true : undefined}
-            aria-describedby={describedBy('rf-roomId', errors.roomId)}
-            onChange={(e) => onChange('roomId', e.target.value)}
-            className={`field mt-1 ${errors.roomId ? 'field-invalid' : ''}`}
-          >
-            <option value="">เลือกห้อง</option>
-            {groupRooms(rooms).map((g) => (
-              <optgroup key={g.code} label={g.name}>
-                {g.rooms.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.roomNumber} · {formatTHB(r.basePrice)}/คืน{r.operationalStatus === 'OUT_OF_SERVICE' ? ` (${OPERATIONAL_LABEL.OUT_OF_SERVICE})` : ''}
-                  </option>
+      {guestOnly ? (
+        <>
+          <div className="sm:col-span-2">{text('guestName', 'ชื่อแขก', { required: true, autoComplete: 'name' })}</div>
+          <div className="sm:col-span-2">{text('phone', 'เบอร์โทร', { type: 'tel', autoComplete: 'tel' })}</div>
+          <div className="sm:col-span-2">{text('email', 'อีเมล', { type: 'email', autoComplete: 'email' })}</div>
+          <div className="sm:col-span-3 md:col-span-6">
+            <Field id="rf-notes" label="หมายเหตุ" error={errors.notes}>
+              <textarea
+                id="rf-notes"
+                rows={2}
+                value={values.notes}
+                onChange={(e) => onChange('notes', e.target.value)}
+                className={`field mt-1 ${errors.notes ? 'field-invalid' : ''}`}
+              />
+            </Field>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="sm:col-span-3 md:col-span-6">
+            <Field id="rf-roomId" label="ห้อง *" error={errors.roomId}>
+              <select
+                id="rf-roomId"
+                value={values.roomId}
+                required
+                aria-invalid={errors.roomId ? true : undefined}
+                aria-describedby={describedBy('rf-roomId', errors.roomId)}
+                onChange={(e) => onChange('roomId', e.target.value)}
+                className={`field mt-1 ${errors.roomId ? 'field-invalid' : ''}`}
+              >
+                <option value="">เลือกห้อง</option>
+                {groupRooms(rooms).map((g) => (
+                  <optgroup key={g.code} label={g.name}>
+                    {g.rooms.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.roomNumber} · {formatTHB(r.basePrice)}/คืน{r.operationalStatus === 'OUT_OF_SERVICE' ? ` (${OPERATIONAL_LABEL.OUT_OF_SERVICE})` : ''}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
-              </optgroup>
-            ))}
-          </select>
-        </Field>
-      </div>
-      <div className="sm:col-span-2">{text('guestName', 'ชื่อแขก', { required: true, autoComplete: 'name' })}</div>
-      <div className="md:col-span-2">{text('phone', 'เบอร์โทร', { type: 'tel', autoComplete: 'tel' })}</div>
-      <div className="sm:col-span-2">{text('email', 'อีเมล', { type: 'email', autoComplete: 'email' })}</div>
-      <div className="md:col-span-2">{text('guestCount', 'จำนวนผู้เข้าพัก', { type: 'number', required: true })}</div>
-      <div className="sm:col-span-3 md:col-span-6">
-        <DateRangeField
-          checkIn={values.checkIn}
-          checkOut={values.checkOut}
-          errors={{ checkIn: errors.checkIn, checkOut: errors.checkOut }}
-          onChange={onChange}
-        />
-        <p className="mt-1 text-[11px] text-ink-mute">วันเช็คเอาท์ไม่นับเป็นคืนเข้าพัก</p>
-      </div>
-      <div className="sm:col-span-3 md:col-span-6">
-        <Field id="rf-notes" label="หมายเหตุ" error={errors.notes}>
-          <textarea
-            id="rf-notes"
-            rows={2}
-            value={values.notes}
-            onChange={(e) => onChange('notes', e.target.value)}
-            className={`field mt-1 ${errors.notes ? 'field-invalid' : ''}`}
-          />
-        </Field>
-      </div>
+              </select>
+            </Field>
+          </div>
+          <div className="sm:col-span-2">{text('guestName', 'ชื่อแขก', { required: true, autoComplete: 'name' })}</div>
+          <div className="md:col-span-2">{text('phone', 'เบอร์โทร', { type: 'tel', autoComplete: 'tel' })}</div>
+          <div className="sm:col-span-2">{text('email', 'อีเมล', { type: 'email', autoComplete: 'email' })}</div>
+          <div className="md:col-span-2">{text('guestCount', 'จำนวนผู้เข้าพัก', { type: 'number', required: true })}</div>
+          <div className="sm:col-span-3 md:col-span-6">
+            <DateRangeField
+              checkIn={values.checkIn}
+              checkOut={values.checkOut}
+              errors={{ checkIn: errors.checkIn, checkOut: errors.checkOut }}
+              onChange={onChange}
+            />
+            <p className="mt-1 text-[11px] text-ink-mute">วันเช็คเอาท์ไม่นับเป็นคืนเข้าพัก</p>
+          </div>
+          <div className="sm:col-span-3 md:col-span-6">
+            <Field id="rf-notes" label="หมายเหตุ" error={errors.notes}>
+              <textarea
+                id="rf-notes"
+                rows={2}
+                value={values.notes}
+                onChange={(e) => onChange('notes', e.target.value)}
+                className={`field mt-1 ${errors.notes ? 'field-invalid' : ''}`}
+              />
+            </Field>
+          </div>
+        </>
+      )}
       {isCreate && (
         <div className="sm:col-span-3 md:col-span-6">
           <label htmlFor="rf-pending-hold" className="flex cursor-pointer items-center gap-2 pt-1 text-[13px]">

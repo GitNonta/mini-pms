@@ -1,7 +1,5 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
-import { useRooms } from '../api/queries'
-import { todayAtHotel } from '../lib/date'
-import ReservationDialog from '../features/reservations/ReservationDialog'
+import CreateReservationWizard from '../features/reservations/CreateReservationWizard'
 
 const CreateBookingContext = createContext<(() => void) | null>(null)
 
@@ -32,7 +30,5 @@ export function CreateBookingProvider({ children, onSaved }: { children: ReactNo
 
 /** mount เฉพาะตอนเปิดไดอะล็อก หน้าที่ไม่เคยสร้างการจองจึงไม่ต้องดึงรายการห้อง */
 function CreateDialog({ onClose, onSaved }: { onClose: () => void; onSaved: (message: string) => void }) {
-  const rooms = useRooms()
-  if (!rooms.data) return null
-  return <ReservationDialog rooms={rooms.data} defaults={{ checkIn: todayAtHotel() }} onClose={onClose} onSaved={onSaved} />
+  return <CreateReservationWizard onClose={onClose} onSaved={onSaved} />
 }
