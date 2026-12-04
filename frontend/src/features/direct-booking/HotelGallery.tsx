@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
 interface Slide {
   src: string
@@ -20,8 +20,11 @@ const SLIDES: Slide[] = [
 
 const AUTOPLAY_MS = 6000
 
-/** สไลด์พรีวิวโรงแรมเหนือแบบฟอร์มจอง: ปุ่มก่อนหน้า/ถัดไป จุดนำทาง ลูกศรคีย์บอร์ด และเลื่อนเองแบบหยุดเมื่อชี้/โฟกัส */
-export default function HotelGallery() {
+/**
+ * สไลด์พรีวิวโรงแรม: ปุ่มก่อนหน้า/ถัดไป จุดนำทาง ลูกศรคีย์บอร์ด และเลื่อนเองแบบหยุดเมื่อชี้/โฟกัส
+ * `children` ถูกวางต่อท้ายใน card เดียวกัน — หน้า /book ใช้ใส่แถบค้นหาวันเข้าพัก
+ */
+export default function HotelGallery({ children }: { children?: ReactNode }) {
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
   const total = SLIDES.length
@@ -40,7 +43,7 @@ export default function HotelGallery() {
     <section
       aria-label="ภาพโรงแรม"
       aria-roledescription="carousel"
-      className="mt-5 overflow-hidden rounded-card border border-line bg-sheet shadow-card"
+      className="relative mt-5 overflow-hidden rounded-card border border-line bg-sheet shadow-card"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -55,7 +58,7 @@ export default function HotelGallery() {
         }
       }}
     >
-      <div className="relative aspect-[4/3] overflow-hidden bg-canvas sm:aspect-[16/9] lg:aspect-[2.4/1]">
+      <div className="relative aspect-[4/3] overflow-hidden bg-canvas sm:aspect-[16/9] lg:aspect-auto lg:h-[clamp(260px,28vw,420px)]">
         {SLIDES.map((slide, slideIndex) => (
           <img
             key={slide.src}
@@ -68,7 +71,7 @@ export default function HotelGallery() {
           />
         ))}
 
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/65 via-black/20 to-transparent p-3 pt-12">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/65 via-black/20 to-transparent p-3 pt-12 lg:bottom-auto lg:top-0 lg:bg-gradient-to-b lg:pb-10 lg:pt-3">
           <p className="text-[12.5px] font-medium text-white drop-shadow-sm">{SLIDES[index].caption}</p>
           <p className="shrink-0 text-[11px] tabular-nums text-white/80">
             {index + 1} / {total}
@@ -108,6 +111,12 @@ export default function HotelGallery() {
         ))}
         <span className="ml-auto text-[11px] text-ink-mute">Mini Hotel · 30 ห้อง</span>
       </div>
+
+      {children && (
+        <div className="border-t border-line p-3 sm:p-4 lg:absolute lg:bottom-12 lg:left-1/2 lg:w-[min(92%,46rem)] lg:-translate-x-1/2 lg:rounded-card lg:border lg:border-line lg:bg-sheet/95 lg:p-3.5 lg:shadow-sheet lg:backdrop-blur-sm">
+          {children}
+        </div>
+      )}
     </section>
   )
 }

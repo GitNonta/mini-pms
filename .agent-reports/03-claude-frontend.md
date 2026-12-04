@@ -49,3 +49,26 @@ fe-wizard-booking (ADR-022 / contract r6)
 - **Tests run:** `npm run typecheck` 0 · `npm run lint` 0 · `npx vitest run src/features/direct-booking src/App.test.tsx` 16/16 (3 ไฟล์) · `npm run build` 0 (warning chunk >500 kB เดิม)
 - **Tests not run:** E2E/Playwright (repo ยังไม่มีชุดทดสอบ); ตรวจภาพด้วย Chrome headless ที่ 1600 และ 390 px — ไม่มี scroll แนวนอนทั้งสองขนาด
 - **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`; พนักงานยังเข้าหลังบ้านได้ที่ `/` ตามเดิม
+
+---
+
+## 2026-12-04 — fe-book-hero-compact (ลดขนาดภาพโรงแรมบน /book)
+
+- **Status:** `REVIEW`
+- **Scope:** ผู้ใช้ติงว่าภาพใหญ่กินพื้นที่เกินไป — จอใหญ่ (`lg` ขึ้นไป) เปลี่ยนเป็น 2 คอลัมน์: สไลด์ซ้าย 1.4fr / การ์ดฟอร์มค้นหาขวา 1fr, ความสูงสไลด์ล็อกไว้ `clamp(220px, 32vh, 340px)` (เดิมสูงตามสัดส่วน 2.4:1 ≈ 590px ที่จอ 1600px) ภาพยังเต็มความกว้างของคอลัมน์ด้วย `object-cover`; มือถือ/แท็บเล็ตยังเรียงลงและคงสัดส่วน 4:3 / 16:9
+- **Files:** `frontend/src/features/direct-booking/BookingSearchPage.tsx` (ครอบ gallery + ฟอร์มด้วย grid), `HotelGallery.tsx` (ความสูงกล่องภาพ)
+- **ผลที่วัดได้ (Chrome headless 1600×1000):** ภาพสูง 320px (เดิม ~590px), ความสูงหน้าโดยรวม 1000px — ทั้งหน้าเห็นครบในจอเดียวโดยไม่ต้องเลื่อน
+- **Tests run:** `npm run typecheck` 0 · `npm run lint` 0 · `npx vitest run src/features/direct-booking src/App.test.tsx` 16/16 (3 ไฟล์) · `npm run build` 0 (warning chunk >500 kB เดิม)
+- **Tests not run:** E2E/Playwright (repo ยังไม่มีชุดทดสอบ)
+- **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`
+
+## 2026-12-04 — fe-book-hero-searchbar (แถบค้นหาซ้อนบนภาพสไลด์)
+
+- **Status:** `REVIEW`
+- **Scope:** ตามคำสั่งผู้ใช้ ให้ย้ายการ์ดค้นหาวันเข้าพัก "ไปไว้ในส่วนของรูปสไลด์" และ "ทับในรูปตรงกลาง" — `HotelGallery` รับ `children` แล้ววางเป็นแถบค้นหาซ้อนบนภาพ (กลางแนวนอน, ขอบล่างของภาพ) บนจอ `lg`; จอเล็กยังเรียงใต้ภาพใน card เดียวกัน มีเส้นคั่น
+- **สัดส่วนภาพ:** `aspect-[4/3]` มือถือ · `aspect-[16/9]` แท็บเล็ต · จอใหญ่ `h-[clamp(260px,28vw,420px)]` (ที่ 1600px = 420px สูง, 1366px = 382px) — ไม่ใช่แบนเนอร์ยาวเตี้ยอีก
+- **แคปชันภาพ:** ย้ายไปมุมบนซ้ายบนจอใหญ่ (`lg:top-0`) เพื่อไม่ถูกแถบค้นหาทับ ตัวนับ 1/4 ยังอยู่มุมขวาบน
+- **Files:** `HotelGallery.tsx` (children slot, ระดับความสูง, ตำแหน่งแคปชัน), `BookingSearchPage.tsx` (ฟอร์มย้ายเข้า `<HotelGallery>` และตัดสไตล์ `card` เดิมออก)
+- **Tests run:** `npx eslint src/features/direct-booking` 0 · `npx vitest run src/features/direct-booking` 11/11 · `npx vitest run src/features/direct-booking src/App.test.tsx` 16/16 (รันก่อนย้ายฟอร์มเข้า slot)
+- **Tests not run / blockers:** `npm run typecheck` และ `npm run lint` ทั้งโปรเจกต์ล้มจากไฟล์ที่ agent อื่นแก้ค้างใน working tree (`CreateReservationWizard*.tsx`: TS6133 unused) — ไม่ใช่ไฟล์ของผู้เขียนรายงานนี้ และไม่ได้ถูกแตะ; ตรวจภาพด้วย Chrome headless 1600px และ 1366px แล้ว
+- **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`

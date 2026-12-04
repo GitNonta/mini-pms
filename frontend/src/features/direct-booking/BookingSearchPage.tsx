@@ -165,53 +165,57 @@ export default function BookingSearchPage() {
           เลือกวันเข้าพักเพื่อดูห้องว่างและราคาจริงจากระบบหน้าเคาน์เตอร์
         </p>
 
-        <HotelGallery />
-
-        <form onSubmit={submit} noValidate className="card mt-5 grid gap-3 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-          <div>
-            <label htmlFor="guest-checkIn" className="block text-[12.5px] font-medium text-ink-soft">
-              วันเช็คอิน
-            </label>
-            <input
-              id="guest-checkIn"
-              type="date"
-              value={draft.checkIn}
-              min={today}
-              aria-invalid={errors.checkIn ? true : undefined}
-              aria-describedby={errors.checkIn ? 'guest-checkIn-error' : undefined}
-              onChange={(event) => setDraft({ ...draft, checkIn: event.target.value })}
-              className={`field mt-1 ${errors.checkIn ? 'field-invalid' : ''}`}
-            />
-            {errors.checkIn && (
-              <p id="guest-checkIn-error" className="mt-1 text-[12px] font-medium text-danger">
-                {errors.checkIn}
-              </p>
-            )}
-          </div>
-          <div>
-            <label htmlFor="guest-checkOut" className="block text-[12.5px] font-medium text-ink-soft">
-              วันเช็คเอาท์
-            </label>
-            <input
-              id="guest-checkOut"
-              type="date"
-              value={draft.checkOut}
-              min={draft.checkIn ? addDays(draft.checkIn, 1) : today}
-              aria-invalid={errors.checkOut ? true : undefined}
-              aria-describedby={errors.checkOut ? 'guest-checkOut-error' : undefined}
-              onChange={(event) => setDraft({ ...draft, checkOut: event.target.value })}
-              className={`field mt-1 ${errors.checkOut ? 'field-invalid' : ''}`}
-            />
-            {errors.checkOut && (
-              <p id="guest-checkOut-error" className="mt-1 text-[12px] font-medium text-danger">
-                {errors.checkOut}
-              </p>
-            )}
-          </div>
-          <button type="submit" className="btn btn-primary h-10">
-            ดูห้องว่าง
-          </button>
-        </form>
+        <HotelGallery>
+          <form
+            onSubmit={submit}
+            noValidate
+            className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+          >
+            <div>
+              <label htmlFor="guest-checkIn" className="block text-[12.5px] font-medium text-ink-soft">
+                วันเช็คอิน
+              </label>
+              <input
+                id="guest-checkIn"
+                type="date"
+                value={draft.checkIn}
+                min={today}
+                aria-invalid={errors.checkIn ? true : undefined}
+                aria-describedby={errors.checkIn ? 'guest-checkIn-error' : undefined}
+                onChange={(event) => setDraft({ ...draft, checkIn: event.target.value })}
+                className={`field mt-1 ${errors.checkIn ? 'field-invalid' : ''}`}
+              />
+              {errors.checkIn && (
+                <p id="guest-checkIn-error" className="mt-1 text-[12px] font-medium text-danger">
+                  {errors.checkIn}
+                </p>
+              )}
+            </div>
+            <div>
+              <label htmlFor="guest-checkOut" className="block text-[12.5px] font-medium text-ink-soft">
+                วันเช็คเอาท์
+              </label>
+              <input
+                id="guest-checkOut"
+                type="date"
+                value={draft.checkOut}
+                min={draft.checkIn ? addDays(draft.checkIn, 1) : today}
+                aria-invalid={errors.checkOut ? true : undefined}
+                aria-describedby={errors.checkOut ? 'guest-checkOut-error' : undefined}
+                onChange={(event) => setDraft({ ...draft, checkOut: event.target.value })}
+                className={`field mt-1 ${errors.checkOut ? 'field-invalid' : ''}`}
+              />
+              {errors.checkOut && (
+                <p id="guest-checkOut-error" className="mt-1 text-[12px] font-medium text-danger">
+                  {errors.checkOut}
+                </p>
+              )}
+            </div>
+            <button type="submit" className="btn btn-primary h-10">
+              ดูห้องว่าง
+            </button>
+          </form>
+        </HotelGallery>
 
         <section aria-live="polite" className="mt-6">
           <h2 className="text-[15px] font-semibold">
