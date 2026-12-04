@@ -3,7 +3,7 @@
 **Contract version:** `v1`  
 **Base path:** `/api`  
 **Status:** Lead-approved baseline for implementation  
-**Revision:** `r2` (pre-freeze, 2026-12-03) — ดู Changelog ท้ายไฟล์ และ ADR-008 ใน `DECISIONS.md`
+**Revision:** `r3` (2026-12-04 — additive monthly report endpoint, ADR-019) — ดู Changelog ท้ายไฟล์ และ `DECISIONS.md`
 
 ทุก Agent ต้องใช้ชื่อ Field, Route, Enum และ Error Code ตามเอกสารนี้ ห้ามเปลี่ยนชื่อเพื่อความสะดวกเฉพาะฝั่งตนเอง
 
@@ -368,6 +368,161 @@ Success `200`:
 
 Returns batch summary and every row's final status/error, allowing the operator to audit the import. Unknown batch returns `404 IMPORT_BATCH_NOT_FOUND`; the same code applies to `commit` on an unknown batch.
 
+### 4.13 `GET /api/reports/monthly?month=YYYY-MM&mode=BOOKED|STAYED`
+
+Returns monthly occupancy and revenue metrics for management reporting and CSV export (ADR-019).
+
+Query parameters:
+
+- `month`: required `YYYY-MM` with month `01`..`12` (e.g. `2026-12`); missing or malformed value returns `400 VALIDATION_ERROR`.
+- `mode`: optional `"BOOKED" | "STAYED"`, default `"BOOKED"`; any other value returns `400 VALIDATION_ERROR`.
+
+Calculation rules:
+
+- Let `monthStart` be `YYYY-MM-01` and `nextMonthStart` be the first calendar day of the next month (`daysInMonth = nextMonthStart - monthStart`).
+- Overlapping reservations for the month are those with `checkIn < nextMonthStart && checkOut > monthStart`.
+- Status inclusion by `mode`:
+  - `BOOKED`: `CONFIRMED`, `CHECKED_IN`, `CHECKED_OUT` (`status !== "CANCELLED"`).
+  - `STAYED`: `CHECKED_IN`, `CHECKED_OUT`.
+- Cross-month stays are pro-rated strictly to nights inside `[monthStart, nextMonthStart)`:
+  - `inMonthNights = min(checkOut, nextMonthStart) - max(checkIn, monthStart)`
+  - `inMonthRevenue = inMonthNights * reservation.nightlyRate` (snapshot rate on the reservation, computed in integer satang per ADR-004).
+- Capacity:
+  - `sellableRooms` counts rooms where `isActive = true` and `operationalStatus = "ACTIVE"` (current room state; scoped per room type in `byRoomType`).
+  - `capacityRoomNights = sellableRooms * daysInMonth`.
+- Formatting & zero-denominator rules:
+  - Money fields (`revenue`, `adr`, `revpar`, `basePrice`) are `"0.00"` decimal strings (2 decimal places, half-up rounding in satang):
+    - `adr = revenue / roomNightsSold` (`"0.00"` when `roomNightsSold === 0`).
+    - `revpar = revenue / capacityRoomNights` (`"0.00"` when `capacityRoomNights === 0`).
+  - `occupancyPct` is a JSON number rounded to 2 decimal places (`0` when denominator is `0`):
+    - Monthly / room-type: `round((roomNightsSold / capacityRoomNights) * 100, 2)`.
+    - Daily: `round((occupiedRooms / sellableRooms) * 100, 2)`.
+- Counts & breakdowns:
+  - `reservationCount`: count of overlapping reservations included by `mode`.
+  - `cancelledCount`: count of overlapping reservations for `[monthStart, nextMonthStart)` with `status === "CANCELLED"` (independent of `mode`).
+  - `byRoomType`: includes every room type in the catalog ordered by `room_types.id` ascending; reservations are grouped by their room's `roomType`.
+  - `daily`: one row per calendar date `d` in `[monthStart, nextMonthStart)` (`daysInMonth` items, ascending):
+    - `occupiedRooms`: count of `mode`-included reservations staying on night `d` (`checkIn <= d && d < checkOut`).
+    - `revenue`: sum of `nightlyRate` for `mode`-included reservations staying on night `d`.
+    - `arrivals`: count of `mode`-included reservations with `checkIn === d`.
+    - `departures`: count of `mode`-included reservations with `checkOut === d`.
+
+Response shape:
+
+```ts
+type ReportMode = "BOOKED" | "STAYED";
+
+interface MonthlyReport {
+  month: string; // YYYY-MM
+  monthStart: string; // YYYY-MM-DD (inclusive)
+  nextMonthStart: string; // YYYY-MM-DD (exclusive)
+  daysInMonth: number;
+  mode: ReportMode;
+  summary: {
+    sellableRooms: number;
+    capacityRoomNights: number;
+    roomNightsSold: number;
+    occupancyPct: number;
+    revenue: string; // Decimal string, "0.00"
+    adr: string; // Decimal string, "0.00"
+    revpar: string; // Decimal string, "0.00"
+    reservationCount: number;
+    cancelledCount: number;
+  };
+  byRoomType: Array<{
+    code: string;
+    name: string;
+    basePrice: string; // Decimal string, "0.00"
+    sellableRooms: number;
+    capacityRoomNights: number;
+    roomNightsSold: number;
+    occupancyPct: number;
+    revenue: string; // Decimal string, "0.00"
+    adr: string; // Decimal string, "0.00"
+  }>;
+  daily: Array<{
+    date: string; // YYYY-MM-DD
+    occupiedRooms: number;
+    sellableRooms: number;
+    occupancyPct: number;
+    revenue: string; // Decimal string, "0.00"
+    arrivals: number;
+    departures: number;
+  }>;
+}
+```
+
+Success `200`:
+
+```json
+{
+  "data": {
+    "month": "2026-12",
+    "monthStart": "2026-12-01",
+    "nextMonthStart": "2027-01-01",
+    "daysInMonth": 31,
+    "mode": "BOOKED",
+    "summary": {
+      "sellableRooms": 30,
+      "capacityRoomNights": 930,
+      "roomNightsSold": 12,
+      "occupancyPct": 1.29,
+      "revenue": "21600.00",
+      "adr": "1800.00",
+      "revpar": "23.23",
+      "reservationCount": 4,
+      "cancelledCount": 1
+    },
+    "byRoomType": [
+      {
+        "code": "STANDARD",
+        "name": "Standard",
+        "basePrice": "1200.00",
+        "sellableRooms": 15,
+        "capacityRoomNights": 465,
+        "roomNightsSold": 0,
+        "occupancyPct": 0,
+        "revenue": "0.00",
+        "adr": "0.00"
+      },
+      {
+        "code": "DELUXE",
+        "name": "Deluxe",
+        "basePrice": "1800.00",
+        "sellableRooms": 10,
+        "capacityRoomNights": 310,
+        "roomNightsSold": 12,
+        "occupancyPct": 3.87,
+        "revenue": "21600.00",
+        "adr": "1800.00"
+      },
+      {
+        "code": "SUITE",
+        "name": "Suite",
+        "basePrice": "3500.00",
+        "sellableRooms": 5,
+        "capacityRoomNights": 155,
+        "roomNightsSold": 0,
+        "occupancyPct": 0,
+        "revenue": "0.00",
+        "adr": "0.00"
+      }
+    ],
+    "daily": [
+      {
+        "date": "2026-12-01",
+        "occupiedRooms": 1,
+        "sellableRooms": 30,
+        "occupancyPct": 3.33,
+        "revenue": "1800.00",
+        "arrivals": 1,
+        "departures": 0
+      }
+    ]
+  }
+}
+```
+
 ## 5. Contract change procedure
 
 1. Agent discovers a missing field or endpoint.
@@ -384,3 +539,4 @@ No agent may silently invent endpoint names or payload fields.
 |---|---|---|---|
 | r1 | — | Initial baseline | — |
 | r2 (pre-freeze) | 2026-12-03 | Added `GET /api/reservations/:id`; added `checkInOn` / `checkOutOn` filters; raised `pageSize` max to 500; defined response shapes for status/edit/housekeeping endpoints; added error codes `ROOM_NOT_BOOKABLE`, `RESERVATION_NOT_EDITABLE`, `IMPORT_BATCH_NOT_FOUND`; specified `ROOM_NOT_READY` and `ROOM_NOT_FOUND` on create; documented CSV encoding/date format; clarified `guest` vs snapshot fields | Gaps found in document audit (see `AUDIT_REPORT.md`, ADR-008). Contract was not frozen yet, so the version stays `v1`. |
+| r3 | 2026-12-04 | Added additive `GET /api/reports/monthly?month=YYYY-MM&mode=BOOKED\|STAYED` endpoint (§4.13) with `MonthlyReport` summary, room-type breakdown, and daily series | User-requested Monthly Occupancy & Revenue Report feature (ADR-019); additive change, contract version stays `v1`. |
