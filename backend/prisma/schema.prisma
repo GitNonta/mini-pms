@@ -72,6 +72,8 @@ model Reservation {
   status            String   @default("CONFIRMED") @db.VarChar(20)
   source            String   @default("MANUAL") @db.VarChar(20)
   notes             String?
+  // การถือห้องชั่วคราว (PENDING) ต้องมีเวลาหมดอายุ; ระบบจะเปลี่ยนเป็น CANCELLED เมื่อหมดเวลา (ADR-020)
+  holdExpiresAt     DateTime? @map("hold_expires_at") @db.Timestamptz(6)
   checkinAt         DateTime? @map("checkin_at") @db.Timestamptz(6)
   checkoutAt        DateTime? @map("checkout_at") @db.Timestamptz(6)
   importBatchId     Int?     @map("import_batch_id")

@@ -32,6 +32,7 @@ function reservation(over: Partial<Reservation>): Reservation {
     notes: null,
     checkinAt: null,
     checkoutAt: null,
+    holdExpiresAt: null,
     createdAt: '',
     updatedAt: '',
     ...over,
@@ -100,6 +101,21 @@ describe('MatrixPage', () => {
     expect(within(table).getByText('จองแล้ว')).toBeInTheDocument()
   })
 
+  // ทดสอบว่าการจองที่ยังไม่ยืนยันแสดงสถานะ “รอยืนยัน” พร้อมเวลาที่เหลือบนแถบปฏิทิน
+  it('shows an unconfirmed booking as a hold with the time left', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date())
+    const holdExpiresAt = new Date(Date.now() + 12 * 60_000).toISOString()
+    stubApi({
+      reservations: [
+        reservation({ checkIn: today, checkOut: '2099-01-01', guestName: 'รอยืนยัน ทดสอบ', status: 'PENDING', holdExpiresAt }),
+      ],
+    })
+    renderMatrix()
+    const table = await screen.findByRole('table')
+    expect(within(table).getByText('รอยืนยัน')).toBeInTheDocument()
+    expect(within(table).getByText(/เหลือ \d+ น\./)).toBeInTheDocument()
+  })
+
   it('opens the edit dialog from a booking and the create dialog from the header button', async () => {
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date())
     stubApi({ reservations: [reservation({ checkIn: today, checkOut: '2099-01-01' })] })
@@ -107,7 +123,7 @@ describe('MatrixPage', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: /ห้อง 205 สมชาย ใจดี จองแล้ว.*เปิดรายละเอียด/ }))
     expect(await screen.findByRole('heading', { name: 'แก้ไขการจอง' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'ปิดโดยไม่บันทึก' }))
+    await userEvent.click(screen.getByRole('button', { name: /^ปิด/ }))
     expect(screen.queryByRole('heading', { name: 'แก้ไขการจอง' })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'สร้างการจอง' }))
@@ -125,7 +141,7 @@ describe('MatrixPage', () => {
     stubApi({})
     renderMatrix()
     const table = await screen.findByRole('table')
-    expect(table.querySelectorAll('thead time')).toHaveLength(14)
+    expect(table.querySelectorAll('thead time')).toHaveLength(30)
     await userEvent.click(screen.getByRole('button', { name: '7 วัน' }))
     expect((await screen.findByRole('table')).querySelectorAll('thead time')).toHaveLength(7)
   })

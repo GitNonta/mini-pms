@@ -3,6 +3,7 @@ import type { HousekeepingStatus, ReservationStatus, RoomOperationalStatus } fro
 // Reservation, housekeeping and operational status are separate domains (ADR-005); each has its own label set.
 
 export const RESERVATION_LABEL: Record<ReservationStatus, string> = {
+  PENDING: 'รอยืนยัน',
   CONFIRMED: 'จองแล้ว',
   CHECKED_IN: 'เข้าพักอยู่',
   CHECKED_OUT: 'เช็คเอาท์แล้ว',

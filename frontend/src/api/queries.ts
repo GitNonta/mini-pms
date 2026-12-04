@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from './client'
-import type { DataResponse, HousekeepingRoom, PageMeta, Reservation, Room } from './types'
+import type { DataResponse, HousekeepingRoom, MonthlyReport, PageMeta, ReportMode, Reservation, Room } from './types'
 
 interface Page<T> extends DataResponse<T[]> {
   meta: PageMeta
@@ -31,9 +31,14 @@ export async function fetchRooms(): Promise<Room[]> {
   return (await api.get<DataResponse<Room[]>>('/rooms')).data
 }
 
+export async function fetchMonthlyReport(month: string, mode: ReportMode): Promise<MonthlyReport> {
+  return (await api.get<DataResponse<MonthlyReport>>('/reports/monthly', { month, mode })).data
+}
+
 export const queryKeys = {
   rooms: ['rooms'] as const,
   reservations: (query: ReservationQuery) => ['reservations', query] as const,
+  monthlyReport: (month: string, mode: ReportMode) => ['monthlyReport', month, mode] as const,
 }
 
 export function useRooms() {
@@ -51,6 +56,13 @@ export function useHousekeepingRooms() {
   })
 }
 
-export function useReservations(query: ReservationQuery) {
-  return useQuery({ queryKey: queryKeys.reservations(query), queryFn: () => fetchAllReservations(query) })
+/** The calendar polls so a hold that ran out leaves the grid without a manual refresh (ADR-020). */
+export const HOLD_POLL_MS = 15_000
+
+export function useReservations(query: ReservationQuery, refetchInterval?: number) {
+  return useQuery({ queryKey: queryKeys.reservations(query), queryFn: () => fetchAllReservations(query), refetchInterval })
+}
+
+export function useMonthlyReport(month: string, mode: ReportMode) {
+  return useQuery({ queryKey: queryKeys.monthlyReport(month, mode), queryFn: () => fetchMonthlyReport(month, mode) })
 }

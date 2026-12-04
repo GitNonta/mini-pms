@@ -1,6 +1,6 @@
-// Types mirror API_CONTRACT.md v1 (r2) sections 1-3. Do not add fields that the contract does not define.
+// Types mirror API_CONTRACT.md v1 (r4) sections 1-3. Do not add fields that the contract does not define.
 
-export type ReservationStatus = 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED'
+export type ReservationStatus = 'PENDING' | 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED'
 export type HousekeepingStatus = 'DIRTY' | 'CLEANING' | 'CLEAN'
 export type RoomOperationalStatus = 'ACTIVE' | 'OUT_OF_SERVICE'
 export type ReservationSource = 'MANUAL' | 'EXCEL_IMPORT'
@@ -44,6 +44,8 @@ export interface Reservation {
   source: ReservationSource
   notes: string | null
   checkinAt: string | null
+  /** Set only while status is PENDING: the moment the unconfirmed hold releases the room. */
+  holdExpiresAt: string | null
   checkoutAt: string | null
   createdAt: string
   updatedAt: string
@@ -117,4 +119,52 @@ export interface ImportBatch {
   createdAt: string
   committedAt: string | null
   rows: ImportRow[]
+}
+
+// Monthly occupancy & revenue report (API_CONTRACT 4.13)
+export type ReportMode = 'BOOKED' | 'STAYED'
+
+export interface MonthlyReportSummary {
+  sellableRooms: number
+  capacityRoomNights: number
+  roomNightsSold: number
+  occupancyPct: number
+  revenue: string
+  adr: string
+  revpar: string
+  reservationCount: number
+  cancelledCount: number
+}
+
+export interface MonthlyReportRoomType {
+  code: RoomTypeCode
+  name: string
+  basePrice: string
+  sellableRooms: number
+  capacityRoomNights: number
+  roomNightsSold: number
+  occupancyPct: number
+  revenue: string
+  adr: string
+}
+
+export interface MonthlyReportDay {
+  date: string
+  occupiedRooms: number
+  sellableRooms: number
+  occupancyPct: number
+  revenue: string
+  arrivals: number
+  departures: number
+}
+
+export interface MonthlyReport {
+  month: string
+  monthStart: string
+  nextMonthStart: string
+  daysInMonth: number
+  mode: ReportMode
+  summary: MonthlyReportSummary
+  byRoomType: MonthlyReportRoomType[]
+  daily: MonthlyReportDay[]
 }

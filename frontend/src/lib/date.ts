@@ -26,6 +26,15 @@ export function addDays(value: string, days: number): string {
   return fromUtc(toUtc(value) + days * 86_400_000)
 }
 
+/** Sunday-first day grid for one calendar month, padded with null, ready to render as a calendar. */
+export function calendarWeeks(year: number, month: number): (string | null)[][] {
+  const cells: (string | null)[] = Array(new Date(Date.UTC(year, month - 1, 1)).getUTCDay()).fill(null)
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  for (let day = 1; day <= daysInMonth; day++) cells.push(fromUtc(Date.UTC(year, month - 1, day)))
+  while (cells.length % 7) cells.push(null)
+  return Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, week * 7 + 7))
+}
+
 /** Whole nights between two dates, for display only; the server is the source of truth for nights and totals. */
 export function nightsBetween(checkIn: string, checkOut: string): number {
   return Math.round((toUtc(checkOut) - toUtc(checkIn)) / 86_400_000)
@@ -45,6 +54,16 @@ export function formatDate(value: string): string {
   return new Intl.DateTimeFormat('th-TH', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }).format(
     new Date(toUtc(value)),
   )
+}
+
+/** Long Thai date with the Christian year, the way the reference calendar labels its days. */
+export function formatDateLong(value: string): string {
+  return new Intl.DateTimeFormat('th-TH-u-ca-gregory', {
+    timeZone: 'UTC',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(toUtc(value)))
 }
 
 /** Clock time of an event timestamp in the hotel timezone (events are timestamps; stay dates are not, ADR-003). */
