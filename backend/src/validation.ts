@@ -22,6 +22,15 @@ export function parseIsoDate(value: string): Date {
 }
 
 export const reservationStatuses = [
+  "PENDING",
+  "CONFIRMED",
+  "CHECKED_IN",
+  "CHECKED_OUT",
+  "CANCELLED",
+] as const;
+
+// CSV import restores existing bookings: a 15-minute hold makes no sense for historical rows (ADR-020).
+export const importableStatuses = [
   "CONFIRMED",
   "CHECKED_IN",
   "CHECKED_OUT",
@@ -55,6 +64,8 @@ export const createReservationBody = z.object({
   guestName: z.string().trim().min(1).max(200),
   checkIn: isoDate,
   checkOut: isoDate,
+  // omitted = CONFIRMED; PENDING asks the server for a 15-minute hold
+  status: z.enum(["PENDING", "CONFIRMED"]).optional(),
   guestCount: z.number().int().positive(),
   notes: z.string().max(4000).nullish(),
   ...contact,

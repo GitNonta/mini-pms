@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../../api/client'
 import { useCreateReservation, useSetReservationStatus, useUpdateReservation } from '../../api/mutations'
 import type { Reservation, Room } from '../../api/types'
-import { formatDate } from '../../lib/date'
+import { formatDate, formatTimeAtHotel } from '../../lib/date'
 import { describeStatusError } from '../../lib/errors'
 import { RESERVATION_LABEL } from '../../lib/labels'
 import { formatTHB } from '../../lib/money'
@@ -54,7 +54,7 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
   const update = useUpdateReservation()
   const setStatus = useSetReservationStatus()
   const busy = create.isPending || update.isPending || setStatus.isPending
-  const editable = !reservation || reservation.status === 'CONFIRMED'
+  const editable = !reservation || reservation.status === 'CONFIRMED' || reservation.status === 'PENDING'
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -90,7 +90,17 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
     if (reservation) {
       update.mutate({ id: reservation.id, payload }, { onSuccess: (r) => finish(`บันทึกการแก้ไขการจอง ${r.reservationCode} แล้ว`), onError })
     } else {
-      create.mutate(payload, { onSuccess: (r) => finish(`สร้างการจอง ${r.reservationCode} แล้ว`), onError })
+      // สร้างเป็นการถือห้อง 15 นาทีก่อน แล้วพนักงานกด “ยืนยันการจอง” จึงกลายเป็นจองจริง (ADR-020)
+      create.mutate(
+        { ...payload, status: 'PENDING' },
+        {
+          onSuccess: (r) =>
+            finish(
+              `สร้างการจอง ${r.reservationCode} แล้ว · ถือห้องถึง ${r.holdExpiresAt ? `${formatTimeAtHotel(r.holdExpiresAt)} น.` : '15 นาที'}`,
+            ),
+          onError,
+        },
+      )
     }
   }
 
@@ -103,7 +113,7 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
     )
   }
 
-  const changeStatus = (status: 'CHECKED_IN' | 'CHECKED_OUT', done: string) => {
+  const changeStatus = (status: 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT', done: string) => {
     if (!reservation) return
     setServerError(null)
     setStatus.mutate(
@@ -133,6 +143,17 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
 
         {reservation && <Details r={reservation} />}
 
+        {reservation?.status === 'PENDING' && (
+          <div className="rounded-lg border border-warn/30 bg-warn-soft p-3.5 text-sm">
+            <p className="font-semibold text-warn">
+              ยังไม่ยืนยัน · ถือห้องถึง {reservation.holdExpiresAt ? `${formatTimeAtHotel(reservation.holdExpiresAt)} น.` : '15 นาที'}
+            </p>
+            <p className="mt-1 text-[12.5px] text-ink-soft">
+              ถ้าไม่กด “ยืนยันการจอง” ภายในเวลานี้ ระบบจะคืนห้องให้อัตโนมัติและรายการนี้จะหายจากปฏิทิน
+            </p>
+          </div>
+        )}
+
         {serverError != null && (
           <div
             ref={alertRef}
@@ -155,7 +176,7 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
             <ReservationForm values={values} errors={errors} rooms={rooms} onChange={change} />
           </>
         ) : (
-          <p className="text-sm text-ink-soft">แก้ไขได้เฉพาะการจองที่ยังเป็น “จองแล้ว”</p>
+          <p className="text-sm text-ink-soft">แก้ไขได้เฉพาะการจองที่ยังเป็น “รอยืนยัน” หรือ “จองแล้ว”</p>
         )}
 
         {confirmingCancel && reservation && (
@@ -190,6 +211,17 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
           <button type="button" onClick={() => dialogRef.current?.close()} className="btn btn-quiet">
             {editable ? 'ปิดโดยไม่บันทึก' : 'ปิด'}
           </button>
+          {reservation?.status === 'PENDING' && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => changeStatus('CONFIRMED', 'ยืนยันการจองห้อง')}
+              aria-label={`ยืนยันการจอง${who}`}
+              className="btn btn-primary"
+            >
+              ยืนยันการจอง
+            </button>
+          )}
           {reservation?.status === 'CONFIRMED' && (
             <button
               type="button"
@@ -212,7 +244,7 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
               {early ? 'เช็คเอาท์ก่อนกำหนด' : 'เช็คเอาท์'}
             </button>
           )}
-          {reservation?.status === 'CONFIRMED' && !confirmingCancel && (
+          {(reservation?.status === 'CONFIRMED' || reservation?.status === 'PENDING') && !confirmingCancel && (
             <button type="button" onClick={() => setConfirmingCancel(true)} className="btn btn-danger ml-auto">
               ยกเลิกการจอง
             </button>

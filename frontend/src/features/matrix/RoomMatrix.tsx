@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import type { Reservation, ReservationStatus, Room } from '../../api/types'
 import { BanIcon, BrushIcon, CheckIcon } from '../../components/icons'
 import { formatDate } from '../../lib/date'
@@ -5,6 +6,8 @@ import { OPERATIONAL_LABEL, RESERVATION_LABEL } from '../../lib/labels'
 import { buildSegments, groupRooms, indexByRoom } from '../../lib/matrix'
 
 const BOOKED_STYLE: Record<Exclude<ReservationStatus, 'CANCELLED'>, string> = {
+  // ยังไม่ยืนยัน: เส้นประ + สีเตือน เพื่อให้ต่างจากห้องที่จองจริงแล้ว
+  PENDING: 'border-dashed border-warn/45 bg-warn-soft text-warn hover:shadow-lift',
   CONFIRMED: 'border-book-line bg-book text-book-ink hover:shadow-lift',
   CHECKED_IN: 'border-stay-line bg-stay text-stay-ink hover:shadow-lift',
   CHECKED_OUT: 'border-past-line bg-past text-past-ink hover:shadow-lift',
@@ -58,6 +61,23 @@ function RoomStatus({ room, inHouse, leavesToday }: { room: Room; inHouse: boole
   )
 }
 
+/** "เหลือ 12 น." สำหรับห้องที่ถือไว้ชั่วคราว; พาเรนต์เดินนาฬิกาให้ทุก 15 วินาที (ADR-020) */
+function holdLeft(holdExpiresAt: string | null, now: number): string {
+  if (!holdExpiresAt) return 'รอยืนยัน'
+  const minutes = Math.ceil((Date.parse(holdExpiresAt) - now) / 60_000)
+  return minutes > 0 ? `เหลือ ${minutes} น.` : 'หมดเวลาแล้ว'
+}
+
+/** เดินนาฬิกาเองเฉพาะแถบที่รอยืนยัน (มีไม่กี่รายการและอายุสั้น) เพื่อให้เวลาที่เหลือลดลงเอง */
+function HoldLeft({ holdExpiresAt }: { holdExpiresAt: string | null }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 15_000)
+    return () => clearInterval(timer)
+  }, [])
+  return <>{holdLeft(holdExpiresAt, now)}</>
+}
+
 function BookedCell({
   reservation,
   span,
@@ -101,7 +121,9 @@ function BookedCell({
             <span aria-hidden="true" className="opacity-60">
               ·
             </span>
-            <span className="whitespace-nowrap">{reservation.nights} คืน</span>
+            <span className="whitespace-nowrap">
+              {reservation.status === 'PENDING' ? <HoldLeft holdExpiresAt={reservation.holdExpiresAt} /> : `${reservation.nights} คืน`}
+            </span>
           </span>
         </span>
       </button>

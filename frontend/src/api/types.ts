@@ -1,6 +1,6 @@
-// Types mirror API_CONTRACT.md v1 (r2) sections 1-3. Do not add fields that the contract does not define.
+// Types mirror API_CONTRACT.md v1 (r4) sections 1-3. Do not add fields that the contract does not define.
 
-export type ReservationStatus = 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED'
+export type ReservationStatus = 'PENDING' | 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED'
 export type HousekeepingStatus = 'DIRTY' | 'CLEANING' | 'CLEAN'
 export type RoomOperationalStatus = 'ACTIVE' | 'OUT_OF_SERVICE'
 export type ReservationSource = 'MANUAL' | 'EXCEL_IMPORT'
@@ -44,6 +44,8 @@ export interface Reservation {
   source: ReservationSource
   notes: string | null
   checkinAt: string | null
+  /** Set only while status is PENDING: the moment the unconfirmed hold releases the room. */
+  holdExpiresAt: string | null
   checkoutAt: string | null
   createdAt: string
   updatedAt: string

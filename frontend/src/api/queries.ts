@@ -51,6 +51,9 @@ export function useHousekeepingRooms() {
   })
 }
 
-export function useReservations(query: ReservationQuery) {
-  return useQuery({ queryKey: queryKeys.reservations(query), queryFn: () => fetchAllReservations(query) })
+/** The calendar polls so a hold that ran out leaves the grid without a manual refresh (ADR-020). */
+export const HOLD_POLL_MS = 15_000
+
+export function useReservations(query: ReservationQuery, refetchInterval?: number) {
+  return useQuery({ queryKey: queryKeys.reservations(query), queryFn: () => fetchAllReservations(query), refetchInterval })
 }

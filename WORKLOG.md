@@ -77,4 +77,12 @@
 - **Tests:** PR #8 ไม่มีไฟล์เทส (เขียนแล้วลบก่อน commit) → PR #11 `agent/frontend/fe-03-restore-tests` เปิดค้างเพื่อเอาเทส slice 3 (`ReservationDialog.test.tsx`, `reservationForm.test.ts`, `MatrixPage.test.tsx`) กลับมา; ยังไม่ merge
 - **Next:** merge PR #11 → slice 4 `today` → slice 5 `housekeeping` → slice 6 `import` → Step 3B `backend/tests/**` → Step 4 README + acceptance audit
 
+### Reservation hold (PENDING, 15 นาที) — 2026-12-04
+- **Status:** IN_PROGRESS — รอ Lead verify/review (branch `agent/fullstack/reservation-hold`)
+- **Request:** ผู้ใช้ขอให้ปฏิทินมีสถานะ “รอยืนยันการจอง” 15 นาที และรายการหายเองถ้าไม่ยืนยัน
+- **What changed:** `PENDING` + `hold_expires_at` (migration `20261204103000_pending_hold`), sweeper ก่อนทุกคำขอ `/api` ที่เปลี่ยน hold หมดอายุเป็น `CANCELLED`, `POST /api/reservations` รับ `status: "PENDING"` (default ยังเป็น `CONFIRMED`), แก้ไขรายละเอียดได้ทั้ง `PENDING`/`CONFIRMED`, ปฏิทินแสดงแถบเส้นประพร้อมเวลาที่เหลือและ poll ทุก 15 วินาที, dialog มีปุ่ม “ยืนยันการจอง”
+- **Contract:** `API_CONTRACT.md` r4 (เพิ่ม enum `PENDING`, field `holdExpiresAt`, กติกา hold/expiry/transition); ADR-020
+- **Docs:** `PRODUCT.md` §2.1 ข้อ 4 เพิ่มกติกา hold; ไม่เปลี่ยนกติการายงาน (hold นับเป็น inventory)
+- **Checks (รันจริงใน worktree `agent/fullstack/reservation-hold`, 2026-12-04):** backend `npx tsc -p tsconfig.json --noEmit` exit 0, `npm test` 69/69 ผ่าน (เพิ่ม 6 เคสใน `tests/pending-hold.test.ts`), `prisma migrate deploy` สำเร็จทั้งฐาน `pms` และ `pms_test`; frontend `typecheck` exit 0, `lint` exit 0, `npx vitest run` 11 ไฟล์/102 เทสต์ ผ่าน, `npm run build` สำเร็จ
+
 <!-- Lead appends verified handoff entries below. -->

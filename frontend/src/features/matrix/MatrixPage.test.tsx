@@ -32,6 +32,7 @@ function reservation(over: Partial<Reservation>): Reservation {
     notes: null,
     checkinAt: null,
     checkoutAt: null,
+    holdExpiresAt: null,
     createdAt: '',
     updatedAt: '',
     ...over,
@@ -98,6 +99,21 @@ describe('MatrixPage', () => {
     const table = await screen.findByRole('table')
     expect(within(table).getByText(/สมชาย ใจดี/)).toBeInTheDocument()
     expect(within(table).getByText('จองแล้ว')).toBeInTheDocument()
+  })
+
+  // ทดสอบว่าการจองที่ยังไม่ยืนยันแสดงสถานะ “รอยืนยัน” พร้อมเวลาที่เหลือบนแถบปฏิทิน
+  it('shows an unconfirmed booking as a hold with the time left', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date())
+    const holdExpiresAt = new Date(Date.now() + 12 * 60_000).toISOString()
+    stubApi({
+      reservations: [
+        reservation({ checkIn: today, checkOut: '2099-01-01', guestName: 'รอยืนยัน ทดสอบ', status: 'PENDING', holdExpiresAt }),
+      ],
+    })
+    renderMatrix()
+    const table = await screen.findByRole('table')
+    expect(within(table).getByText('รอยืนยัน')).toBeInTheDocument()
+    expect(within(table).getByText(/เหลือ \d+ น\./)).toBeInTheDocument()
   })
 
   it('opens the edit dialog from a booking and the create dialog from the header button', async () => {

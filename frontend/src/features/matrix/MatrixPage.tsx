@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useReservations, useRooms } from '../../api/queries'
+import { HOLD_POLL_MS, useReservations, useRooms } from '../../api/queries'
 import type { Reservation, ReservationStatus } from '../../api/types'
 import PageHeader from '../../components/PageHeader'
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, SearchIcon } from '../../components/icons'
@@ -13,7 +13,7 @@ import RoomMatrix from './RoomMatrix'
 type DialogState = { reservation: Reservation } | null
 
 const RANGES = [7, 14, 30]
-const STATUS_FILTERS: ReservationStatus[] = ['CHECKED_IN', 'CONFIRMED', 'CHECKED_OUT']
+const STATUS_FILTERS: ReservationStatus[] = ['CHECKED_IN', 'PENDING', 'CONFIRMED', 'CHECKED_OUT']
 
 const COUNT_CARDS = [
   { key: 'ready', label: 'พร้อมเข้าพัก', mark: 'bg-brand' },
@@ -44,7 +44,8 @@ export default function MatrixPage() {
   const days = buildDays(validFrom, count)
 
   const rooms = useRooms()
-  const reservations = useReservations({ from: validFrom, to })
+  // การจองที่ยังรอยืนยันมีเวลาหมดอายุ จึงต้องดึงข้อมูลใหม่เป็นระยะเพื่อให้แถบที่หมดอายุหายไปเอง (ADR-020)
+  const reservations = useReservations({ from: validFrom, to }, HOLD_POLL_MS)
 
   const error = rooms.error ?? reservations.error
   const roomList = rooms.data
@@ -242,7 +243,7 @@ export default function MatrixPage() {
           )}
 
           <p className="mt-3 text-[11px] leading-relaxed text-ink-mute">
-            สถานะการจอง (จองแล้ว / เข้าพักอยู่ / เช็คเอาท์แล้ว) แยกจากสถานะความสะอาดของห้อง ห้องที่ไม่มีการจองไม่ได้แปลว่าพร้อมเช็คอิน
+            สถานะการจอง (รอยืนยัน / จองแล้ว / เข้าพักอยู่ / เช็คเอาท์แล้ว) แยกจากสถานะความสะอาดของห้อง ห้องที่ไม่มีการจองไม่ได้แปลว่าพร้อมเช็คอิน
             ต้องสะอาดและเปิดให้บริการด้วย
           </p>
         </>

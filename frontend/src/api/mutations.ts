@@ -23,7 +23,9 @@ function useRefresh() {
 export function useCreateReservation() {
   const refresh = useRefresh()
   return useMutation({
-    mutationFn: async (payload: ReservationPayload) => (await api.post<DataResponse<Reservation>>('/reservations', payload)).data,
+    // PENDING asks for a 15-minute hold; the server stamps holdExpiresAt (API_CONTRACT 4.7).
+    mutationFn: async (payload: ReservationPayload & { status?: 'PENDING' | 'CONFIRMED' }) =>
+      (await api.post<DataResponse<Reservation>>('/reservations', payload)).data,
     onSuccess: refresh,
   })
 }

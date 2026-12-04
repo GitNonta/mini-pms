@@ -30,6 +30,7 @@ const existing: Reservation = {
   notes: null,
   checkinAt: null,
   checkoutAt: null,
+  holdExpiresAt: null,
   createdAt: '',
   updatedAt: '',
 }
@@ -95,13 +96,13 @@ describe('ReservationDialog — create', () => {
     expect(screen.getByText(/เซิร์ฟเวอร์เป็นผู้คำนวณยอดจริง/)).toBeInTheDocument()
   })
 
-  it('posts only contract fields (no price, total or status) and reports success', async () => {
+  it('posts contract fields plus a PENDING hold request and reports success', async () => {
     const calls = stub(() => ok({ ...existing }, 201))
     const { onSaved, onClose } = setup()
     fillValid()
     await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
 
-    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith('สร้างการจอง RSV-20261224-001 แล้ว'))
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith('สร้างการจอง RSV-20261224-001 แล้ว · ถือห้องถึง 15 นาที'))
     const post = calls.find((c) => c.method === 'POST')!
     expect(post.url).toBe('/api/reservations')
     expect(post.body).toEqual({
@@ -113,6 +114,7 @@ describe('ReservationDialog — create', () => {
       checkOut: '2026-12-27',
       guestCount: 2,
       notes: null,
+      status: 'PENDING',
     })
     expect(onClose).toHaveBeenCalled()
   })
@@ -181,6 +183,18 @@ describe('ReservationDialog — edit and cancel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'ไม่ยกเลิก' }))
     expect(screen.queryByRole('group', { name: 'ยืนยันการยกเลิก' })).not.toBeInTheDocument()
     expect(calls).toHaveLength(0)
+  })
+
+  it('confirms a pending hold and reports it', async () => {
+    const calls = stub(() => ok({ ...existing, status: 'CONFIRMED', holdExpiresAt: null }))
+    const { onSaved } = setup({
+      reservation: { ...existing, status: 'PENDING', holdExpiresAt: new Date(Date.now() + 10 * 60_000).toISOString() },
+    })
+    expect(screen.getByText(/ยังไม่ยืนยัน · ถือห้องถึง/)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'ยืนยันการจองห้อง 205 สมชาย ใจดี' }))
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith('ยืนยันการจองห้อง 205 (สมชาย ใจดี) สำเร็จ'))
+    expect(calls[0]).toMatchObject({ url: '/api/reservations/101/status', method: 'PATCH', body: { status: 'CONFIRMED' } })
   })
 
   it('opens a checked-in booking read-only: no save and no cancel', () => {
