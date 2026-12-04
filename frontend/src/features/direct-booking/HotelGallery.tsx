@@ -75,7 +75,7 @@ export default function HotelGallery({ heading, children }: { heading?: ReactNod
         {heading && (
           <>
             <div className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-3/5 bg-gradient-to-b from-black/70 via-black/30 to-transparent" />
-            <div className="absolute inset-x-3 top-3 z-10 max-w-[min(100%,34rem)] pr-16 text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.9),0_2px_12px_rgb(0_0_0/0.6)] sm:inset-x-5 sm:top-4">
+            <div className="absolute inset-x-4 top-3 z-10 mx-auto max-w-[min(100%,44rem)] text-center text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.9),0_2px_12px_rgb(0_0_0/0.6)] sm:inset-x-6 sm:top-5">
               {heading}
             </div>
           </>

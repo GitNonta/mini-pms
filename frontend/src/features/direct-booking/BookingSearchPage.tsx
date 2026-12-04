@@ -168,7 +168,7 @@ export default function BookingSearchPage() {
               <h1 className="mt-1 text-[22px] font-semibold leading-tight tracking-[-0.015em] text-white sm:text-[26px]">
                 จองห้องพักโดยตรงกับโรงแรม
               </h1>
-              <p className="mt-1 max-w-xl text-[12.5px] leading-snug text-white/90">
+              <p className="mx-auto mt-1 max-w-xl text-[12.5px] leading-snug text-white/90">
                 เลือกวันเข้าพักเพื่อดูห้องว่างและราคาจริงจากระบบหน้าเคาน์เตอร์
               </p>
             </>
