@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { ApiError } from '../../api/client'
 import { useCreateReservation } from '../../api/mutations'
 import { useAvailableRooms, useRooms } from '../../api/queries'
@@ -147,7 +146,7 @@ export default function BookingSearchPage() {
   return (
     <div className="min-h-screen bg-canvas">
       <header className="border-b border-line bg-sheet">
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-4">
+        <div className="flex w-full items-center gap-3 px-4 py-4 sm:px-6 lg:px-10">
           <span className="flex items-center gap-2.5">
             <span className="grid size-9 place-items-center rounded-[10px] bg-brand text-[13px] font-semibold text-white">
               30
@@ -157,15 +156,12 @@ export default function BookingSearchPage() {
               <span className="block text-[11px] text-ink-mute">จองห้องพักโดยตรง · ไม่ผ่านตัวแทน</span>
             </span>
           </span>
-          <Link to="/" className="btn btn-quiet h-8 text-xs">
-            หน้าหลังบ้าน (พนักงาน)
-          </Link>
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-4 py-8">
+      <main className="w-full px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
         <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.015em]">จองห้องพักโดยตรงกับโรงแรม</h1>
-        <p className="mt-1 text-[13px] leading-snug text-ink-soft">
+        <p className="mt-1 max-w-3xl text-[13px] leading-snug text-ink-soft">
           เลือกวันเข้าพักเพื่อดูห้องว่างและราคาจริงจากระบบหน้าเคาน์เตอร์
         </p>
 

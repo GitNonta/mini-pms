@@ -38,3 +38,14 @@ fe-wizard-booking (ADR-022 / contract r6)
 - **Tests run:** `npm run typecheck` 0 · `npm run lint` 0 · `npx vitest run src/features/direct-booking` 11/11 (2 ไฟล์) · `npm run build` 0
 - **Tests not run:** E2E/Playwright (repo ยังไม่มีชุดทดสอบ); ตรวจภาพด้วย Chrome headless ที่ 1280 และ 390 px แล้ว
 - **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`
+
+---
+
+## 2026-12-04 — fe-book-fullwidth (หน้า /book เต็มความกว้าง + เอาลิงก์หลังบ้านออก)
+
+- **Status:** `REVIEW`
+- **Scope:** ผู้ใช้ขอให้หน้าจองตรงแสดงเต็มจอ และไม่ต้องมีปุ่มพนักงานบนหน้าแขก — เอากรอบ `max-w-4xl` (896px) ออกจาก header และ main ของ `/book` แล้วใช้ padding ตาม breakpoint (`px-4 sm:px-6 lg:px-10`), สไลด์โรงแรมเปลี่ยนสัดส่วนเป็นแบนเนอร์กว้างบนจอใหญ่ (`aspect-[4/3] sm:aspect-[16/9] lg:aspect-[2.4/1]`), ลบ `Link` "หน้าหลังบ้าน (พนักงาน)" ออกจาก header แขก
+- **Files:** `frontend/src/features/direct-booking/BookingSearchPage.tsx`, `HotelGallery.tsx`
+- **Tests run:** `npm run typecheck` 0 · `npm run lint` 0 · `npx vitest run src/features/direct-booking src/App.test.tsx` 16/16 (3 ไฟล์) · `npm run build` 0 (warning chunk >500 kB เดิม)
+- **Tests not run:** E2E/Playwright (repo ยังไม่มีชุดทดสอบ); ตรวจภาพด้วย Chrome headless ที่ 1600 และ 390 px — ไม่มี scroll แนวนอนทั้งสองขนาด
+- **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`; พนักงานยังเข้าหลังบ้านได้ที่ `/` ตามเดิม
