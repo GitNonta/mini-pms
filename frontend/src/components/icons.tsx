@@ -1,21 +1,21 @@
 import { Icon as IconifyIcon } from '@iconify/react'
 
 /**
- * Icons load on demand from the public Iconify API (https://api.iconify.design),
- * which serves free, open-source icon sets such as Lucide — no SVG is bundled.
- * The public API terms limit production traffic, so production apps should
- * bundle or self-host; keep this module as the single swap point.
+ * ไอคอนโหลดตามต้องการจาก Iconify Public API (https://api.iconify.design)
+ * ซึ่งให้ชุดไอคอนโอเพนซอร์สฟรี เช่น Lucide — ไม่มีการฝัง SVG ไว้ในบันเดิล
+ * ข้อกำหนดของ API สาธารณะจำกัดทราฟฟิก แอป production จึงควร bundle หรือ self-host
+ * และให้โมดูลนี้เป็นจุดสลับเดียว
  */
 export const ICONIFY_COLLECTION = 'lucide'
 
 export interface IconProps {
   size?: number
   className?: string
-  /** Stroke width override passed through to the loaded SVG. */
+  /** ความหนาเส้น (stroke) ที่ส่งต่อไปยัง SVG ที่โหลดมา */
   strokeWidth?: number | string
 }
 
-/** Lucide icon names served by the public Iconify API for each legacy export. */
+/** ชื่อไอคอน Lucide ที่ Iconify Public API ให้บริการ สำหรับ export เดิมแต่ละตัว */
 const ICON_NAMES = {
   rooms: 'layout-grid',
   calendar: 'calendar',

@@ -7,7 +7,7 @@ import { formatTimeAtHotel, nightsBetween } from '../../lib/date'
 import { describeStatusError, isStaleReservationError } from '../../lib/errors'
 import EarlyCheckoutConfirm, { isEarlyCheckout } from '../reservations/EarlyCheckoutConfirm'
 
-/** 'in-house' is a guest staying past the viewed day; their only action is an (early) check-out. */
+/** 'in-house' คือแขกที่พักเลยวันที่กำลังดู การกระทำเดียวคือเช็คเอาท์ (ก่อนกำหนด) */
 export type RowAction = 'check-in' | 'check-out' | 'in-house'
 
 const CONFIG = {
@@ -20,10 +20,10 @@ interface Props {
   reservation: Reservation
   room?: Room
   action: RowAction
-  /** The day being viewed; used for the "nights left" display of in-house guests. */
+  /** วันที่กำลังดู ใช้แสดง "คืนที่เหลือ" ของแขกที่พักอยู่ */
   day: string
   onDone: (message: string) => void
-  /** The booking changed under the user: the row is about to disappear, so the message must live on the page. */
+  /** การจองเปลี่ยนไปใต้นิ้วผู้ใช้ แถวนี้อาจหายไป ข้อความจึงต้องอยู่ต่อบนหน้า */
   onStale: (message: string) => void
 }
 

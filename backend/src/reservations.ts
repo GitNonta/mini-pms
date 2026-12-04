@@ -42,14 +42,14 @@ export type UpdateReservationInput = {
 
 type RoomRef = { id: number; roomNumber: string };
 
-/** How long an unconfirmed booking may hold its room (ADR-020). */
+/** การจองที่ยังไม่ยืนยันถือห้องได้นานเท่าไร (ADR-020) */
 export const HOLD_MINUTES = 15;
 
 function holdExpiryFor(status: string): Date | null {
   return status === "PENDING" ? new Date(Date.now() + HOLD_MINUTES * 60_000) : null;
 }
 
-/** Opaque label for front desk; clients must not parse it (API_CONTRACT.md §3). */
+/** ป้ายแบบทึบสำหรับเคาน์เตอร์ ไคลเอนต์ห้ามแกะรูปแบบ (API_CONTRACT.md §3) */
 function nextReservationCode(checkIn: string): string {
   const day = checkIn.replace(/-/g, "");
   const suffix = randomUUID().replace(/-/g, "").slice(0, 5).toUpperCase();
@@ -157,7 +157,7 @@ export async function createReservation(
       include: reservationInclude,
     });
   } catch (error) {
-    // The exclusion constraint is the final concurrency guard.
+    // exclusion constraint คือด่านสุดท้ายเรื่อง concurrency
     if (isOverlapViolation(error)) conflict(room, input);
     throw error;
   }
@@ -207,7 +207,7 @@ export async function updateReservation(
     },
   });
 
-  // Price snapshot stays with the booked room type; only a change of room type re-prices.
+  // ราคาที่บันทึกไว้ผูกกับประเภทห้องที่จอง เปลี่ยนประเภทห้องเท่านั้นจึงคิดราคาใหม่
   const nightlyRate =
     room.roomTypeId === existing.room.roomTypeId
       ? money(existing.nightlyRate)
@@ -283,7 +283,7 @@ export async function changeReservationStatus(
       updatedAt: new Date(),
       ...(next === "CHECKED_IN" ? { checkinAt: new Date() } : {}),
       ...(next === "CHECKED_OUT" ? { checkoutAt: new Date() } : {}),
-      // Confirming a hold, or cancelling one, ends the deadline (reservations_hold_expiry_check).
+      // การยืนยันหรือยกเลิกการถือห้องเป็นการจบกำหนดเวลา (reservations_hold_expiry_check)
       holdExpiresAt: null,
     },
     include: reservationInclude,
@@ -308,8 +308,8 @@ export async function changeReservationStatus(
 }
 
 /**
- * Releases rooms whose unconfirmed hold ran out: PENDING → CANCELLED (ADR-020).
- * Called before every API request so a stale hold never keeps a room blocked.
+ * คืนห้องที่การถือไว้หมดอายุแล้ว: PENDING → CANCELLED (ADR-020)
+ * เรียกก่อนทุกคำขอ API การถือห้องที่ค้างจึงไม่บล็อกห้องไว้
  */
 export async function expirePendingHolds(tx: Tx, now = new Date()): Promise<number> {
   const { count } = await tx.reservation.updateMany({

@@ -2,7 +2,7 @@ import type { Reservation } from '../../api/types'
 import { formatDate, todayAtHotel } from '../../lib/date'
 import { formatTHB } from '../../lib/money'
 
-/** True while the hotel's today is still before the booked check-out date (PRODUCT.md 5.2). */
+/** จริงเมื่อวันนี้ที่โรงแรมยังก่อนวันเช็คเอาท์ที่จองไว้ (PRODUCT.md 5.2) */
 export function isEarlyCheckout(r: Pick<Reservation, 'checkOut'>): boolean {
   return todayAtHotel() < r.checkOut
 }
@@ -15,8 +15,8 @@ interface Props {
 }
 
 /**
- * Confirmation step for an early check-out. ADR-010 is still "Proposed"; the MVP assumption is option B:
- * only the status changes, the booked dates and total stay, and the remaining nights are not freed or refunded.
+ * ขั้นยืนยันการเช็คเอาท์ก่อนกำหนด ADR-010 ยังเป็น "Proposed"; สมมติฐาน MVP คือตัวเลือก B:
+ * เปลี่ยนแค่สถานะ วันจองและจำนวนคืนทั้งหมดยังอยู่ คืนที่เหลือไม่ถูกปล่อยคืนหรือคืนเงิน
  */
 export default function EarlyCheckoutConfirm({ reservation: r, busy, onConfirm, onBack }: Props) {
   const who = `ห้อง ${r.room.roomNumber} ${r.guestName}`

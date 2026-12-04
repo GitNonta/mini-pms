@@ -22,12 +22,12 @@ import { ErrorState, LoadingState } from '../../components/states'
 import { addDays, formatDate, formatTimeAtHotel, todayAtHotel } from '../../lib/date'
 import FrontDeskRow from './FrontDeskRow'
 
-/** Day and month as 24/12, the way the front desk writes a check-in date on paper. */
+/** วันและเดือนเป็น 24/12 แบบที่เคาน์เตอร์เขียนวันเช็คอินบนกระดาษ */
 function shortDM(date: string): string {
   return new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: '2-digit', month: '2-digit' }).format(new Date(`${date}T00:00:00Z`))
 }
 
-/** Reference palette: this page uses the calm blue accents of the front-desk mockup, not the app's green. */
+/** ชุดสีอ้างอิง: หน้านี้ใช้โทนฟ้าสงบของภาพเคาน์เตอร์ ไม่ใช้สีเขียวของทั้งแอป */
 const BLUE = { text: 'text-[#1d4ed8]', soft: 'bg-[#eff4ff]', border: 'border-[#dbe6fe]' }
 
 function greeting(): string {
@@ -116,9 +116,9 @@ export default function TodayPage() {
   const arrivals = useReservations({ checkInOn: day, status: 'CONFIRMED' })
   const departures = useReservations({ checkOutOn: day, status: 'CHECKED_IN' })
   const staying = useReservations({ status: 'CHECKED_IN' })
-  // Departures of the viewed day have their own tab, so only guests staying beyond it are listed here.
+  // ผู้จองออกของวันที่กำลังดูมีแท็บของตัวเอง จึงแสดงที่นี่เฉพาะแขกที่พักเลยวันนั้นไป
   const inHouse = useMemo(() => (staying.data ?? []).filter((r) => r.checkOut > day), [staying.data, day])
-  // A stale row unmounts right after its PATCH, so its message has to live on the page, not in the row.
+  // แถวที่ล้าสมัยจะ unmount ทันทีหลัง PATCH ข้อความจึงต้องอยู่บนหน้า ไม่ใช่ในแถว
   const done = (message: string) => {
     setProblem('')
     setNotice(message)
@@ -137,7 +137,7 @@ export default function TodayPage() {
   const arrivalCount = arrivals.data?.length ?? 0
   const departureCount = departures.data?.length ?? 0
 
-  // The room list is the page's backbone; a failed booking lookup must not blank the whole shift view.
+  // รายการห้องเป็นกระดูกสันหลังของหน้า การค้นหาการจองที่ล้มเหลวต้องไม่ทำให้ทั้งกะว่างเปล่า
   const loadError = rooms.error
 
   const alerts: Alert[] = []

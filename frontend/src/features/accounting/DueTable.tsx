@@ -13,8 +13,8 @@ interface Props {
 }
 
 /**
- * Left card of the accounting page: the check-ins due for collection today.
- * Columns and pills mirror the accountant reference one-to-one.
+ * การ์ดซ้ายของหน้าบัญชี: รายการเช็คอินที่ต้องเก็บเงินวันนี้
+ * คอลัมน์และป้ายสถานะตรงกับภาพอ้างอิงของฝ่ายบัญชีแบบหนึ่งต่อหนึ่ง
  */
 export default function DueTable({ rows, error, onRetry, selectedId, onSelect }: Props) {
   return (

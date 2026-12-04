@@ -3,17 +3,17 @@ import { todayAtHotel } from '../../lib/date'
 
 const MONTH_RE = /^(\d{4})-(0[1-9]|1[0-2])$/
 
-/** Current calendar month at the hotel (Asia/Bangkok, PRODUCT.md 5.2), formatted as YYYY-MM. */
+/** เดือนตามปฏิทินปัจจุบันที่โรงแรม (Asia/Bangkok, PRODUCT.md 5.2) ในรูปแบบ YYYY-MM */
 export function currentMonthAtHotel(now?: Date): string {
   return todayAtHotel(now).slice(0, 7)
 }
 
-/** True only for YYYY-MM strings where month is 01..12. */
+/** เป็นจริงเฉพาะสตริง YYYY-MM ที่เดือน 01..12 */
 export function isValidMonth(value: string): boolean {
   return MONTH_RE.test(value)
 }
 
-/** Shifts a YYYY-MM string by deltaMonths safely in UTC without browser timezone drift. */
+/** เลื่อนสตริง YYYY-MM ด้วย deltaMonths อย่างปลอดภัยใน UTC โดยไม่ให้เขตเวลาเบราว์เซอร์เพี้ยน */
 export function shiftMonth(month: string, deltaMonths: number): string {
   const m = MONTH_RE.exec(month)
   if (!m) throw new Error(`Invalid month: ${month}`)
@@ -23,7 +23,7 @@ export function shiftMonth(month: string, deltaMonths: number): string {
   return `${String(date.getUTCFullYear()).padStart(4, '0')}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`
 }
 
-/** Thai long month + year (th-TH, UTC, e.g. "ธันวาคม 2569"). */
+/** เดือนแบบไทยเต็ม + ปี (th-TH, UTC เช่น "ธันวาคม 2569") */
 export function formatMonthTitle(month: string): string {
   const m = MONTH_RE.exec(month)
   if (!m) return month
@@ -48,8 +48,8 @@ function csvRow(cells: Array<string | number>): string {
 }
 
 /**
- * Builds an Excel-ready UTF-8 CSV (with UTF-8 BOM "\uFEFF" so Thai text opens cleanly in Microsoft Excel)
- * containing the monthly KPI summary, room-type breakdown, and daily occupancy/revenue series.
+ * สร้าง CSV แบบ UTF-8 ที่ Excel เปิดได้ (มี UTF-8 BOM "\uFEFF" ข้อความไทยจึงเปิดใน Microsoft Excel ได้สวย)
+ * ประกอบด้วยสรุป KPI รายเดือน แยกตามประเภทห้อง และอนุกรมอัตราการเข้าพัก/รายได้รายวัน
  */
 export function buildMonthlyReportCsv(report: MonthlyReport): string {
   const modeLabel =
@@ -122,7 +122,7 @@ export function buildMonthlyReportCsv(report: MonthlyReport): string {
   return `\uFEFF${lines.join('\n')}`
 }
 
-/** Triggers a browser file download for the monthly CSV report and revokes the temporary object URL. */
+/** สั่งให้เบราว์เซอร์ดาวน์โหลดไฟล์ CSV รายงานรายเดือน แล้วคืน object URL ชั่วคราว */
 export function downloadMonthlyReportCsv(report: MonthlyReport): void {
   const csv = buildMonthlyReportCsv(report)
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })

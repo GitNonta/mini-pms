@@ -24,7 +24,7 @@ function range(rooms: HousekeepingRoom[]): string {
   return numbers.length > 1 ? `${numbers[0]}–${numbers[numbers.length - 1]}` : (numbers[0] ?? '')
 }
 
-/** Every room at a glance; the work list above is where a status is actually changed. */
+/** ทุกห้องในภาพเดียว รายการงานด้านบนคือที่ที่เปลี่ยนสถานะจริง */
 export default function RoomMap({
   rooms,
   scope,
@@ -32,7 +32,7 @@ export default function RoomMap({
 }: {
   rooms: HousekeepingRoom[]
   scope?: string
-  /** Room ids with a guest departing inside the selected period. */
+  /** id ห้องที่มีแขกออกภายในช่วงเวลาที่เลือก */
   departures?: Set<number>
 }) {
   const groups = new Map<string, { name: string; rooms: HousekeepingRoom[] }>()

@@ -11,13 +11,13 @@ interface Batch {
   fileName: string
   status: 'PREVIEWED' | 'COMMITTED'
   rows: ImportRow[]
-  /** rows whose commit fails late (another booking took the room after preview) */
+  /** แถวที่ commit ล้มเหลวช้า (มีการจองอื่นแย่งห้องไปหลังพรีวิว) */
   lateConflicts: number[]
   imported: number
   failed: number
 }
 
-/** Fake server shaped like backend/src/routes/imports.ts. */
+/** เซิร์ฟเวอร์จำลองที่มีรูปร่างเหมือน backend/src/routes/imports.ts */
 function stubServer(opts: { previewRows?: ImportRow[]; lateConflicts?: number[]; previewFail?: Response; commitFail?: Response; network?: boolean } = {}) {
   const calls: { url: string; method: string; body?: unknown }[] = []
   const batches = new Map<number, Batch>()
@@ -35,7 +35,7 @@ function stubServer(opts: { previewRows?: ImportRow[]; lateConflicts?: number[];
     vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET'
       calls.push({ url, method, body: init?.body })
-      // Only the import endpoints go offline: the calendar behind the popup keeps working.
+      // ทำให้เฉพาะ endpoint นำเข้าออฟไลน์ ปฏิทินที่อยู่ข้างหลังป็อปอัปยังทำงานปกติ
       if (opts.network && url.startsWith('/api/imports')) throw new TypeError('offline')
       if (url === '/api/imports/reservations/preview' && method === 'POST') {
         if (opts.previewFail) return opts.previewFail
@@ -80,7 +80,7 @@ function stubServer(opts: { previewRows?: ImportRow[]; lateConflicts?: number[];
           },
         })
       }
-      // The calendar behind the popup: one room so its toolbar (holding the เปิดนำเข้า button) renders.
+      // ปฏิทินที่อยู่ข้างหลังป็อปอัป: ห้องเดียวเพื่อให้ทูลบาร์ (ที่มีปุ่ม เปิดนำเข้า) แสดง
       if (url.startsWith('/api/rooms')) {
         return json({
           data: [
@@ -94,7 +94,7 @@ function stubServer(opts: { previewRows?: ImportRow[]; lateConflicts?: number[];
   return { calls, batches, importCalls: () => calls.filter((c) => c.url.startsWith('/api/imports')) }
 }
 
-/** The calendar page is the way in: the import opens as a modal from its header. */
+/** หน้าแรกเข้าคือหน้าปฏิทิน: ตัวนำเข้าเปิดเป็นโมดัลจากหัวหน้า */
 async function renderImport() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   const spy = vi.spyOn(client, 'invalidateQueries')
@@ -174,7 +174,7 @@ describe('CSV import popup on the calendar: upload', () => {
     stubServer({ network: true })
     await renderImport()
     await upload(csv())
-    // The calendar behind the popup is offline too, so scope the alert to the import dialog.
+    // ปฏิทินข้างหลังป็อปอัปออฟไลน์ด้วย จึงจำกัด alert ไว้ที่ไดอะล็อกนำเข้า
     const popup = await screen.findByRole('dialog')
     expect(await within(popup).findByRole('alert')).toHaveTextContent('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้')
   })
@@ -203,7 +203,7 @@ describe('CSV import popup: preview', () => {
     expect(within(rows[1]).getByText(/ไม่ผ่าน \(INVALID\)/)).toBeInTheDocument()
     expect(within(rows[1]).getByText(/ไม่พบเลขห้องนี้ในระบบ/)).toBeInTheDocument()
     expect(within(rows[2]).getByText(/วันเช็คเอาท์ต้องหลังวันเช็คอิน/)).toBeInTheDocument()
-    expect(within(rows[2]).getByText(/SOMETHING_NEW/)).toBeInTheDocument() // unknown code shown raw
+    expect(within(rows[2]).getByText(/SOMETHING_NEW/)).toBeInTheDocument() // โค้ดที่ไม่รู้จักแสดงตามเดิม
     expect(screen.getByText(/ตรวจสอบไฟล์แล้ว ผ่าน 2 แถว/)).toBeInTheDocument() // live region
   })
 
@@ -270,7 +270,7 @@ describe('CSV import popup: commit', () => {
     await renderImport()
     const user = await upload(csv())
     const button = await screen.findByRole('button', { name: /ยืนยันนำเข้า/ })
-    // someone else (another tab) commits first
+    // มีคนอื่น (อีกแท็บ) commit ไปก่อน
     const batch = batches.get(7)!
     batch.status = 'COMMITTED'
     batch.rows = batch.rows.map((r) => (r.result === 'VALID' ? { ...r, result: 'IMPORTED' as const } : r))

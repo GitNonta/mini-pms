@@ -22,7 +22,7 @@ interface Props {
   latestPayment: { paymentNo: string } | null
 }
 
-/** Real data only: dirty rooms, this week's bookings, closed rooms, latest receipt. */
+/** ใช้ข้อมูลจริงเท่านั้น: ห้องสกปรก การจองสัปดาห์นี้ ห้องปิด และใบเสร็จล่าสุด */
 export function buildNotifications(
   housekeeping: HousekeepingRoom[] | undefined,
   weekReservations: Reservation[] | undefined,

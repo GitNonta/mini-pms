@@ -65,7 +65,7 @@ function setup(props: Partial<Parameters<typeof ReservationDialog>[0]> = {}) {
   return { onClose, onSaved }
 }
 
-/** Check in three days from today for three nights, picked on the calendar the way the front desk does. */
+/** เช็คอินอีกสามวันนับจากวันนี้ สามคืน เลือกจากปฏิทินแบบที่เคาน์เตอร์ทำ */
 function fillValid() {
   const checkIn = addDays(todayAtHotel(), 3)
   const checkOut = addDays(checkIn, 3)
@@ -160,7 +160,7 @@ describe('ReservationDialog — create', () => {
     expect(screen.getByLabelText(/วันเช็คเอาท์/)).toHaveTextContent(formatDate(checkOut))
     expect(onClose).not.toHaveBeenCalled()
     expect(onSaved).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'บันทึก' })).toBeEnabled() // the user can fix and retry
+    expect(screen.getByRole('button', { name: 'บันทึก' })).toBeEnabled() // ผู้ใช้แก้แล้วลองใหม่ได้
   })
 
   it('explains a closed room (ROOM_NOT_BOOKABLE) from the API instead of blocking it in the UI', async () => {
@@ -195,7 +195,7 @@ describe('ReservationDialog — edit and cancel', () => {
     const { onSaved } = setup({ reservation: existing })
 
     await userEvent.click(screen.getByRole('button', { name: 'ยกเลิกการจอง' }))
-    expect(calls).toHaveLength(0) // nothing sent yet
+    expect(calls).toHaveLength(0) // ยังไม่ได้ส่งอะไรไป
     expect(screen.getByRole('group', { name: 'ยืนยันการยกเลิก' })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'ยืนยันยกเลิกการจอง' }))

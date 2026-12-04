@@ -1,7 +1,7 @@
 import PageHeader from '../components/PageHeader'
 import { EmptyState } from '../components/states'
 
-// Replaced slice by slice (matrix, reservations, today, housekeeping, import).
+// ถูกแทนทีละส่วน (เมทริกซ์ การจอง วันนี้ แม่บ้าน นำเข้า)
 export default function Placeholder({ title }: { title: string }) {
   return (
     <section aria-labelledby="page-title">

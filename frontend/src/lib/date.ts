@@ -1,9 +1,9 @@
-// Stay dates are calendar dates (YYYY-MM-DD), not timestamps (ADR-003). Everything here works on plain strings
-// or UTC midnight so the browser's timezone can never shift a date.
+// วันเข้าพักเป็นวันที่ตามปฏิทิน (YYYY-MM-DD) ไม่ใช่ timestamp (ADR-003) ทุกอย่างที่นี่ทำงานบน
+// สตริงธรรมดาหรือเที่ยงคืน UTC เขตเวลาของเบราว์เซอร์จึงขยับวันไม่ได้
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/
 
-/** True only for real calendar dates, e.g. rejects 2026-13-45 and 2026-02-30. */
+/** เป็นจริงเฉพาะวันที่ตามปฏิทินจริง เช่นปฏิเสธ 2026-13-45 และ 2026-02-30 */
 export function isValidDate(value: string): boolean {
   const m = DATE_RE.exec(value)
   if (!m) return false
@@ -26,7 +26,7 @@ export function addDays(value: string, days: number): string {
   return fromUtc(toUtc(value) + days * 86_400_000)
 }
 
-/** Sunday-first day grid for one calendar month, padded with null, ready to render as a calendar. */
+/** ตารางวันเริ่มวันอาทิตย์ของหนึ่งเดือนตามปฏิทิน เติม null ให้พร้อมวาดเป็นปฏิทิน */
 export function calendarWeeks(year: number, month: number): (string | null)[][] {
   const cells: (string | null)[] = Array(new Date(Date.UTC(year, month - 1, 1)).getUTCDay()).fill(null)
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate()
@@ -35,12 +35,12 @@ export function calendarWeeks(year: number, month: number): (string | null)[][] 
   return Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, week * 7 + 7))
 }
 
-/** Whole nights between two dates, for display only; the server is the source of truth for nights and totals. */
+/** จำนวนคืนระหว่างสองวัน สำหรับแสดงผลเท่านั้น เซิร์ฟเวอร์เป็นแหล่งความจริงเรื่องคืนและยอดรวม */
 export function nightsBetween(checkIn: string, checkOut: string): number {
   return Math.round((toUtc(checkOut) - toUtc(checkIn)) / 86_400_000)
 }
 
-/** Today's calendar date at the hotel (Asia/Bangkok, PRODUCT.md 5.2), independent of the browser timezone. */
+/** วันที่ตามปฏิทินของวันนี้ที่โรงแรม (Asia/Bangkok, PRODUCT.md 5.2) ไม่ขึ้นกับเขตเวลาเบราว์เซอร์ */
 export function todayAtHotel(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Bangkok',
@@ -56,7 +56,7 @@ export function formatDate(value: string): string {
   )
 }
 
-/** Long Thai date with the Christian year, the way the reference calendar labels its days. */
+/** วันที่แบบไทยเต็มพร้อมปีคริสต์ศักราช ตามที่ปฏิทินอ้างอิงเขียนกำกับวัน */
 export function formatDateLong(value: string): string {
   return new Intl.DateTimeFormat('th-TH-u-ca-gregory', {
     timeZone: 'UTC',
@@ -66,7 +66,7 @@ export function formatDateLong(value: string): string {
   }).format(new Date(toUtc(value)))
 }
 
-/** Clock time of an event timestamp in the hotel timezone (events are timestamps; stay dates are not, ADR-003). */
+/** เวลานาฬิกาของ timestamp เหตุการณ์ในเขตเวลาโรงแรม (เหตุการณ์เป็น timestamp แต่วันเข้าพักไม่ใช่, ADR-003) */
 export function formatTimeAtHotel(iso: string, withSeconds = false): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return '-'

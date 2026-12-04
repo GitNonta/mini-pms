@@ -26,7 +26,7 @@ function sharePct(part: number, total: number): number {
   return Math.round((part / total) * 1000) / 10
 }
 
-/** Short Thai day + month label (UTC-safe, ADR-003) for the 7-day forecast axis. */
+/** ป้ายวัน + เดือนแบบไทยสั้น (ปลอดภัยกับ UTC, ADR-003) สำหรับแกนพยากรณ์ 7 วัน */
 function formatShortDay(date: string): string {
   const parts = formatDate(date).split(' ')
   return parts.length >= 2 ? `${parts[0]} ${parts[1]}` : date

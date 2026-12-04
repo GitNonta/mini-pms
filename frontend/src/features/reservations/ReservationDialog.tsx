@@ -18,7 +18,7 @@ interface Props {
   onSaved: (message: string) => void
 }
 
-/** ROOM_NOT_READY carries room number and cleanliness in error.details (API_CONTRACT 4.9). */
+/** ROOM_NOT_READY ส่งเลขห้องและความสะอาดมาใน error.details (API_CONTRACT 4.9) */
 function statusErrorText(err: unknown, roomNumber: string): string {
   if (err instanceof ApiError && err.code === 'ROOM_NOT_READY') {
     const room = typeof err.details.roomNumber === 'string' ? err.details.roomNumber : roomNumber
@@ -29,7 +29,7 @@ function statusErrorText(err: unknown, roomNumber: string): string {
   return describeError(err)
 }
 
-/** The one action the front desk needs at this moment: check the guest in, then out, then nothing. */
+/** การกระทำเดียวที่เคาน์เตอร์ต้องใช้ตอนนี้: เช็คอิน แล้วเช็คเอาท์ แล้วไม่มีอะไรอีก */
 function DeskAction({
   status,
   checkIn,
@@ -140,7 +140,7 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
   const [errors, setErrors] = useState<FormErrors>({})
   const [serverError, setServerError] = useState<unknown>(null)
   const [confirmingCancel, setConfirmingCancel] = useState(false)
-  // The dialog stays open through check-in so the same button can flip to check-out.
+  // ไดอะล็อกเปิดค้างระหว่างเช็คอิน ปุ่มเดิมจึงพลิกเป็นเช็คเอาท์ได้
   const [current, setCurrent] = useState(reservation)
   const [statusNote, setStatusNote] = useState('')
 
@@ -159,7 +159,7 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
     if (serverError) alertRef.current?.focus()
   }, [serverError])
 
-  // Below lg the page itself scrolls; lock it so only the dialog body moves and there is one scrollbar.
+  // ต่ำกว่า lg หน้าเว็บเลื่อนเอง ล็อกไว้ให้เลื่อนเฉพาะเนื้อหาไดอะล็อก และมีสกอลบาร์เดียว
   useEffect(() => {
     const previous = document.documentElement.style.overflow
     document.documentElement.style.overflow = 'hidden'
@@ -189,11 +189,11 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
       return
     }
     const payload = toPayload(values)
-    const onError = (err: unknown) => setServerError(err) // values stay as typed so the user can fix and retry
+    const onError = (err: unknown) => setServerError(err) // ค่าคงอยู่ตามที่พิมพ์ ผู้ใช้แก้แล้วลองใหม่ได้
     if (reservation) {
       update.mutate({ id: reservation.id, payload }, { onSuccess: (r) => finish(`บันทึกการแก้ไขการจอง ${r.reservationCode} แล้ว`), onError })
     } else {
-      // A new booking holds the room for 15 minutes; the front desk confirms it from the calendar (ADR-020).
+      // การจองใหม่ถือห้องไว้ 15 นาที เคาน์เตอร์ยืนยันจากปฏิทิน (ADR-020)
       create.mutate(
         { ...payload, status: 'PENDING' },
         {

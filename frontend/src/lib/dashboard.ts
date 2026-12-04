@@ -94,7 +94,7 @@ function compareRoomNumber(a: string, b: string): number {
 }
 
 /**
- * Returns calendar-date bounds (UTC-safe, ADR-003) and Thai month label for the month containing `day`.
+ * คืนขอบเขตวันที่ตามปฏิทิน (ปลอดภัยกับ UTC, ADR-003) และป้ายเดือนภาษาไทยของเดือนที่มี `day`
  */
 export function monthBounds(day: string): MonthBounds {
   if (!isValidDate(day)) {
@@ -122,8 +122,8 @@ export function monthBounds(day: string): MonthBounds {
 }
 
 /**
- * Exact decimal string addition using BigInt cents (ADR-004).
- * Ignores invalid strings safely and returns "0.00" for empty input.
+ * การบวกสตริงทศนิยมแบบแม่นยำด้วย BigInt หน่วยสตางค์ (ADR-004)
+ * ข้ามสตริงที่ไม่ถูกต้องอย่างปลอดภัย และคืน "0.00" เมื่อไม่มีข้อมูล
  */
 export function addDecimalStrings(amounts: string[]): string {
   let totalCents = 0n
@@ -143,8 +143,8 @@ export function addDecimalStrings(amounts: string[]): string {
 }
 
 /**
- * Exact count of nights in the half-open intersection [checkIn, checkOut) ∩ [rangeStart, rangeEnd).
- * Returns 0 if intervals are disjoint or any date is invalid.
+ * นับคืนแบบแม่นยำในช่วงครึ่งเปิด [checkIn, checkOut) ∩ [rangeStart, rangeEnd)
+ * คืน 0 เมื่อสองช่วงไม่คาบเกี่ยวหรือวันที่ใดไม่ถูกต้อง
  */
 export function overlappingNights(
   checkIn: string,
@@ -174,8 +174,8 @@ export function overlappingNights(
 }
 
 /**
- * Derives operational, housekeeping, monthly revenue/occupancy, room-type, and 7-day forecast metrics
- * purely from rooms, reservations, and the hotel's current calendar date.
+ * คำนวณตัวชี้วัดงานประจำวัน ความพร้อมของแม่บ้าน รายได้/อัตราการเข้าพักรายเดือน
+ * แยกตามประเภทห้อง และพยากรณ์ 7 วัน จากห้อง การจอง และวันที่ปัจจุบันของโรงแรมเท่านั้น
  */
 export function summarizeDashboard({ rooms, reservations, today }: SummarizeDashboardInput): DashboardSummary {
   const tomorrow = addDays(today, 1)

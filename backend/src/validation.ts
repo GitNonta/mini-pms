@@ -3,14 +3,14 @@ import { z, type ZodType } from "zod";
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-/** Rejects 2026-02-30 and 2026-13-45 instead of letting Date roll them over. */
+/** ปฏิเสธ 2026-02-30 และ 2026-13-45 แทนที่จะปล่อยให้ Date ปัดทับให้ */
 export function isRealDate(value: string): boolean {
   if (!ISO_DATE.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-/** Validates YYYY-MM with month 01..12 and year 1970..2100. */
+/** ตรวจ YYYY-MM ที่เดือน 01..12 และปี 1970..2100 */
 export function isRealMonth(value: string): boolean {
   if (!ISO_MONTH.test(value)) return false;
   const year = Number(value.slice(0, 4));
@@ -29,7 +29,7 @@ export const reservationStatuses = [
   "CANCELLED",
 ] as const;
 
-// CSV import restores existing bookings: a 15-minute hold makes no sense for historical rows (ADR-020).
+// การนำเข้า CSV คือการกู้คืนการจองเดิม การถือห้อง 15 นาทีไม่มีความหมายกับแถวย้อนหลัง (ADR-020)
 export const importableStatuses = [
   "CONFIRMED",
   "CHECKED_IN",
@@ -64,7 +64,7 @@ export const createReservationBody = z.object({
   guestName: z.string().trim().min(1).max(200),
   checkIn: isoDate,
   checkOut: isoDate,
-  // omitted = CONFIRMED; PENDING asks the server for a 15-minute hold
+  // ไม่ระบุ = CONFIRMED; PENDING คือขอให้เซิร์ฟเวอร์ถือห้องไว้ 15 นาที
   status: z.enum(["PENDING", "CONFIRMED"]).optional(),
   guestCount: z.number().int().positive(),
   notes: z.string().max(4000).nullish(),

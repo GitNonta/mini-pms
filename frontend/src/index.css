@@ -3,7 +3,7 @@
 @theme {
   --font-sans: 'Inter', 'IBM Plex Sans Thai', 'Noto Sans Thai', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  /* Warm neutral ground with one green brand colour, the way the reference shell reads. */
+  /* พื้นโทนอุ่นกลาง ๆ กับสีแบรนด์เขียวสีเดียว ตามที่เปลือกแอปในภาพอ้างอิงเป็น */
   --color-canvas: #efeeea;
   --color-sheet: #faf9f6;
   --color-surface: #ffffff;
@@ -16,7 +16,7 @@
   --color-brand-dark: #276a4c;
   --color-brand-soft: #e9f2ec;
 
-  /* State tints, shared by badges, matrix blocks and notices. */
+  /* สีสถานะ ใช้ร่วมกันทั้งป้าย เมทริกซ์ และข้อความแจ้ง */
   --color-ok: #256145;
   --color-ok-soft: #e8f2ec;
   --color-warn: #9a5f1c;
@@ -26,7 +26,7 @@
   --color-danger: #a13a33;
   --color-danger-soft: #fdeeec;
 
-  /* Reservation blocks: booked, in house, checked out (pastel, one family). */
+  /* บล็อกการจอง: จองแล้ว พักอยู่ เช็คเอาท์แล้ว (สีพาสเทลตระกูลเดียวกัน) */
   --color-book: #f5e8e4;
   --color-book-line: #e9d3cc;
   --color-book-ink: #7a4a41;
@@ -65,7 +65,7 @@
     background: color-mix(in oklab, var(--color-brand) 18%, white);
   }
 
-  /* Dates are a first-class control here; keep their own chrome quiet but present. */
+  /* วันที่เป็นตัวควบคุมหลักของที่นี่ เก็บโครมของมันให้เงียบแต่ยังมีอยู่ */
   input[type='date'],
   input[type='search'] {
     accent-color: var(--color-brand);
@@ -147,8 +147,8 @@
     @apply border-b-0;
   }
 
-  /* On a phone the housekeeping work list reads as one card per room instead of a
-     clipped three-column table: room + status on the first line, actions below. */
+  /* บนมือถือ รายการงานแม่บ้านอ่านเป็นหนึ่งการ์ดต่อห้อง แทนตารางสามคอลัมน์ที่ถูก
+     ตัดขอบ: ห้อง + สถานะบนบรรทัดแรก ปุ่มกระทำอยู่ด้านล่าง */
   @media (max-width: 639.98px) {
     .hk-table thead {
       display: none;
@@ -199,8 +199,8 @@
   }
 }
 
-/* Accounting receipt: the dialog previews the paper on screen; the portal copy below is the only
-   thing a print job renders, so no app chrome reaches the printed page. */
+/* ใบเสร็จบัญชี: ไดอะล็อกพรีวิวกระดาษบนหน้าจอ สำเนาผ่าน portal ข้างล่างคือ
+   สิ่งเดียวที่งานพิมพ์วาดออกมา โครมของแอปจึงไม่ไปถึงกระดาษที่พิมพ์ */
 .receipt-print-only {
   display: none;
 }

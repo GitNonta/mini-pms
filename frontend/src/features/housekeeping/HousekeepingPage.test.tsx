@@ -12,13 +12,13 @@ const hk = (id: number, roomNumber: string, housekeepingStatus: HousekeepingStat
   roomType: { code: 'STANDARD', name: 'Standard' },
   operationalStatus,
   housekeepingStatus,
-  // "now" keeps the room inside the default (current week) period filter.
+  // "now" ทำให้ห้องยังอยู่ในช่วงตัวกรองเริ่มต้น (สัปดาห์ปัจจุบัน)
   statusChangedAt: new Date().toISOString(),
 })
 
 const ALLOWED: Record<HousekeepingStatus, HousekeepingStatus[]> = { DIRTY: ['CLEANING'], CLEANING: ['CLEAN', 'DIRTY'], CLEAN: ['DIRTY'] }
 
-/** Fake server following API_CONTRACT 4.10 / 4.11, including INVALID_STATUS_TRANSITION. */
+/** เซิร์ฟเวอร์จำลองตาม API_CONTRACT 4.10 / 4.11 รวมถึง INVALID_STATUS_TRANSITION */
 function stubServer(world: { rooms: HousekeepingRoom[]; down?: boolean }) {
   const calls: { url: string; method: string; body?: unknown }[] = []
   vi.stubGlobal(
@@ -54,9 +54,9 @@ function renderBoard() {
   )
 }
 
-/** The work list: rooms that still need a housekeeper. */
+/** รายการงาน: ห้องที่ยังต้องให้แม่บ้านทำ */
 const workTable = () => screen.getByRole('table', { name: 'ห้องที่ต้องทำความสะอาด' })
-/** The map: every room with its current state. */
+/** แผนที่: ทุกห้องพร้อมสถานะปัจจุบัน */
 const map = () => screen.getByRole('region', { name: /สถานะห้องพัก/ })
 
 afterEach(() => {
@@ -70,14 +70,14 @@ describe('HousekeepingPage', () => {
     renderBoard()
     await screen.findByRole('table', { name: 'ห้องที่ต้องทำความสะอาด' })
 
-    // Only DIRTY / CLEANING rooms are work; a clean room is not in the list.
+    // เฉพาะห้อง DIRTY / CLEANING เท่านั้นที่เป็นงาน ห้องสะอาดไม่อยู่ในรายการ
     expect(within(workTable()).getByText('101')).toBeInTheDocument()
     expect(within(workTable()).getByText('103')).toBeInTheDocument()
     expect(within(workTable()).queryByText('104')).not.toBeInTheDocument()
-    expect(within(workTable()).getAllByRole('row')).toHaveLength(4) // header + 3 rooms
+    expect(within(workTable()).getAllByRole('row')).toHaveLength(4) // หัวตาราง + 3 ห้อง
     expect(screen.getByText('(3 ห้อง)')).toBeInTheDocument()
 
-    // The map still shows every room, with its state spelled out for screen readers.
+    // แผนที่ยังแสดงทุกห้อง พร้อมสถานะที่เขียนเป็นข้อความให้โปรแกรมอ่านหน้าจอ
     expect(within(map()).getByText('ห้อง 103 กำลังทำความสะอาด')).toBeInTheDocument()
     expect(within(map()).getByText('ห้อง 104 สะอาดพร้อมเข้าพัก')).toBeInTheDocument()
   })
@@ -101,9 +101,9 @@ describe('HousekeepingPage', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'ทำความสะอาดเสร็จ ห้อง 101' }))
     await vi.waitFor(() => expect(within(map()).getByText('ห้อง 101 สะอาดพร้อมเข้าพัก')).toBeInTheDocument())
-    expect(within(workTable()).queryByText('101')).not.toBeInTheDocument() // a clean room leaves the work list
+    expect(within(workTable()).queryByText('101')).not.toBeInTheDocument() // ห้องสะอาดหลุดออกจากรายการงาน
     expect(within(workTable()).getByText(/ไม่มีห้องที่ต้องทำความสะอาด/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /ห้อง 101/ })).not.toBeInTheDocument() // CLEAN has no action
+    expect(screen.queryByRole('button', { name: /ห้อง 101/ })).not.toBeInTheDocument() // CLEAN ไม่มีปุ่มให้ทำ
   })
 
   it('lets staff stop an interrupted cleaning (CLEANING -> DIRTY)', async () => {
@@ -122,7 +122,7 @@ describe('HousekeepingPage', () => {
     await screen.findByRole('table', { name: 'ห้องที่ต้องทำความสะอาด' })
     expect(within(workTable()).queryByText('101')).not.toBeInTheDocument()
 
-    world.rooms = [hk(1, '101', 'DIRTY')] // the room was checked out on another screen
+    world.rooms = [hk(1, '101', 'DIRTY')] // ห้องนี้ถูกเช็คเอาท์จากอีกหน้าจอหนึ่ง
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5100)
     })
@@ -135,7 +135,7 @@ describe('HousekeepingPage', () => {
     stubServer(world)
     renderBoard()
     const button = await screen.findByRole('button', { name: 'เริ่มทำความสะอาด ห้อง 101' })
-    world.rooms[0].housekeepingStatus = 'CLEAN' // another housekeeper finished it first; this screen is stale
+    world.rooms[0].housekeepingStatus = 'CLEAN' // แม่บ้านอีกคนทำเสร็จก่อนแล้ว หน้าจอนี้จึงล้าสมัย
     await userEvent.click(button)
     expect(await screen.findByRole('alert')).toHaveTextContent('เปลี่ยนสถานะนี้ไม่ได้จากสถานะปัจจุบัน')
     await vi.waitFor(() => expect(within(map()).getByText('ห้อง 101 สะอาดพร้อมเข้าพัก')).toBeInTheDocument())

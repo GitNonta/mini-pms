@@ -1,9 +1,9 @@
-/** Money is a Decimal string in the API (API_CONTRACT.md §1). */
+/** เงินใน API เป็นสตริง Decimal (API_CONTRACT.md §1) */
 export function money(value: unknown): string {
   return Number(value).toFixed(2);
 }
 
-/** Integer-cent multiplication so nightlyRate * nights stays exact. */
+/** คูณด้วยหน่วยสตางค์เต็ม nightlyRate * nights จึงยังแม่นยำ */
 export function rateTimesNights(rate: string, nights: number): string {
   const cents = Math.round(Number(rate) * 100) * nights;
   return `${Math.trunc(cents / 100)}.${String(cents % 100).padStart(2, "0")}`;

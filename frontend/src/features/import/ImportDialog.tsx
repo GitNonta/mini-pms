@@ -11,8 +11,8 @@ type Step =
   | { name: 'result'; result: ImportCommit | ImportBatch; alreadyCommitted: boolean }
 
 /**
- * The CSV import, opened from the calendar as a modal. Same three steps as before, so every row is
- * checked before anything is written; closing the dialog leaves the calendar untouched.
+ * การนำเข้า CSV เปิดจากปฏิทินเป็นโมดัล สามขั้นตอนเหมือนเดิม ทุกแถวจึง
+ * ถูกตรวจก่อนเขียนอะไรลงไป และการปิดไดอะล็อกไม่กระทบปฏิทิน
  */
 export default function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported: (message: string) => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -22,7 +22,7 @@ export default function ImportDialog({ onClose, onImported }: { onClose: () => v
   useEffect(() => {
     const dialog = dialogRef.current
     if (dialog && !dialog.open) dialog.showModal()
-    // Below lg the page itself scrolls; lock it so the popup body is the only scroller.
+    // ต่ำกว่า lg หน้าเว็บเลื่อนเอง ล็อกไว้ให้เนื้อหาป็อปอัปเป็นตัวเลื่อนเดียว
     const previous = document.documentElement.style.overflow
     document.documentElement.style.overflow = 'hidden'
     return () => {
@@ -80,7 +80,7 @@ export default function ImportDialog({ onClose, onImported }: { onClose: () => v
               preview={step.preview}
               onReset={reset}
               onCommitted={(result) => {
-                // ResultStep already states the outcome; the calendar behind the popup gets the toast.
+                // ResultStep บอกผลลัพธ์อยู่แล้ว ปฏิทินข้างหลังป็อปอัปจึงได้แค่ toast
                 setNotice('')
                 onImported(`นำเข้าเสร็จแล้ว สำเร็จ ${result.importedRows} แถว ไม่สำเร็จ ${result.failedRows} แถว`)
                 setStep({ name: 'result', result, alreadyCommitted: false })

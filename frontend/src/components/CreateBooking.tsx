@@ -5,7 +5,7 @@ import ReservationDialog from '../features/reservations/ReservationDialog'
 
 const CreateBookingContext = createContext<(() => void) | null>(null)
 
-/** The sidebar button and every page open the same create dialog, so there is one form and one success notice. */
+/** ปุ่มบนไซด์บาร์และทุกหน้าเปิดไดอะล็อกสร้างการจองตัวเดียวกัน จึงมีฟอร์มเดียวและข้อความสำเร็จเดียว */
 export function useCreateBooking(): () => void {
   const open = useContext(CreateBookingContext)
   if (!open) throw new Error('useCreateBooking must be called inside CreateBookingProvider')
@@ -30,7 +30,7 @@ export function CreateBookingProvider({ children, onSaved }: { children: ReactNo
   )
 }
 
-/** Mounted only once the dialog is opened, so pages that never create a booking do not fetch the room list. */
+/** mount เฉพาะตอนเปิดไดอะล็อก หน้าที่ไม่เคยสร้างการจองจึงไม่ต้องดึงรายการห้อง */
 function CreateDialog({ onClose, onSaved }: { onClose: () => void; onSaved: (message: string) => void }) {
   const rooms = useRooms()
   if (!rooms.data) return null

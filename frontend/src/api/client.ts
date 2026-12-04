@@ -1,6 +1,6 @@
 import type { ApiErrorBody } from './types'
 
-/** Error raised for every failed API call, including network failures (status 0). */
+/** ข้อผิดพลาดที่โยนให้ทุกคำขอ API ที่ล้มเหลว รวมถึงกรณีเน็ตเวิร์กพัง (status 0) */
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
@@ -46,7 +46,7 @@ async function request<T>(method: string, path: string, opts: { query?: Query; b
   const headers: Record<string, string> = { Accept: 'application/json' }
   let body: BodyInit | undefined
   if (opts.form) {
-    body = opts.form // the browser sets the multipart boundary
+    body = opts.form // เบราว์เซอร์ตั้ง multipart boundary เอง
   } else if (opts.body !== undefined) {
     headers['Content-Type'] = 'application/json'
     body = JSON.stringify(opts.body)

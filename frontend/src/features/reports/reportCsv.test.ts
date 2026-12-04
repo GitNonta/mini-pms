@@ -79,7 +79,7 @@ afterEach(() => {
 
 describe('reportCsv helpers', () => {
   it('computes currentMonthAtHotel in Asia/Bangkok timezone', () => {
-    // 2026-11-30T20:00:00Z is already 2026-12-01 03:00 in Bangkok (+07:00)
+    // 2026-11-30T20:00:00Z คือ 2026-12-01 03:00 ที่กรุงเทพฯ (+07:00) แล้ว
     expect(currentMonthAtHotel(new Date('2026-11-30T20:00:00Z'))).toBe('2026-12')
     expect(currentMonthAtHotel(new Date('2026-11-30T16:30:00Z'))).toBe('2026-11')
   })
@@ -130,17 +130,17 @@ describe('reportCsv helpers', () => {
     expect(lines).toContain('จำนวนการจอง,42')
     expect(lines).toContain('การจองที่ยกเลิก,3')
 
-    // Section headers
+    // หัวข้อของแต่ละส่วน
     expect(lines).toContain('สรุปแยกตามประเภทห้อง')
     expect(lines).toContain(
       'รหัสประเภท,ชื่อประเภท,ราคาตั้งต้น,ห้องพร้อมขาย,คืนห้องทั้งหมด,คืนที่ขายได้,อัตราการเข้าพัก (%),ADR (THB),รายได้รวม (THB)',
     )
     expect(lines).toContain('STANDARD,Standard,1200.00,15,465,30,6.45,1200.00,36000.00')
 
-    // Escaped comma, double quotes, and newline inside Deluxe name
+    // คอมมา, อัญประกาศคู่ และการขึ้นบรรทัดใหม่ภายในชื่อ Deluxe
     expect(body).toContain('DELUXE,"Deluxe, ""Garden""\nWing",1800.00,15,465,90,19.35,2000.00,180000.00')
 
-    // Daily section
+    // ส่วนรายวัน
     expect(lines).toContain('รายละเอียดรายวัน')
     expect(lines).toContain(
       'วันที่,ห้องที่มีผู้เข้าพัก,ห้องพร้อมขาย,อัตราการเข้าพัก (%),แขกเช็คอิน,แขกเช็คเอาท์,รายได้รายวัน (THB)',

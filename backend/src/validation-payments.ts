@@ -5,7 +5,7 @@ export const paymentMethods = ["CASH", "CARD", "TRANSFER"] as const;
 
 export const createPaymentBody = z.object({
   reservationId: z.number().int().positive(),
-  // ADR-020: positive decimal string with at most 2 fraction digits; "0.00" fails the refine.
+  // ADR-020: สตริงทศนิยมบวกที่มีทศนิยมไม่เกิน 2 ตำแหน่ง; "0.00" ไม่ผ่าน refine
   amount: decimalString.refine((value) => Number(value) > 0, "amount must be greater than 0."),
   method: z.enum(paymentMethods).default("CASH"),
 });
