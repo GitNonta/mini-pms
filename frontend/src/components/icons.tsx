@@ -162,3 +162,10 @@ export const WalletIcon = (p: IconProps) => (
     <path d="M16.5 13h.01" />
   </Icon>
 )
+
+export const DownloadIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 4v11.5m0 0L8 11.5m4 4 4-4" />
+    <path d="M4.5 15v3.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V15" />
+  </Icon>
+)

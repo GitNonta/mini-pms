@@ -72,6 +72,7 @@ export interface PaymentsQuery {
   reservationId?: number
   page?: number
   pageSize?: number
+  [key: string]: string | number | undefined
 }
 
 export async function fetchPayments(query: PaymentsQuery): Promise<Page<Payment>> {
