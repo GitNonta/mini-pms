@@ -1,7 +1,57 @@
 ﻿# Agent Handoff Report
 
+- **Agent / Role:** Frontend UI/UX Engineer (Claude) — fe-12 คลิกช่องว่างเพื่อสร้างการจอง
+- **Task ID:** fe-12 (ปัจจุบัน) — งานก่อนหน้า: fe-11 drag-to-move (PR #73), fe-wizard-booking (ADR-022)
+- **Status:** `REVIEW` — PR เปิดแล้ว รอ Lead review/merge (stacked บน fe-11 PR #73)
+
+## Task ID
+fe-12: คลิกช่องว่างในตารางห้องเพื่อเริ่มสร้างการจอง — เติมห้อง + วันที่ให้อัตโนมัติ
+
+## Scope completed (fe-12)
+- ช่องว่างทุกช่องในตารางห้องกลายเป็นปุ่ม (ไอคอน + ตอน hover, มี aria-label ไทยระบุห้อง/วันที่): คลิกแล้วเปิด wizard "สร้างการจอง" โดยเติมวันเช็คอิน = วันของช่อง, เช็คเอาท์ = คืนถัดไป, และห้องของช่องนั้นถูกเลือกไว้ก่อน (การ์ดประเภทห้องไฮไลต์) ให้ต่อที่กรอกข้อมูลแขกได้เลย
+- ระหว่างลากแถบการจองเพื่อย้ายห้อง (fe-11) ปุ่มคลิกสร้างจะปิดอัตโนมัติ ช่องกลับไปเป็น drop target ทันที — สองพฤติกรรมไม่ชนกัน
+- ปิด wizard ที่เปิดจากช่องว่างโดยยังไม่ได้กรอกอะไรเอง → ปิดเงียบ ๆ ไม่เด้งถาม "จะทิ้งข้อมูลหรือไม่" (ข้อมูล seed ไม่ใช่ข้อมูลผู้ใช้)
+- `CreateBooking.tsx`: useCreateBooking(seed?) — context เดิมรองรับค่าเติมเริ่มต้น ปุ่ม "สร้างการจอง" บน header/ไซด์บาร์ยังทำงานเหมือนเดิม (ไม่มี seed)
+- `CreateReservationWizard.tsx`: รับ seed prop → init stay state; tryClose แยกกรณี seeded-empty
+- `RoomMatrix.tsx`: FreeCell เป็นปุ่มคลิกได้ (onCreate) + คง drop target ของ fe-11 + สีคอลัมน์วันนี้
+- `MatrixPage.tsx`: onCreateRequest → openCreate({ roomId, checkIn: day, checkOut: day+1 })
+
+## Tests run (fe-12)
+- `npx vitest run` → 22 files, 190/190 passed (เพิ่ม 2 เคส: คลิกช่องว่างเปิด wizard พร้อมห้อง+วันที่+การ์ดถูกเลือก, ปิด seeded wizard เงียบ ๆ; ปรับ assertion ช่องว่าง 1 เคสเป็น role=button)
+- `npx tsc -b` → 0 error
+- `npx eslint src` → 0 problems
+- `npx vite build` → สำเร็จ (532ms)
+
+## Tests not run
+- ยังไม่ได้ smoke test บนเบราว์เซอร์จริง (แตะได้ทั้ง hover ไอคอน + กับ drag mode)
+- backend ไม่มีการเปลี่ยนแปลง
+
+## Files changed (fe-12)
+- frontend/src/components/CreateBooking.tsx
+- frontend/src/features/reservations/CreateReservationWizard.tsx
+- frontend/src/features/reservations/CreateReservationWizard.test.tsx (แก้ host button ให้เรียก openCreate() แบบไม่ส่ง event)
+- frontend/src/features/matrix/RoomMatrix.tsx
+- frontend/src/features/matrix/MatrixPage.tsx
+- frontend/src/features/matrix/MatrixPage.test.tsx
+- frontend/src/components/AppLayout.tsx (แก้ onClick={() => openCreate()} ให้ตรง type หลัง context รับ seed)
+
+## Git
+- Branch: `agent/frontend/fe-12-click-empty-create-v2` — **ตัดจาก `agent/frontend/fe-11-move-room-drag` (PR #73)** ไม่ใช่ main เพราะต้องต่อจาก FreeCell ที่ fe-11 สร้างไว้ (stacked PR, merge fe-11 ก่อนแล้ว fe-12 จะไม่มี conflict)
+- PR: **#74** — https://github.com/GitNonta/mini-pms/pull/74
+
+## Risks / Blockers
+- PR นี้ merge ต่อจาก PR #73 — ต้องรอ fe-11 เข้า main ก่อน (หรือ Lead merge พร้อมกันตามลำดับ)
+- ไม่มี blocker
+
+## Sub-agents used
+- ไม่มี (run-time นี้ไม่มีกลไก sub-agent, ทำงานตรงตามข้อยกเว้นใน AGENTS.md ข้อ 7)
+
+---
+
+# รายงานงานก่อนหน้า (fe-11)
+
 - **Agent / Role:** Frontend UI/UX Engineer (Claude) — fe-11 ย้ายห้องด้วยการลาก + booking wizard
-- **Task ID:** fe-11 (ปัจจุบัน) — งานก่อนหน้า: fe-wizard-booking (ADR-022 / contract r6)
+- **Task ID:** fe-11 — งานก่อนหน้า: fe-wizard-booking (ADR-022 / contract r6)
 - **Status:** `REVIEW` — PR #73 เปิดแล้ว รอ Lead review/merge
 
 ## Task ID

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, vi } from 'vitest'
 import App from '../../App'
-import { addDays } from '../../lib/date'
+import { addDays, formatDate } from '../../lib/date'
 import type { Reservation, Room } from '../../api/types'
 
 const rooms: Room[] = [
@@ -162,9 +162,9 @@ describe('MatrixPage', () => {
     renderMatrix()
     const table = await screen.findByRole('table')
 
-    // ก่อนลาก: ช่องว่างยังไม่รับ drop (ไม่มีข้อความเชิญปล่อย)
+    // ก่อนลาก: ช่องว่างเป็นปุ่มเชิญสร้างการจอง (ยังไม่อยู่ในโหมดรับ drop)
     const freeCell = within(table).getByTestId(new RegExp(`free-cell-101-${today}`))
-    expect(within(freeCell).getByText('ว่าง')).toBeInTheDocument()
+    expect(within(freeCell).getByRole('button', { name: new RegExp(`สร้างการจองห้อง 101 คืนวันที่ ${today}`) })).toBeInTheDocument()
 
     const bar = within(table).getByRole('button', { name: /ห้อง 205 สมชาย ใจดี จองแล้ว.*เปิดรายละเอียด/ })
     fireEvent.dragStart(bar)
@@ -225,5 +225,40 @@ describe('MatrixPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('ห้อง 101 มีการจองในช่วงวันนี้อยู่แล้ว ลองเลือกห้องอื่น')
     // กล่องยังเปิดให้เลือกห้องใหม่ได้ ไม่ปิดเอง
     expect(within(dialog).getByRole('heading', { name: 'ยืนยันการย้ายห้อง' })).toBeInTheDocument()
+  })
+
+  // คลิกช่องว่างในตาราง = เปิด wizard สร้างการจองโดยเติมห้อง+วันที่ของช่องนั้นให้ก่อน (fe-12)
+  it('opens the create wizard with the clicked room and one night when a free cell is clicked', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date())
+    const urls = stubApi({ reservations: [] })
+    renderMatrix()
+    const table = await screen.findByRole('table')
+
+    await userEvent.click(within(table).getByRole('button', { name: new RegExp(`สร้างการจองห้อง 101 คืนวันที่ ${today}`) }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'สร้างการจอง' })
+    expect(within(dialog).getByLabelText('วันเช็คอิน')).toHaveTextContent(formatDate(today))
+    expect(within(dialog).getByLabelText('วันเช็คเอาท์')).toHaveTextContent(formatDate(addDays(today, 1)))
+    // ห้อง 101 ถูกเลือกไว้ก่อนแล้ว (การ์ดประเภท Standard ขยาย/ไฮไลต์) ไม่ต้องค้นหาห้องใหม่
+    const standardCard = within(dialog).getByRole('button', { name: /Standard/ })
+    expect(standardCard).toHaveAttribute('aria-pressed', 'true')
+    // แต่ยังไม่มีการเรียกสร้างการจองจนกว่าจะกรอกข้อมูลและกดบันทึกเอง
+    expect(urls.filter((u) => u === '/api/reservations')).toHaveLength(0)
+  })
+
+  it('closes the seeded wizard without a confirm prompt when nothing was typed', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date())
+    stubApi({ reservations: [] })
+    renderMatrix()
+    const table = await screen.findByRole('table')
+
+    await userEvent.click(within(table).getByRole('button', { name: new RegExp(`สร้างการจองห้อง 205 คืนวันที่ ${today}`) }))
+    await screen.findByRole('dialog', { name: 'สร้างการจอง' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'ปิดหน้าต่าง' }))
+    expect(await screen.findByRole('table')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'สร้างการจอง' })).not.toBeInTheDocument()
+    // ไม่มีป็อปอัป "จะทิ้งข้อมูลหรือไม่" เพราะยังไม่ได้กรอกอะไรเอง
+    expect(screen.queryByText(/ทิ้งข้อมูล|ยืนยันการปิด|ไม่บันทึก/)).not.toBeInTheDocument()
   })
 })

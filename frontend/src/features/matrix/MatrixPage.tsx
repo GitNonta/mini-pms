@@ -5,6 +5,7 @@ import PageHeader from '../../components/PageHeader'
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, SearchIcon, UploadIcon } from '../../components/icons'
 import { EmptyState, ErrorState, LoadingState } from '../../components/states'
 import { addDays, formatDate, isValidDate, todayAtHotel } from '../../lib/date'
+import { useCreateBooking } from '../../components/CreateBooking'
 import { RESERVATION_LABEL } from '../../lib/labels'
 import { buildDays } from '../../lib/matrix'
 import ImportDialog from '../import/ImportDialog'
@@ -26,6 +27,7 @@ function rangeLabel(from: string, count: number): string {
 }
 
 export default function MatrixPage() {
+  const openCreate = useCreateBooking()
   const [from, setFrom] = useState(() => todayAtHotel())
   const [count, setCount] = useState(30)
   const [query, setQuery] = useState('')
@@ -197,6 +199,7 @@ export default function MatrixPage() {
                 today={today}
                 onSelect={(reservation) => setDialog({ reservation })}
                 onMoveRequest={(reservation, room, day) => setMove({ reservation, room, day })}
+                onCreateRequest={(room, day) => openCreate({ roomId: room.id, checkIn: day, checkOut: addDays(day, 1) })}
                 compact={count > 14}
               />
             </div>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Reservation, ReservationStatus, Room } from '../../api/types'
-import { BanIcon, BrushIcon, CheckIcon } from '../../components/icons'
+import { BanIcon, BrushIcon, CheckIcon, PlusIcon } from '../../components/icons'
 import { formatDate } from '../../lib/date'
 import { OPERATIONAL_LABEL, RESERVATION_LABEL } from '../../lib/labels'
 import { buildSegments, groupRooms, indexByRoom } from '../../lib/matrix'
@@ -154,8 +154,8 @@ function BookedCell({
 }
 
 /**
- * ช่องว่างในตาราง = จุดวางแถบการจองเพื่อย้ายห้อง เมื่อมีการจองถูกลากอยู่ (dropReady)
- * ช่องจะไฮไลต์และรับ onDrop เรียก onDropped(reservation, ห้องของช่องนี้) — หน้าเปิดป็อปอัปยืนยันต่อเอง
+ * ช่องว่างในตาราง: คลิกเพื่อเปิดสร้างการจอง (ห้อง+วันที่เติมให้) และเป็นจุดวางแถบการจองเพื่อย้ายห้อง
+ * เมื่อมีการจองถูกลากอยู่ (dropReady) ช่องจะไฮไลต์และรับ onDrop แทนการคลิกสร้าง
  */
 function FreeCell({
   seg,
@@ -164,6 +164,7 @@ function FreeCell({
   compact,
   dropReady,
   dragging,
+  onCreate,
   onDropped,
 }: {
   seg: { kind: 'free'; day: string }
@@ -172,6 +173,7 @@ function FreeCell({
   compact: boolean
   dropReady: boolean
   dragging: Reservation | null
+  onCreate?: (room: Room, day: string) => void
   onDropped?: (reservation: Reservation, room: Room) => void
 }) {
   const [hover, setHover] = useState(false)
@@ -205,9 +207,25 @@ function FreeCell({
         day === today ? 'bg-brand-soft/30' : ''
       } ${active && hover ? 'bg-brand-soft ring-2 ring-inset ring-brand' : ''}`}
     >
-      <span className="sr-only">
-        {active ? `ว่าง — ปล่อยเพื่อย้ายการจองที่ลากอยู่มาที่ห้อง ${room.roomNumber}` : 'ว่าง'}
-      </span>
+      {onCreate ? (
+        <button
+          type="button"
+          disabled={active}
+          onClick={() => onCreate(room, day)}
+          aria-label={`สร้างการจองห้อง ${room.roomNumber} คืนวันที่ ${day}`}
+          title={`สร้างการจองห้อง ${room.roomNumber} คืนวันที่ ${day}`}
+          className="grid h-full w-full place-items-center rounded-md text-transparent transition-colors hover:bg-brand-soft/70 hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
+        >
+          <PlusIcon size={compact ? 11 : 13} aria-hidden="true" />
+          <span className="sr-only">
+            {active ? `ว่าง — ปล่อยเพื่อย้ายการจองที่ลากอยู่มาที่ห้อง ${room.roomNumber}` : `สร้างการจองห้อง ${room.roomNumber} คืนวันที่ ${day}`}
+          </span>
+        </button>
+      ) : (
+        <span className="sr-only">
+          {active ? `ว่าง — ปล่อยเพื่อย้ายการจองที่ลากอยู่มาที่ห้อง ${room.roomNumber}` : 'ว่าง'}
+        </span>
+      )}
     </td>
   )
 }
@@ -219,6 +237,7 @@ export default function RoomMatrix({
   today,
   onSelect,
   onMoveRequest,
+  onCreateRequest,
   compact = false,
 }: {
   rooms: Room[]
@@ -228,6 +247,8 @@ export default function RoomMatrix({
   onSelect: (r: Reservation) => void
   /** ผู้ใช้ลากแถบการจองไปวางบนช่องว่างของห้องอื่น — หน้าเป็นคนเปิดป็อปอัปยืนยันก่อนเรียก API */
   onMoveRequest?: (reservation: Reservation, room: Room, day: string) => void
+  /** ผู้ใช้คลิกช่องว่างเพื่อสร้างการจองเริ่มคืนนั้นของห้องนั้น — หน้าเปิด wizard พร้อมเติมห้อง+วันที่ */
+  onCreateRequest?: (room: Room, day: string) => void
   /** ทั้งเดือนในหน้าจอเดียว: คอลัมน์วันบาง ไม่มีบรรทัดวันในสัปดาห์/จำนวนห้องว่าง */
   compact?: boolean
 }) {
@@ -328,6 +349,7 @@ export default function RoomMatrix({
                         compact={compact}
                         dragging={dragging}
                         dropReady={Boolean(onMoveRequest && dragging && dragging.room.id !== room.id)}
+                        onCreate={onCreateRequest}
                         onDropped={onMoveRequest ? (r, target) => onMoveRequest(r, target, seg.day) : undefined}
                       />
                     ) : (
