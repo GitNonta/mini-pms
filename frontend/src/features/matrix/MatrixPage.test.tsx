@@ -107,7 +107,7 @@ describe('MatrixPage', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: /ห้อง 205 สมชาย ใจดี จองแล้ว.*เปิดรายละเอียด/ }))
     expect(await screen.findByRole('heading', { name: 'แก้ไขการจอง' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'ปิดหน้าต่าง' }))
+    await userEvent.click(screen.getByRole('button', { name: 'ปิดโดยไม่บันทึก' }))
     expect(screen.queryByRole('heading', { name: 'แก้ไขการจอง' })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'สร้างการจอง' }))

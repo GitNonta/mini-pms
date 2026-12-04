@@ -348,5 +348,3 @@ The dialog for an existing booking only offered edit/cancel; check-in and check-
 - After cleaning the room returns to `CLEAN` through the existing DIRTY → CLEANING → CLEAN path; the board refuses DIRTY → CLEAN directly, which the restore step in the walkthrough confirmed with a 409.
 
 Verified: 4 new unit tests (13 in `ReservationDialog.test.tsx`, 88 in total, exit 0), `tsc`, `eslint`, `build`; and an end-to-end walk on the running dev stack (create booking → check-in → button flips → check-out → room `DIRTY`, matrix row shows “ยังไม่ทำความสะอาด”, housekeeping lists the room). Screenshots: `dialog-checked-in.png`, `dialog-checked-out.png`, `matrix-after-checkout.png`.
-
-**Close control:** the dialog's footer “ปิด”/“ปิดโดยไม่บันทึก” button is replaced by the reference's red cross at the top right — a 44 px target (`aria-label="ปิดหน้าต่าง"`, `title="ปิด"`) with a 30 px 2.6-stroke glyph, and the footer only renders when it still has a save or cancel action. Updated `MatrixPage.test.tsx` to click the new control; 88/88 tests, `tsc`, `eslint`, `build` pass, and clicking the cross closes the dialog on the running app (checked at 1440 and 390, no overflow).
