@@ -125,3 +125,20 @@
 - **Decision:** รับเฉพาะไฟล์นามสกุล `.csv` (ไม่สนตัวพิมพ์) มิฉะนั้นตอบ `415 UNSUPPORTED_FILE_TYPE`; จำกัดขนาด 2 MB ต่อไฟล์ มิฉะนั้น `413 FILE_TOO_LARGE`; `errors[]` รายแถวถูก de-dup ให้ code ที่ซ้ำเหลือค่าเดียว
 - **Reason:** ไฟล์ตามโจทย์ประมาณ 400 แถวคาดว่าต่ำกว่า 100 KB มาก ขีดจำกัด 2 MB จึงไม่ตัดการใช้งานจริง แต่กัน memory และการอัปโหลดผิดชนิด; de-dup ทำให้ผู้ใช้เห็นสาเหตุจริงโดยไม่เห็น code เดิมซ้ำหลายครั้ง (`message` ยังรวมข้อความของทุกสาเหตุ)
 - **Impact:** `backend/src/routes/imports.ts` (multer config) และ `backend/src/api-error.ts` (mapping `MulterError`); ทุกแถวยังมีผลลัพธ์ตาม ADR-007
+
+## ADR-020 — Payments & Accounting (tables `payments` + `receipt_counters`, receipt numbers from a per-UTC-day counter)
+
+- **Status:** Accepted (2026-12-04)
+- **Context:** ผู้ใช้ขอเวิร์กโฟลว์ฝ่ายบัญชีตาม mock อ้างอิง: บันทึกการชำระเงินและออกใบเสร็จ (PRODUCT.md story 7) สัญญาเพิ่ม §4.14 (revision r4) ส่วนอื่นของ MVP (§4.1–4.12, §4.13 สงวนไว้) ไม่เปลี่ยน
+- **Decision:**
+  - ตารางใหม่: `payments` (แถวการชำระเงิน) และ `receipt_counters` (หนึ่งแถวต่อวัน UTC, PK `day VARCHAR(10)`, counter แบบ monotonic) migration เขียนมือ (`20261204130000_payments`) เพราะ CHECK constraints (`amount > 0`, `method IN (...)`, `counter >= 0`) ไม่สามารถแสดงใน `schema.prisma` ได้ — ตาม convention ของ init migration
+  - เงินคงเป็น `NUMERIC(12,2)` เปิดออกเป็น decimal string (ADR-004) การคำนวณทั้งหมดเป็น integer satang ใน application layer
+  - เลขใบเสร็จ `RCP-<YYYYMMDD ของ paid_at (UTC)>-<counter 4 หลักต่อวัน>` ถูกจัดสรรใน transaction เดียวกับการ stamp ใบเสร็จ: lock แถว payment (`SELECT … FOR UPDATE`), `INSERT … ON CONFLICT (day) DO UPDATE … RETURNING counter` บน `receipt_counters`, แล้วอัปเดต payment unique index ของ `receipt_no` เป็นเกราะสุดท้าย ถ้าชนจะ map เป็น `409 RECEIPT_NUMBER_CONFLICT` endpoint เป็น idempotent: `PATCH …/receipt` ครั้งที่สองคืน payment เดิมไม่เปลี่ยนแปลง
+  - รหัสการชำระ `PAY-<YYYYMMDD>-<hex 5 ตัว>` ตาม pattern opaque suffix ของ ADR-017 (ไม่ใช้ counter ร่วมกัน)
+  - Read side (`/api/accounting/summary`, `/api/accounting/due`) เป็น derived query จาก `payments` + `reservations` ไม่มี materialized view และไม่ denormalize ยอดคงเหลือ "Uncollected" = Σ totalAmount ของ reservation ที่ไม่ cancel และทับช่วงเวลา − ยอดรับแล้ว ปัดขึ้นที่ 0; "occupancy" ใช้นิยาม stay-overlap เดียวกับ §4.13 เพื่อให้ทุกรายงานตรงกัน
+  - KPI ฝั่ง frontend (จำนวนคืน/occupancy) คำนวณ client-side จาก `GET /api/reservations` (ตาม brief) ส่วน `/api/accounting/summary` คำนวณ server-side สำหรับกราฟ ทั้งคู่ใช้ semantics เดียวกัน ยอมรับได้ใน MVP เพราะใช้ aggregation ของ reservation ซ้ำได้
+- **Alternatives considered:**
+  - Postgres sequence ใช้ร่วมทุกวันสำหรับเลขใบเสร็จ — ปฏิเสธ: รั่วปริมาณงานรวมทั้งระบบ และไม่ตรง format `RCP-<day>-<n>` ที่บัญชีคาดหวัง
+  - เก็บยอดคงเหลือไว้ที่ reservation — ปฏิเสธ: derived state เสี่ยงเพี้ยน balance ต้องคำนวณจาก payments เสมอ
+  - ให้ client ส่งเลขใบเสร็จเอง — ปฏิเสธเพื่อ auditability เซิร์ฟเวอร์ต้องเป็นเจ้าของการออกเลข
+- **Consequences:** เลขใบเสร็จ unique ต่อวัน UTC เพิ่มขึ้นเคร่งครัด อาจมีช่องว่าง (gap) ถ้า transaction rollback หลังกิน counter (ยอมรับ: gap ไม่มีผลกับใบเสร็จ) การออกใบเสร็จพร้อมกันของ payment ต่างรายการในวันเดียวกันจะ serialize สั้น ๆ ที่แถว counter — ยอมรับได้ในปริมาณ MVP flow เติมเงินคืน/ยกเลิกใบเสร็จในอนาคตต้องเพิ่มคอลัมน์/สถานะใหม่ที่ `payments` (additive migration)
