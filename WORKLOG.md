@@ -78,11 +78,19 @@
 - **Next:** merge PR #11 → slice 4 `today` → slice 5 `housekeeping` → slice 6 `import` → Step 3B `backend/tests/**` → Step 4 README + acceptance audit
 
 ### Reservation hold (PENDING, 15 นาที) — 2026-12-04
-- **Status:** IN_PROGRESS — รอ Lead verify/review (branch `agent/fullstack/reservation-hold`)
+- **Status:** DONE — merged เข้า `main` ผ่าน PR #35 (`90fe49c`), Lead verify แล้ว
 - **Request:** ผู้ใช้ขอให้ปฏิทินมีสถานะ “รอยืนยันการจอง” 15 นาที และรายการหายเองถ้าไม่ยืนยัน
 - **What changed:** `PENDING` + `hold_expires_at` (migration `20261204103000_pending_hold`), sweeper ก่อนทุกคำขอ `/api` ที่เปลี่ยน hold หมดอายุเป็น `CANCELLED`, `POST /api/reservations` รับ `status: "PENDING"` (default ยังเป็น `CONFIRMED`), แก้ไขรายละเอียดได้ทั้ง `PENDING`/`CONFIRMED`, ปฏิทินแสดงแถบเส้นประพร้อมเวลาที่เหลือและ poll ทุก 15 วินาที, dialog มีปุ่ม “ยืนยันการจอง”
 - **Contract:** `API_CONTRACT.md` r4 (เพิ่ม enum `PENDING`, field `holdExpiresAt`, กติกา hold/expiry/transition); ADR-020
 - **Docs:** `PRODUCT.md` §2.1 ข้อ 4 เพิ่มกติกา hold; ไม่เปลี่ยนกติการายงาน (hold นับเป็น inventory)
 - **Checks (รันจริงใน worktree `agent/fullstack/reservation-hold`, 2026-12-04):** backend `npx tsc -p tsconfig.json --noEmit` exit 0, `npm test` 69/69 ผ่าน (เพิ่ม 6 เคสใน `tests/pending-hold.test.ts`), `prisma migrate deploy` สำเร็จทั้งฐาน `pms` และ `pms_test`; frontend `typecheck` exit 0, `lint` exit 0, `npx vitest run` 15 ไฟล์/134 เทสต์ ผ่าน, `npm run build` สำเร็จ; merge `main` (หลัง #33) เข้า branch แล้วและรันเช็คซ้ำทั้งหมด
+
+### Accounting (รับชำระ/ใบเสร็จ) + รวม worktree ทั้งหมดเข้า main — 2026-12-04
+- **Status:** DONE — PR #36 (backend) และ PR #37 (frontend) merged เข้า `main` แล้ว (`main` = `61152c7`); ปิดงานรวม worktree ที่เหลือทั้งหมด
+- **Request:** ความต้องการของบัญชี — หน้า Accounting ครบ 100% พร้อมใช้งานจริง แยก PR ระหว่าง front กับ back; ต่อมาอนุมัติ “รวมงานของ work tree ทั้งหมดเข้างานโปรเจคหลัก”
+- **Backend (PR #36, branch `agent/backend/acc-01-payments-api`):** API §4.14 Accounting (summary, dues, POST payments, PDF receipt), `payments` + `receipt_counters` tables, method enum ตามสัญญา, ADR-021 (renumber จาก ADR-019 ชั่วคราวหลัง main มี ADR-019/020 จากเซสชันอื่น), contract r4 → r5; merge `origin/main` เข้า branch แก้ conflict `API_CONTRACT.md` (เรียง §4.13 monthly report ก่อน §4.14) และ `DECISIONS.md` (ลบ ADR-020 ซ้ำ, renumber)
+- **Frontend (PR #37, branch `agent/frontend/acc-02-accounting-page`):** หน้า `/accounting` ตามภาพอ้างอิง (KPI cards, ตารางใบเสร็จล่าสุด, ออกใบเสร็จใหม่, จางานเสร็จสิ้น, แจ้งเตือนสำคัญ), types/queries ฝั่ง accounting; merge `origin/main` เข้า branch แก้ conflict 7 ไฟล์ (App.tsx, queries.ts, types.ts, icons.tsx, AppLayout.tsx, API_CONTRACT.md, DECISIONS.md) และปรับตาม UI redesign ของ main (import dialog อยู่ใน matrix toolbar แทนหน้า `/import`, เติม `holdExpiresAt` ใน fixture)
+- **Checks (รันจริงโดย Lead หลัง resolve conflict):** backend `npx tsc --noEmit` exit 0, `npm test` 89/89 ผ่าน (28 suites), `npm run build` exit 0, `prisma migrate deploy` ไม่มี pending ทั้ง `pms`/`pms_test`; frontend `tsc -b` exit 0, `vitest run` 17 ไฟล์/158 เทสต์ ผ่าน, `npm run build` exit 0
+- **Worktree ที่เหลือ (ตรวจแล้ว 2026-12-04):** งาน QA glm-01 (backend test suites) และ worktree `openhands/*` ถูกรวมเข้า `main` แล้วทาง PR #35 ก่อนหน้านี้ — ไม่มี commit ค้างนอก `main`; branch `agent/frontend/fe-09c-housekeeping-week` เป็น WIP ที่มี commit revert ค้าง (จุดประสงค์เดิมถูกยกเลิก) — เก็บไว้ที่ branch + stash `wip: parked fe-09c` ไม่รวมเข้า `main`; ลบไฟล์ชั่วคราว `vite.config.acc-verify.ts` และปิด vite preview ทดสอบ (port 3100) แล้ว
 
 <!-- Lead appends verified handoff entries below. -->
