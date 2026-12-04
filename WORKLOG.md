@@ -103,3 +103,12 @@
 - **Local dev:** รีสตาร์ท vite dev server (พอร์ต 5173, PID เดิมเริ่มก่อน merge และไม่รีโหลดโมดูลที่เปลี่ยนผ่าน git) — ยืนยันโมดูลที่เสิร์ฟ import `@iconify/react` แล้ว, `GET /dashboard` 200; ตรวจซ้ำบน main: `tsc -b` exit 0, vitest 18 ไฟล์/160 เทสต์ ผ่าน
 - **หมายเหตุ:** ไอคอนต้องการเน็ตเวิร์กที่เข้าถึง `api.iconify.design` (ยิงครั้งแรกแล้วแคชในเบราว์เซอร์); Iconify แนะนำแอป production ขนาดใหญ่ใช้แบบ bundle/self-host — สลับได้ที่จุดเดียวใน `icons.tsx`
 
+
+### ช่องติ๊ก "รอยืนยันการจอง" ใน dialog สร้างการจอง — 2026-12-04
+- **สถานะ:** DONE (PR #43 merged เข้า `main` @ `f5ecb0f` ตามอนุมัติเดิมของผู้ใช้ "บน local แสดงเข้าโปรเจคหลักเลย")
+- **ขอบเขต (FE only):** เพิ่ม checkbox "รอยืนยันการจอง" + hint "ถ้าไม่ติ๊ก การจองจะถูกยืนยันทันที" ใต้ช่องหมายเหตุของ dialog สร้างการจอง; ค่าเริ่มต้น (ไม่ติ๊ก) สร้างเป็น `CONFIRMED` ทันที, ติ๊ก = `PENDING` ถือห้อง 15 นาที (ADR-020); แสดงเฉพาะโหมดสร้าง ไม่แสดงในโหมดแก้ไข; ไม่แตะ backend/contract (`POST /api/reservations` รับ `status` อยู่แล้ว)
+- **ไฟล์:** `ReservationForm.tsx` (+21), `ReservationDialog.tsx` (+16/−15), `ReservationDialog.test.tsx` (+30/−5, +1 เคส, assert ไม่แสดงใน edit mode)
+- **Sub-agent:** implement โดย sub-agent ใน worktree `c81b221f` ตาม brief; Lead รีวิว diff ทีละไฟล์ นำผลมาลง branch `agent/frontend/fe-05-confirm-checkbox` และรันเวอริฟิเคชันเอง; worktree ลบไม่สำเร็จชั่วคราว (file lock) — ลบ branch `openhands/c81b221f` แล้ว
+- **Checks (Lead รันเอง):** `tsc -b` exit 0, vitest **18 ไฟล์/161 เทสต์** ผ่าน (+1 จากเดิม 160), lint exit 0, build exit 0
+- **PR:** #43 → main (merge commit `f5ecb0f`); ลบ branch ต้นทาง local+remote แล้ว
+
