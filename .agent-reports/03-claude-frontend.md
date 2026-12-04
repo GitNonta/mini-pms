@@ -106,3 +106,14 @@ fe-wizard-booking (ADR-022 / contract r6)
 - **Tests not run:** E2E/Playwright (repo ยังไม่มี)
 - **หมายเหตุสภาพแวดล้อม:** working tree นี้ถูก agent อื่นสลับ branch ระหว่างทาง การแก้ที่ยังไม่ commit เคยหายหนึ่งครั้ง — รอบนี้ commit ทันที
 - **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`
+
+## 2026-12-04 — fe-book-room-photos (รูปห้องในการ์ดห้อง + ดูรูปเต็ม)
+
+- **Status:** `REVIEW`
+- **Scope:** การ์ดห้องแต่ละประเภท (Standard / Deluxe / Suite) ในการ์ดห้องของหน้า `/book` มีรูปห้อง 3 รูปต่อประเภท เลื่อนเองทุก 4 วินาทีแบบ cross-fade (หยุดเมื่อชี้/โฟกัส และเคารพ `prefers-reduced-motion`) พร้อมจุดนำทางและตัวนับ `1 / 3`; คลิกรูป = เปิดตัวดูรูปเต็มจอ (ลูกศรก่อนหน้า/ถัดไป, Esc หรือคลิกพื้นหลังเพื่อปิด, ล็อกการเลื่อนหน้า, คืนโฟกัสกลับปุ่มเดิม)
+- **Files:** ใหม่ `frontend/src/features/direct-booking/RoomPhotoStrip.tsx` + `.test.tsx`; แก้ `BookingSearchPage.tsx` (การ์ดห้องเป็น `card overflow-hidden` + `<RoomPhotoStrip>` เหนือเนื้อหา) และ `BookingSearchPage.test.tsx` (assert ว่าการ์ดมีปุ่มเปิดรูปเต็ม); รูปใหม่ 9 ไฟล์ใน `frontend/public/hotel/rooms/` (standard-1..3, deluxe-1..3, suite-1..3)
+- **หมายเหตุรูป:** เป็นภาพเดโมที่สร้างขึ้น (เหมือน `public/hotel/*.jpg` เดิม) เพราะ `DIRECT_BOOKING_SPEC.md` §133 ยังรอรูปจริงจากเจ้าของ — แค่แทนไฟล์ชื่อเดิมได้โดยไม่ต้องแก้โค้ด
+- **Tests run:** `npx vitest run src/features/direct-booking` 14/14 · `npm run typecheck` 0 · `npm run lint` 0 · `npm run build` exit 0 · Chrome headless 1400×1000: 3 การ์ดมีรูปครบ, รูปโหลดจริง (`naturalWidth 1184`, broken 0), ตัวดูรูปเต็มเปิดทับหน้าได้
+- **Tests not run:** E2E/Playwright (repo ยังไม่มี) — ตรวจด้วยภาพนิ่งเท่านั้น ไม่ได้ทดสอบการปัดบนมือถือ
+- **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`, `DateRangeField.tsx` (ไฟล์ WIP ของ agent อื่นที่ค้างใน working tree)
+---

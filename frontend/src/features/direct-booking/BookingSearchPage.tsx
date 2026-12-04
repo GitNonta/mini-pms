@@ -5,6 +5,7 @@ import { useAvailableRooms, useRooms } from '../../api/queries'
 import type { Money, Reservation } from '../../api/types'
 import { EmptyState, ErrorState, LoadingState } from '../../components/states'
 import HotelGallery from './HotelGallery'
+import RoomPhotoStrip from './RoomPhotoStrip'
 import {
   addDays,
   formatDate,
@@ -357,19 +358,22 @@ export default function BookingSearchPage() {
                 {groups.map((group) => {
                   const total = multiplyDecimal(group.price, nights)
                   return (
-                    <li key={group.key} className="card p-4">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-mute">{group.key}</p>
-                      <p className="mt-1 text-[15px] font-semibold">{group.name}</p>
-                      <p className="mt-2 text-[13px] text-ink-soft">{formatTHB(group.price)} / คืน</p>
-                      <p className="mt-1 text-[12px] text-ink-mute">เหลือ {group.rooms} ห้อง</p>
-                      {total && (
-                        <p className="mt-3 border-t border-line pt-2 text-[13px] font-medium">
-                          รวม {nights} คืน {formatTHB(total)}
-                        </p>
-                      )}
-                      <button className="btn btn-primary mt-3 h-9 w-full text-xs" onClick={() => openHold(group)}>
-                        เลือกห้องนี้
-                      </button>
+                    <li key={group.key} className="card overflow-hidden">
+                      <RoomPhotoStrip code={group.key} name={group.name} />
+                      <div className="p-4">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-mute">{group.key}</p>
+                        <p className="mt-1 text-[15px] font-semibold">{group.name}</p>
+                        <p className="mt-2 text-[13px] text-ink-soft">{formatTHB(group.price)} / คืน</p>
+                        <p className="mt-1 text-[12px] text-ink-mute">เหลือ {group.rooms} ห้อง</p>
+                        {total && (
+                          <p className="mt-3 border-t border-line pt-2 text-[13px] font-medium">
+                            รวม {nights} คืน {formatTHB(total)}
+                          </p>
+                        )}
+                        <button className="btn btn-primary mt-3 h-9 w-full text-xs" onClick={() => openHold(group)}>
+                          เลือกห้องนี้
+                        </button>
+                      </div>
                     </li>
                   )
                 })}

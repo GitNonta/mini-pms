@@ -113,6 +113,9 @@ describe('BookingSearchPage', () => {
     expect(await screen.findByText('Deluxe')).toBeInTheDocument()
     expect(screen.getByText('Standard')).toBeInTheDocument()
     expect(screen.getAllByText('เหลือ 1 ห้อง')).toHaveLength(2)
+    // การ์ดห้องมีรูปห้องให้เปิดดูเต็มได้
+    const deluxeCard = screen.getByText('Deluxe').closest('li')!
+    expect(within(deluxeCard).getByRole('button', { name: 'ดูรูป Deluxe ขนาดเต็ม' })).toBeInTheDocument()
     // 2 คืน: 1800 x 2 = 3600, 1200 x 2 = 2400 (คิดด้วยจำนวนเต็มสตางค์)
     expect(screen.getByText(/รวม 2 คืน ฿3,600\.00/)).toBeInTheDocument()
     expect(screen.getByText(/รวม 2 คืน ฿2,400\.00/)).toBeInTheDocument()
