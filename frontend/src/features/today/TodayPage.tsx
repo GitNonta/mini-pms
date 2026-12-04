@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useReservations, useRooms } from '../../api/queries'
 import type { Reservation, Room } from '../../api/types'
@@ -108,12 +108,21 @@ interface Alert {
 export default function TodayPage() {
   const [day, setDay] = useState(() => todayAtHotel())
   const [notice, setNotice] = useState('')
+  const [problem, setProblem] = useState('')
   const [tab, setTab] = useState<'in' | 'out'>('in')
   const openCreate = useCreateBooking()
 
   const rooms = useRooms()
   const arrivals = useReservations({ checkInOn: day, status: 'CONFIRMED' })
   const departures = useReservations({ checkOutOn: day, status: 'CHECKED_IN' })
+  const staying = useReservations({ status: 'CHECKED_IN' })
+  // Departures of the viewed day have their own tab, so only guests staying beyond it are listed here.
+  const inHouse = useMemo(() => (staying.data ?? []).filter((r) => r.checkOut > day), [staying.data, day])
+  // A stale row unmounts right after its PATCH, so its message has to live on the page, not in the row.
+  const done = (message: string) => {
+    setProblem('')
+    setNotice(message)
+  }
   const overnight = useReservations({ from: day, to: addDays(day, 1) })
 
   const activeRooms = (rooms.data ?? []).filter((r) => r.isActive)
@@ -206,6 +215,11 @@ export default function TodayPage() {
       <p aria-live="polite" className={notice ? 'text-sm font-medium text-ok' : 'sr-only'}>
         {notice}
       </p>
+      {problem && (
+        <p role="alert" className="rounded-lg border border-danger/25 bg-danger-soft p-3 text-sm font-medium text-danger">
+          {problem} รายการถูกโหลดใหม่จากเซิร์ฟเวอร์แล้ว
+        </p>
+      )}
 
       {loadError ? (
         <div className="card">
@@ -356,7 +370,7 @@ export default function TodayPage() {
                     <section aria-label="แขกที่มาถึง">
                       <ul>
                         {arrivals.data.map((r) => (
-                          <FrontDeskRow key={r.id} reservation={r} room={(rooms.data ?? []).find((x) => x.id === r.room.id)} action="check-in" onDone={setNotice} />
+                          <FrontDeskRow key={r.id} reservation={r} room={(rooms.data ?? []).find((x) => x.id === r.room.id)} action="check-in" day={day} onDone={done} onStale={setProblem} />
                         ))}
                       </ul>
                     </section>
@@ -371,7 +385,7 @@ export default function TodayPage() {
                   <section aria-label="แขกที่ออก">
                     <ul>
                       {departures.data.map((r) => (
-                        <FrontDeskRow key={r.id} reservation={r} room={(rooms.data ?? []).find((x) => x.id === r.room.id)} action="check-out" onDone={setNotice} />
+                        <FrontDeskRow key={r.id} reservation={r} room={(rooms.data ?? []).find((x) => x.id === r.room.id)} action="check-out" day={day} onDone={done} onStale={setProblem} />
                       ))}
                     </ul>
                   </section>
@@ -379,6 +393,37 @@ export default function TodayPage() {
               </div>
             </section>
           </div>
+
+          <section aria-labelledby="inhouse-title" className="card shrink-0 overflow-hidden">
+            <div className="flex items-center gap-2 border-b border-line px-4 py-3">
+              <ClockIcon size={16} className={BLUE.text} />
+              <h2 id="inhouse-title" className="text-[14px] font-semibold">
+                แขกที่เข้าพักอยู่
+              </h2>
+              <span className="ml-auto text-[11.5px] text-ink-mute">{inHouse.length} รายการ</span>
+            </div>
+            {staying.error ? (
+              <ErrorState error={staying.error} onRetry={() => void staying.refetch()} />
+            ) : staying.isPending ? (
+              <LoadingState label="กำลังโหลดแขกที่เข้าพักอยู่" />
+            ) : inHouse.length === 0 ? (
+              <p className="px-4 py-8 text-center text-[12.5px] text-ink-mute">ไม่มีแขกที่เข้าพักอยู่ต่อหลังวันนี้</p>
+            ) : (
+              <ul>
+                {inHouse.map((r) => (
+                  <FrontDeskRow
+                    key={r.id}
+                    reservation={r}
+                    room={(rooms.data ?? []).find((x) => x.id === r.room.id)}
+                    action="in-house"
+                    day={day}
+                    onDone={done}
+                    onStale={setProblem}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
 
           <div className="grid shrink-0 gap-3 xl:grid-cols-2">
             {/* Quick menu */}

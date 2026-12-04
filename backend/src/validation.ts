@@ -1,12 +1,20 @@
 import { z, type ZodType } from "zod";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /** Rejects 2026-02-30 and 2026-13-45 instead of letting Date roll them over. */
 export function isRealDate(value: string): boolean {
   if (!ISO_DATE.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+/** Validates YYYY-MM with month 01..12 and year 1970..2100. */
+export function isRealMonth(value: string): boolean {
+  if (!ISO_MONTH.test(value)) return false;
+  const year = Number(value.slice(0, 4));
+  return year >= 1970 && year <= 2100;
 }
 
 export function parseIsoDate(value: string): Date {
@@ -22,8 +30,12 @@ export const reservationStatuses = [
 
 export const housekeepingStatuses = ["DIRTY", "CLEANING", "CLEAN"] as const;
 export const operationalStatuses = ["ACTIVE", "OUT_OF_SERVICE"] as const;
+export const reportModes = ["BOOKED", "STAYED"] as const;
 
 export const isoDate = z.string().refine(isRealDate, "Use a real calendar date in YYYY-MM-DD");
+export const isoMonth = z
+  .string()
+  .refine(isRealMonth, "Use a real calendar month in YYYY-MM (1970..2100)");
 export const positiveId = z.coerce.number().int().positive();
 export const decimalString = z
   .string()
@@ -97,3 +109,8 @@ export const updateRoomTypeBody = z
     basePrice: decimalString.optional(),
   })
   .refine((body) => Object.keys(body).length > 0, "Provide name and/or basePrice.");
+
+export const monthlyReportQuery = z.object({
+  month: isoMonth,
+  mode: z.enum(reportModes).default("BOOKED"),
+});

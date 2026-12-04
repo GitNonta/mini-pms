@@ -261,6 +261,7 @@ export async function changeReservationStatus(
   ) {
     fail(409, "ROOM_NOT_READY", `Room ${existing.room.roomNumber} is not ready for check-in.`, {
       roomNumber: existing.room.roomNumber,
+      isActive: existing.room.isActive,
       housekeepingStatus: existing.room.housekeepingStatus,
       operationalStatus: existing.room.operationalStatus,
     });

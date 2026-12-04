@@ -29,11 +29,18 @@
   - Error codes handled with Thai text: `IMPORT_BATCH_NOT_FOUND` (404), `FILE_TOO_LARGE` (413), `UNSUPPORTED_FILE_TYPE` (415), `VALIDATION_ERROR` (400, with server message and missing columns), `NETWORK_ERROR`, `INTERNAL_ERROR` (500). Row codes: `ROOM_NOT_FOUND`, `VALIDATION_ERROR`, `INVALID_DATE_RANGE`, `ROOM_NOT_BOOKABLE`, `RESERVATION_CONFLICT`.
   - Accessibility: table caption, `scope` headers, polite live region, errors in `role="alert"`, focus to result heading, native keyboard-operable controls.
 
+- Slice 7 — reservation actions (branch `agent/frontend/fe-07-reservation-actions`). Uses only `PATCH /api/reservations/:id/status {status}`; no new endpoint or field.
+  - Entry points added: reservation dialog (from the matrix) CONFIRMED gets "เช็คอิน" (any date; `ROOM_NOT_READY` shows room number and cleanliness from `error.details`, booking stays "จองแล้ว", dialog stays open with typed values); CHECKED_IN gets "เช็คเอาท์" / "เช็คเอาท์ก่อนกำหนด"; CHECKED_OUT and CANCELLED stay read-only. `/today` arrivals get "ยกเลิก" with a confirmation group; new third section "แขกที่เข้าพักอยู่" (all CHECKED_IN with `checkOut` after the viewed day, from `GET /api/reservations?status=CHECKED_IN`, filtered client-side; same-day departures stay in their own section) with nights left (display only), housekeeping badge and early check-out.
+  - Early check-out (hotel today before `checkOut`) always needs a confirmation group. It follows ADR-010 option B (still "Proposed"): only the status changes, the booked dates and total stay as booked, the remaining nights are NOT freed or refunded automatically, and the room becomes "ยังไม่ทำความสะอาด". Normal check-out (check-out date today or past) has no extra step. Departures rows use the same rule if a future day is viewed.
+  - Notices: `useRefresh` in `api/mutations.ts` was already fire-and-forget on main, so no change was needed there; regression tests added. `INVALID_STATUS_TRANSITION` and `RESERVATION_NOT_FOUND` also reload the lists (`onError`); on `/today` that message is shown at page level so it outlives the row that disappears on reload.
+  - Buttons are disabled while a request is pending. Accessibility: `aria-label` with room and guest, confirmation `role="group"` with a label, errors in `role="alert"`, status as text.
+
 
 ## Files created or changed
 - Slice 5: `frontend/src/features/housekeeping/HousekeepingPage.tsx`, `RoomCard.tsx`, `HousekeepingPage.test.tsx`; `frontend/src/api/types.ts` (`HousekeepingRoom`), `queries.ts` (`useHousekeepingRooms`), `mutations.ts` (`useSetHousekeeping`); `frontend/src/lib/date.ts` (`formatTimeAtHotel`)
 - Slice 6: `frontend/src/features/import/ImportPage.tsx`, `UploadStep.tsx`, `PreviewStep.tsx`, `ResultStep.tsx`, `RowsTable.tsx`, `importLabels.ts`, `ImportPage.test.tsx`; `frontend/src/api/imports.ts` (new hooks), `frontend/src/api/types.ts` (import types); `frontend/src/lib/errors.ts` (added `describeCode`; no codes removed)
 - `frontend/src/App.tsx` (routes `/housekeeping` -> `HousekeepingPage`, `/import` -> `ImportPage`; `Placeholder` remains only for the not-found route)
+- Slice 7: `frontend/src/features/reservations/ReservationDialog.tsx`, `EarlyCheckoutConfirm.tsx` (new), `ReservationDialog.test.tsx`; `frontend/src/features/today/TodayPage.tsx`, `FrontDeskRow.tsx`, `TodayPage.test.tsx`; `frontend/src/lib/errors.ts` (`describeStatusError`, `isStaleReservationError`); `frontend/src/api/mutations.ts` (reload on stale errors)
 - `.agent-reports/03-claude-frontend.md`
 
 ## Decisions or contract changes requested
@@ -49,12 +56,16 @@
 | `npx vitest run` | PASS | 11 files, 83 tests |
 | `npm run build` | PASS | exit 0 |
 
+Slice 7 re-run (branch `agent/frontend/fe-07-reservation-actions`): `npx tsc -b --noEmit` exit 0; `npx eslint .` exit 0; `npx vitest run` 11 files, 100 tests passed; `npm run build` exit 0.
+
 Tests use fake servers shaped like API_CONTRACT 4.10/4.11 (housekeeping) and `backend/src/routes/imports.ts` (CSV). They do not prove the real server behaves identically. Housekeeping tests include an external change appearing after one 5 s poll (fake timers).
 
 ## Tests not executed
 - Housekeeping actions/polling and CSV preview/commit against the real backend: NOT RUN (writes to the dev database).
 - Real browser rendering, responsive checks, keyboard walkthrough, screen reader, `axe` / `pa11y`: NOT RUN.
 - The real-time 10 s housekeeping criterion was verified only with fake timers.
+- Slice 7 against the real backend (check-in, cancel, early check-out, `ROOM_NOT_READY`, stale transitions): NOT RUN; only stateful fake `fetch` servers were used.
+- Slice 7 in a real browser, responsive layout, keyboard walkthrough, screen reader, `axe` / `pa11y`: NOT RUN.
 
 ## Known limitations / risks
 - Gap: the CSV preview rows carry only `rowNumber`, `result`, `errors` (codes). There is no per-row status, so CHECKED_IN / CHECKED_OUT rows cannot be highlighted for operator review (contract 4.12 asks for this). The UI does not guess; the backend needs to expose a flag.
@@ -63,6 +74,10 @@ Tests use fake servers shaped like API_CONTRACT 4.10/4.11 (housekeeping) and `ba
 - Commit rows keep INVALID rows (result `INVALID`), so they appear in the final table as not imported.
 - Housekeeping polling is every 5 s per open board; many open tabs multiply requests (MVP has no push).
 - Not visually verified on narrow screens.
+- Slice 7: early check-out only changes the reservation status (ADR-010 option B, "Proposed"). The remaining nights are not freed or refunded and the booked total is unchanged; the UI says so in the confirmation. If the Lead chooses option A or C, the confirmation text and the backend change.
+- Slice 7: the in-house list reads every CHECKED_IN reservation and filters `checkOut > day` client-side; guests left CHECKED_IN past their check-out date (overdue) are not listed anywhere on `/today`.
+- Slice 7: the dialog check-in acts on the saved booking; unsaved edits in the form are not sent.
+- Slice 7: that the real backend allows check-in/check-out on any date (API_CONTRACT 4.9) was taken from the contract, not confirmed against a running server.
 
 ## Blockers / help needed
 - Please confirm `API_CONTRACT v1 r2` as the baseline.
@@ -78,7 +93,8 @@ None left.
 
 ## Sub-agents used
 - Slice 6 implementer sub-agent: built the CSV import feature in an isolated worktree.
-- Merge resolver sub-agent (this edit): merged `origin/main` into the branch, resolved the `App.tsx` and report conflicts, and re-ran tsc, eslint, vitest and build.
+- Slice 7 implementer sub-agent (this edit): built the reservation actions, tests and report update in an isolated worktree.
+- Merge resolver sub-agent (earlier edit): merged `origin/main` into the branch, resolved the `App.tsx` and report conflicts, and re-ran tsc, eslint, vitest and build.
 
 ## Suggested next owner and action
 - Lead: review PR #17, run a CSV preview and commit against seeded data in a browser, decide on the CHECKED_IN / CHECKED_OUT flag gap, then merge.
