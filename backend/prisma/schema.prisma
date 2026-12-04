@@ -82,12 +82,43 @@ model Reservation {
   guest       Guest           @relation(fields: [guestId], references: [id])
   importBatch ImportBatch?    @relation(fields: [importBatchId], references: [id])
   importRows  ImportBatchRow[]
+  payments    Payment[]
 
   @@index([roomId, checkIn, checkOut])
   @@index([checkIn])
   @@index([checkOut])
   @@index([status])
   @@map("reservations")
+}
+
+// Payments & Accounting (API_CONTRACT.md §4.14, ADR-020). CHECK constraints and
+// indexes live in the hand-written payments migration.
+model Payment {
+  id              Int       @id @default(autoincrement())
+  paymentNo       String    @unique @map("payment_no") @db.VarChar(30)
+  reservationId   Int       @map("reservation_id")
+  amount          Decimal   @db.Decimal(12, 2)
+  method          String    @default("CASH") @db.VarChar(20)
+  paidAt          DateTime  @default(now()) @map("paid_at") @db.Timestamptz(6)
+  receiptIssued   Boolean   @default(false) @map("receipt_issued")
+  receiptNo       String?   @unique @map("receipt_no") @db.VarChar(30)
+  receiptIssuedAt DateTime? @map("receipt_issued_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  reservation Reservation @relation(fields: [reservationId], references: [id])
+
+  @@index([reservationId])
+  @@index([paidAt])
+  @@map("payments")
+}
+
+// Per-UTC-day counter backing receipt numbers RCP-<YYYYMMDD>-<0001..>.
+model ReceiptCounter {
+  day     String @id @map("day") @db.VarChar(10)
+  counter Int    @default(0)
+
+  @@map("receipt_counters")
 }
 
 model HousekeepingLog {
