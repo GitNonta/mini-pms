@@ -154,10 +154,6 @@ export default function AccountingPage() {
   const periodLabel = `${period} วัน`
   const rangeLabel = `${formatThaiBuddhistShort(from)} – ${formatThaiBuddhistShort(to)}`
 
-  const afterPaid = () => {
-    setToast('บันทึกการชำระแล้ว')
-    refresh()
-  }
   const afterReceipt = (payment: Payment) => {
     setToast(payment.receiptNo ? `ออกใบเสร็จแล้ว ${payment.receiptNo}` : 'ออกใบเสร็จแล้ว')
     refresh()
@@ -303,7 +299,6 @@ export default function AccountingPage() {
               rows={rows}
               selected={selected}
               onSelect={(id) => setSelectedId(id ? Number(id) : null)}
-              onPaid={afterPaid}
               onReceipt={afterReceipt}
               receiptCandidate={receiptCandidate}
             />

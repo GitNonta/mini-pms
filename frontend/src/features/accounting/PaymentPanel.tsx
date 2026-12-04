@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { api } from '../../api/client'
-import type { DueRow, Payment, PaymentMethod } from '../../api/types'
+import type { DueRow, Payment } from '../../api/types'
 import { describeError } from '../../lib/errors'
 import { formatTHB } from '../../lib/money'
 import ReceiptDialog from './ReceiptDialog'
@@ -10,39 +10,44 @@ interface Props {
   rows: DueRow[] | undefined
   selected: DueRow | null
   onSelect: (id: string) => void
-  onPaid: (payment: Payment) => void
   onReceipt: (payment: Payment) => void
   /** การชำระเงินล่าสุดของแถวที่เลือก เมื่อยังมีใบเสร็จที่ยังไม่ออก */
   receiptCandidate: Payment | null
 }
 
-/** การ์ดขวา: บันทึกการชำระเงินของการเข้าพักที่เลือก แล้วออกใบเสร็จ */
-export default function PaymentPanel({ rows, selected, onSelect, onPaid, onReceipt, receiptCandidate }: Props) {
-  const [method, setMethod] = useState<PaymentMethod>('CASH')
+/** การ์ดขวา: ออกใบเสร็จของการเข้าพักที่เลือกในคลิกเดียว */
+export default function PaymentPanel({ rows, selected, onSelect, onReceipt, receiptCandidate }: Props) {
   const [problem, setProblem] = useState<string | null>(null)
   const [issued, setIssued] = useState<{ payment: Payment; due: DueRow | null } | null>(null)
 
-  const pay = useMutation({
-    mutationFn: (row: DueRow) =>
-      api.post<{ data: Payment }>('/payments', { reservationId: row.reservationId, amount: row.balance, method }),
-    onSuccess: (res) => {
+  const issue = useMutation({
+    mutationFn: async (row: DueRow) => {
+      // ใช้การชำระล่าสุดที่ยังไม่ตัดเลขใบเสร็จก่อน; ถ้ายังไม่มีและมียอดคงเหลือ
+      // จึงบันทึกการชำระยอดคงเหลือให้แล้วออกใบเสร็จในขั้นตอนเดียวกัน
+      let payment = receiptCandidate
+      if (!payment) {
+        if (Number(row.balance) <= 0) {
+          throw new Error('ไม่พบรายการชำระเงินที่ออกใบเสร็จได้')
+        }
+        const paid = await api.post<{ data: Payment }>('/payments', {
+          reservationId: row.reservationId,
+          amount: row.balance,
+          method: 'CASH',
+        })
+        payment = paid.data
+      }
+      const res = await api.patch<{ data: Payment }>(`/payments/${payment.id}/receipt`, {})
+      return res.data
+    },
+    onSuccess: (payment) => {
       setProblem(null)
-      onPaid(res.data)
+      onReceipt(payment)
+      setIssued({ payment, due: selected })
     },
     onError: (err) => setProblem(describeError(err)),
   })
 
-  const receipt = useMutation({
-    mutationFn: (paymentId: number) => api.patch<{ data: Payment }>(`/payments/${paymentId}/receipt`, {}),
-    onSuccess: (res) => {
-      setProblem(null)
-      onReceipt(res.data)
-      setIssued({ payment: res.data, due: selected })
-    },
-    onError: (err) => setProblem(describeError(err)),
-  })
-
-  const pending = pay.isPending || receipt.isPending
+  const canIssue = Boolean(selected && (receiptCandidate || Number(selected.balance) > 0))
 
   return (
     <section aria-labelledby="acc-pay-title" className="card self-start lg:sticky lg:top-3">
@@ -72,42 +77,6 @@ export default function PaymentPanel({ rows, selected, onSelect, onPaid, onRecei
           </select>
         </div>
 
-        <fieldset>
-          <legend className="mb-1.5 text-xs font-medium text-ink-soft">ช่องทางการชำระ</legend>
-          <div className="flex gap-2">
-            <label
-              className={`flex flex-1 cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-[13px] font-medium transition-colors ${
-                method === 'CASH' ? 'border-brand bg-brand-soft text-brand-dark' : 'border-line bg-surface text-ink-soft hover:border-line-strong'
-              }`}
-            >
-              <input
-                type="radio"
-                name="acc-pay-method"
-                value="CASH"
-                checked={method === 'CASH'}
-                onChange={() => setMethod('CASH')}
-                className="accent-[#2563eb]"
-              />
-              โอนเงินสด
-            </label>
-            <label
-              className={`flex flex-1 cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-[13px] font-medium transition-colors ${
-                method === 'TRANSFER' ? 'border-brand bg-brand-soft text-brand-dark' : 'border-line bg-surface text-ink-soft hover:border-line-strong'
-              }`}
-            >
-              <input
-                type="radio"
-                name="acc-pay-method"
-                value="TRANSFER"
-                checked={method === 'TRANSFER'}
-                onChange={() => setMethod('TRANSFER')}
-                className="accent-[#2563eb]"
-              />
-              โอนเงิน
-            </label>
-          </div>
-        </fieldset>
-
         <div className="rounded-lg border border-line bg-sheet px-3.5 py-3">
           <p className="text-xs text-ink-mute">ยอดรวม</p>
           <p className="mt-0.5 text-[26px] font-semibold leading-none tracking-tight tabular-nums">
@@ -125,24 +94,13 @@ export default function PaymentPanel({ rows, selected, onSelect, onPaid, onRecei
 
         <button
           type="button"
-          disabled={!selected || pending || pay.isPending}
-          onClick={() => selected && pay.mutate(selected)}
+          disabled={!canIssue || issue.isPending}
+          onClick={() => selected && issue.mutate(selected)}
           className="btn h-10 w-full text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
           style={{ backgroundColor: '#2563eb', borderColor: '#2563eb' }}
         >
-          {pay.isPending ? 'กำลังบันทึก…' : 'บันทึกการชำระ'}
+          {issue.isPending ? 'กำลังออกใบเสร็จ…' : 'ออกใบเสร็จ'}
         </button>
-
-        {receiptCandidate && (
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => receipt.mutate(receiptCandidate.id)}
-            className="btn btn-quiet h-10 w-full text-sm font-semibold"
-          >
-            {receipt.isPending ? 'กำลังออกใบเสร็จ…' : 'ออกใบเสร็จ'}
-          </button>
-        )}
       </div>
 
       {issued && <ReceiptDialog payment={issued.payment} due={issued.due} onClose={() => setIssued(null)} />}
