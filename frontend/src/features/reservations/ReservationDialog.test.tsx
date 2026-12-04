@@ -74,7 +74,7 @@ function fillValid() {
   fireEvent.click(screen.getByLabelText(/วันเช็คอิน/))
   fireEvent.click(screen.getByRole('button', { name: formatDateLong(checkIn) }))
   fireEvent.click(screen.getByRole('button', { name: formatDateLong(checkOut) }))
-  fireEvent.click(screen.getByRole('button', { name: 'เสร็จแล้ว' }))
+  fireEvent.click(screen.getByRole('button', { name: 'ยืนยัน' }))
   fireEvent.change(screen.getByLabelText(/จำนวนผู้เข้าพัก/), { target: { value: '2' } })
   return { checkIn, checkOut }
 }
@@ -110,16 +110,17 @@ describe('ReservationDialog — create', () => {
     fireEvent.click(screen.getByLabelText(/วันเช็คอิน/))
     fireEvent.click(screen.getByRole('button', { name: formatDateLong(start) }))
     fireEvent.click(screen.getByRole('button', { name: formatDateLong(end) }))
+    fireEvent.click(screen.getByRole('button', { name: 'ยืนยัน' }))
     expect(screen.getByLabelText(/วันเช็คอิน/)).toHaveTextContent(formatDate(start))
     expect(screen.getByLabelText(/วันเช็คเอาท์/)).toHaveTextContent(formatDate(end))
     expect(screen.getByText('จำนวนคืน: 2')).toBeInTheDocument()
 
+    fireEvent.click(screen.getByLabelText(/วันเช็คอิน/))
     fireEvent.click(screen.getByRole('button', { name: formatDateLong(addDays(start, -1)) }))
+    fireEvent.click(screen.getByRole('button', { name: 'ยืนยัน' }))
+    expect(screen.queryByRole('button', { name: 'ยืนยัน' })).not.toBeInTheDocument()
     expect(screen.getByLabelText(/วันเช็คอิน/)).toHaveTextContent(formatDate(addDays(start, -1)))
     expect(screen.getByLabelText(/วันเช็คเอาท์/)).toHaveTextContent('เลือกวันที่')
-
-    fireEvent.click(screen.getByRole('button', { name: 'เสร็จแล้ว' }))
-    expect(screen.queryByRole('button', { name: 'เสร็จแล้ว' })).not.toBeInTheDocument()
   })
 
   it('posts a CONFIRMED booking by default and reports instant confirmation', async () => {
