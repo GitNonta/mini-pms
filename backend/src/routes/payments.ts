@@ -120,11 +120,17 @@ paymentRoutes.post("/", async (req, res) => {
       reservationId: input.reservationId,
     });
   }
-  if (reservation.status !== "CHECKED_IN" && reservation.status !== "CHECKED_OUT") {
+  // ADR-022 / contract r6: a CONFIRMED booking may take a deposit at booking time;
+  // a PENDING hold and a CANCELLED booking stay non-payable.
+  if (
+    reservation.status !== "CONFIRMED" &&
+    reservation.status !== "CHECKED_IN" &&
+    reservation.status !== "CHECKED_OUT"
+  ) {
     fail(
       409,
       "INVALID_STATUS_TRANSITION",
-      "payments are only accepted for checked-in or checked-out stays",
+      "payments are only accepted for confirmed, checked-in or checked-out stays",
       { reservationId: reservation.id, status: reservation.status },
     );
   }

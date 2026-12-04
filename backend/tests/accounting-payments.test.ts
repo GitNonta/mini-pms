@@ -103,7 +103,7 @@ describe("Payments & Accounting API (API_CONTRACT.md §4.14, ADR-020)", () => {
     checkIn: string,
     checkOut: string,
     guestName: string,
-    finalStatus: "CONFIRMED" | "CHECKED_IN" | "CHECKED_OUT" | "CANCELLED",
+    finalStatus: "PENDING" | "CONFIRMED" | "CHECKED_IN" | "CHECKED_OUT" | "CANCELLED",
   ): Promise<{ id: number; reservationCode: string; totalAmount: string }> {
     const room = await findRoomByNumber(server.call, roomNumber);
     const created = await server.call("POST", "/api/reservations", {
@@ -112,6 +112,7 @@ describe("Payments & Accounting API (API_CONTRACT.md §4.14, ADR-020)", () => {
       checkIn,
       checkOut,
       guestCount: 2,
+      ...(finalStatus === "PENDING" ? { status: "PENDING" } : {}),
     });
     assert.equal(
       created.status,
@@ -125,7 +126,7 @@ describe("Payments & Accounting API (API_CONTRACT.md §4.14, ADR-020)", () => {
         status: "CANCELLED",
       });
       assert.equal(cancelled.status, 200, `cancel failed: ${JSON.stringify(cancelled.body)}`);
-    } else if (finalStatus !== "CONFIRMED") {
+    } else if (finalStatus !== "CONFIRMED" && finalStatus !== "PENDING") {
       const checkedIn = await server.call("PATCH", `/api/reservations/${reservation.id}/status`, {
         status: "CHECKED_IN",
       });
@@ -202,13 +203,24 @@ describe("Payments & Accounting API (API_CONTRACT.md §4.14, ADR-020)", () => {
       assert.equal(res.body.error.code, "NOT_FOUND");
     });
 
-    it("returns 409 INVALID_STATUS_TRANSITION for CONFIRMED and CANCELLED reservations", async () => {
+    it("accepts a deposit for a CONFIRMED reservation (contract r6, ADR-022)", async () => {
       const confirmed = await bookStayed("104", "2026-12-05", "2026-12-07", "Confirmed Guest", "CONFIRMED");
-      const confirmedRes = await pay(confirmed.id, "100.00");
-      assert.equal(confirmedRes.res.status, 409);
-      assert.equal(confirmedRes.res.body.error.code, "INVALID_STATUS_TRANSITION");
+      const { res, body } = await pay(confirmed.id, "1000.00");
+      assert.equal(res.status, 201, JSON.stringify(res.body));
+      assert.equal(body.reservationId, confirmed.id);
+      assert.equal(body.amount, "1000.00");
+      assert.equal(body.receiptIssued, false);
+      assert.match(body.paymentNo, /^PAY-\d{8}-[0-9A-F]{5}$/);
+    });
 
-      const cancelled = await bookStayed("105", "2026-12-05", "2026-12-07", "Cancelled Guest", "CANCELLED");
+    it("returns 409 INVALID_STATUS_TRANSITION for PENDING and CANCELLED reservations", async () => {
+      const pending = await bookStayed("105", "2026-12-05", "2026-12-07", "Pending Guest", "PENDING");
+      const pendingRes = await pay(pending.id, "100.00");
+      assert.equal(pendingRes.res.status, 409, JSON.stringify(pendingRes.res.body));
+      assert.equal(pendingRes.res.body.error.code, "INVALID_STATUS_TRANSITION");
+      assert.equal(pendingRes.res.body.error.details.status, "PENDING");
+
+      const cancelled = await bookStayed("106", "2026-12-05", "2026-12-07", "Cancelled Guest", "CANCELLED");
       const cancelledRes = await pay(cancelled.id, "100.00");
       assert.equal(cancelledRes.res.status, 409);
       assert.equal(cancelledRes.res.body.error.code, "INVALID_STATUS_TRANSITION");
