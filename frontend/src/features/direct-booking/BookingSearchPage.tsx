@@ -172,7 +172,7 @@ export default function BookingSearchPage() {
             className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
           >
             <div>
-              <label htmlFor="guest-checkIn" className="block text-[12.5px] font-medium text-ink-soft">
+              <label htmlFor="guest-checkIn" className="block text-[12.5px] font-medium text-ink-soft lg:text-white/90">
                 วันเช็คอิน
               </label>
               <input
@@ -192,7 +192,7 @@ export default function BookingSearchPage() {
               )}
             </div>
             <div>
-              <label htmlFor="guest-checkOut" className="block text-[12.5px] font-medium text-ink-soft">
+              <label htmlFor="guest-checkOut" className="block text-[12.5px] font-medium text-ink-soft lg:text-white/90">
                 วันเช็คเอาท์
               </label>
               <input
