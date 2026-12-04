@@ -88,6 +88,8 @@ function BookedCell({
   continuesAfter,
   onSelect,
   compact,
+  onDragStartBooking,
+  onDragEndBooking,
 }: {
   reservation: Reservation
   span: number
@@ -95,18 +97,29 @@ function BookedCell({
   continuesAfter: boolean
   onSelect: (r: Reservation) => void
   compact: boolean
+  onDragStartBooking?: (r: Reservation) => void
+  onDragEndBooking?: () => void
 }) {
   if (reservation.status === 'CANCELLED') return null
   const label = RESERVATION_LABEL[reservation.status]
-  // ในมุมมอง 30 วัน ช่องหนึ่งคืนกว้างเพียงไม่กี่พิกเซล จึงเก็บสถานะไว้เฉพาะที่พอดี
-  const showMeta = !compact || span >= 3
+  // เฉพาะ CONFIRMED/PENDING ที่แก้ไขได้ตามสัญญา (4.8) จึงลากไปห้องอื่นได้
+  const movable = reservation.status === 'CONFIRMED' || reservation.status === 'PENDING'
+  // แถบแคบ (span = 1) แสดงเฉพาะสถานะแบบย่อ เพราะชื่อแขกใส่ไม่ลง — แถบอื่นแสดงให้ครบทุกบรรทัด
+  const meta = `${reservation.nights} คืน`
   return (
     <td colSpan={span} className={`border-b border-line align-middle ${compact ? 'p-0.5' : 'p-1'}`}>
       <button
         type="button"
         onClick={() => onSelect(reservation)}
+        {...(movable
+          ? {
+              draggable: true,
+              onDragStart: () => onDragStartBooking?.(reservation),
+              onDragEnd: () => onDragEndBooking?.(),
+            }
+          : {})}
         aria-label={`ห้อง ${reservation.room.roomNumber} ${reservation.guestName} ${label} เข้าพัก ${reservation.checkIn} ออก ${reservation.checkOut} เปิดรายละเอียด`}
-        title={`${reservation.guestName} · ${reservation.checkIn} → ${reservation.checkOut} · ${label}`}
+        title={`${reservation.guestName} · ${reservation.checkIn} → ${reservation.checkOut} · ${label}${movable ? ' · ลากไปห้องว่างเพื่อย้ายห้อง' : ''}`}
         className={`flex w-full items-center gap-2 overflow-hidden rounded-lg border text-left transition-[background-color,box-shadow] duration-150 ${BOOKED_STYLE[reservation.status]} ${
           compact ? 'min-h-7 px-1 py-0.5' : 'min-h-10 px-2 py-1'
         } ${continuesBefore ? 'rounded-l-none border-l-0 pl-1' : ''} ${continuesAfter ? 'rounded-r-none border-r-0 pr-1' : ''}`}
@@ -125,23 +138,74 @@ function BookedCell({
             {reservation.guestName}
             {continuesAfter ? ' ▸' : ''}
           </span>
-          {showMeta && (
-            <span className="mt-0.5 flex items-center gap-1 text-[10px] font-normal leading-none">
-              <span className="truncate">{label}</span>
-              <span aria-hidden="true" className="opacity-60">
-                ·
-              </span>
-              <span className="whitespace-nowrap">
-                {reservation.status === 'PENDING' ? (
-                  <HoldLeft holdExpiresAt={reservation.holdExpiresAt} />
-                ) : (
-                  `${reservation.nights} คืน`
-                )}
-              </span>
+          <span className="mt-0.5 flex items-center gap-1 text-[10px] font-normal leading-none">
+            <span className="truncate">{label}</span>
+            <span aria-hidden="true" className="opacity-60">
+              ·
             </span>
-          )}
+            <span className="whitespace-nowrap">
+              {reservation.status === 'PENDING' ? <HoldLeft holdExpiresAt={reservation.holdExpiresAt} /> : meta}
+            </span>
+          </span>
         </span>
       </button>
+    </td>
+  )
+}
+
+/**
+ * ช่องว่างในตาราง = จุดวางแถบการจองเพื่อย้ายห้อง เมื่อมีการจองถูกลากอยู่ (dropReady)
+ * ช่องจะไฮไลต์และรับ onDrop เรียก onDropped(reservation, ห้องของช่องนี้) — หน้าเปิดป็อปอัปยืนยันต่อเอง
+ */
+function FreeCell({
+  seg,
+  room,
+  compact,
+  dropReady,
+  dragging,
+  onDropped,
+}: {
+  seg: { kind: 'free'; day: string }
+  room: Room
+  compact: boolean
+  dropReady: boolean
+  dragging: Reservation | null
+  onDropped?: (reservation: Reservation, room: Room) => void
+}) {
+  const [hover, setHover] = useState(false)
+  const day = seg.day
+  const active = dropReady && onDropped !== undefined && dragging !== null
+
+  return (
+    <td
+      key={`${room.id}-free-${day}`}
+      data-testid={`free-cell-${room.roomNumber}-${day}`}
+      onDragOver={
+        active
+          ? (event) => {
+              event.preventDefault()
+              event.dataTransfer.dropEffect = 'move'
+              setHover(true)
+            }
+          : undefined
+      }
+      onDragLeave={active ? () => setHover(false) : undefined}
+      onDrop={
+        active
+          ? (event) => {
+              event.preventDefault()
+              setHover(false)
+              onDropped?.(dragging, room)
+            }
+          : undefined
+      }
+      className={`border-b border-l border-line/70 align-middle transition-colors ${compact ? 'p-0.5' : 'p-1'} ${
+        active && hover ? 'bg-brand-soft ring-2 ring-inset ring-brand' : ''
+      }`}
+    >
+      <span className="sr-only">
+        {active ? `ว่าง — ปล่อยเพื่อย้ายการจองที่ลากอยู่มาที่ห้อง ${room.roomNumber}` : 'ว่าง'}
+      </span>
     </td>
   )
 }
@@ -152,6 +216,7 @@ export default function RoomMatrix({
   days,
   today,
   onSelect,
+  onMoveRequest,
   compact = false,
 }: {
   rooms: Room[]
@@ -159,6 +224,8 @@ export default function RoomMatrix({
   days: string[]
   today: string
   onSelect: (r: Reservation) => void
+  /** ผู้ใช้ลากแถบการจองไปวางบนช่องว่างของห้องอื่น — หน้าเป็นคนเปิดป็อปอัปยืนยันก่อนเรียก API */
+  onMoveRequest?: (reservation: Reservation, room: Room, day: string) => void
   /** ทั้งเดือนในหน้าจอเดียว: คอลัมน์วันบาง ไม่มีบรรทัดวันในสัปดาห์/จำนวนห้องว่าง */
   compact?: boolean
 }) {
@@ -166,6 +233,8 @@ export default function RoomMatrix({
   const byRoom = indexByRoom(reservations)
   const colCount = days.length + 1
   const freePerDay = days.map((day) => rooms.filter((room) => !(byRoom.get(room.id) ?? []).some((r) => r.checkIn <= day && day < r.checkOut)).length)
+  // สถานะการลากแถบการจอง (ผู้ใช้ลากแถบไปวางบนช่องว่างเพื่อขอย้ายห้อง) — useState ตามสไตล์โค้ดเดิมของไฟล์นี้
+  const [dragging, setDragging] = useState<Reservation | null>(null)
 
   return (
     <div
@@ -249,16 +318,24 @@ export default function RoomMatrix({
                   </th>
                   {buildSegments(days, stays).map((seg, index) =>
                     seg.kind === 'free' ? (
-                      <td
+                      <FreeCell
                         key={`${room.id}-free-${seg.day}`}
-                        className={`border-b border-l border-line/70 align-middle ${compact ? 'p-0.5' : 'p-1'} ${
-                          seg.day === today ? 'bg-brand-soft/30' : ''
-                        }`}
-                      >
-                        <span className="sr-only">ว่าง</span>
-                      </td>
+                        seg={seg}
+                        room={room}
+                        compact={compact}
+                        dragging={dragging}
+                        dropReady={Boolean(onMoveRequest && dragging && dragging.room.id !== room.id)}
+                        onDropped={onMoveRequest ? (r, target) => onMoveRequest(r, target, seg.day) : undefined}
+                      />
                     ) : (
-                      <BookedCell key={`${room.id}-${seg.reservation.id}-${index}`} {...seg} onSelect={onSelect} compact={compact} />
+                      <BookedCell
+                        key={`${room.id}-${seg.reservation.id}-${index}`}
+                        {...seg}
+                        onSelect={onSelect}
+                        onDragStartBooking={onMoveRequest ? () => setDragging(seg.reservation) : undefined}
+                        onDragEndBooking={onMoveRequest ? () => setDragging(null) : undefined}
+                        compact={compact}
+                      />
                     ),
                   )}
                 </tr>

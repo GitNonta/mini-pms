@@ -35,7 +35,8 @@ export function useCreateReservation() {
 export function useUpdateReservation() {
   const refresh = useRefresh()
   return useMutation({
-    mutationFn: async ({ id, payload }: { id: number; payload: ReservationPayload }) =>
+    // PATCH บางส่วนตามสัญญา 4.8: ทุกฟิลด์เลือกได้ (เช่น ย้ายห้องส่งแค่ { roomId })
+    mutationFn: async ({ id, payload }: { id: number; payload: Partial<ReservationPayload> }) =>
       (await api.patch<DataResponse<Reservation>>(`/reservations/${id}`, payload)).data,
     onSuccess: refresh,
   })
