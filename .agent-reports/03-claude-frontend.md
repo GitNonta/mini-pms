@@ -2,7 +2,7 @@
 
 - **Agent / Role:** Frontend UI/UX Engineer (Claude) — fe-12 คลิกช่องว่างเพื่อสร้างการจอง
 - **Task ID:** fe-12 (ปัจจุบัน) — งานก่อนหน้า: fe-11 drag-to-move (PR #73), fe-wizard-booking (ADR-022)
-- **Status:** `REVIEW` — PR เปิดแล้ว รอ Lead review/merge (stacked บน fe-11 PR #73)
+- **Status:** `DONE` — PR #74 ถูก merge เข้า main แล้ว (2026-12-04, ตาม fe-11 PR #73 ที่ merge ก่อนหน้า)
 
 ## Task ID
 fe-12: คลิกช่องว่างในตารางห้องเพื่อเริ่มสร้างการจอง — เติมห้อง + วันที่ให้อัตโนมัติ
@@ -52,7 +52,7 @@ fe-12: คลิกช่องว่างในตารางห้องเ�
 
 - **Agent / Role:** Frontend UI/UX Engineer (Claude) — fe-11 ย้ายห้องด้วยการลาก + booking wizard
 - **Task ID:** fe-11 — งานก่อนหน้า: fe-wizard-booking (ADR-022 / contract r6)
-- **Status:** `REVIEW` — PR #73 เปิดแล้ว รอ Lead review/merge
+- **Status:** `DONE` — PR #73 ถูก merge เข้า main แล้ว (2026-12-04)
 
 ## Task ID
 fe-11: ย้ายห้องพักด้วยการลากแถบการจอง (drag-to-move) + แก้แถบ compact ไม่แสดงรายละเอียดครบ
