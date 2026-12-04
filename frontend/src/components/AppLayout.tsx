@@ -113,15 +113,9 @@ function Sidebar({ collapsed }: { collapsed: boolean }) {
         </ul>
       </nav>
 
-      {collapsed ? (
-        <div className="hidden pb-4 lg:block">
-          <div className="flex justify-center" title="Front Office">
-            <span className="grid size-8 place-items-center rounded-full bg-brand-soft text-[11px] font-semibold text-brand-dark">
-              FO
-            </span>
-          </div>
-        </div>
-      ) : (
+      {/* The profile lives with the menu: it only renders when the sidebar is expanded, never as a
+          floating badge in the collapsed rail. */}
+      {!collapsed && (
         <div className="hidden px-3 pb-3 lg:mt-auto lg:block">
           <div className="rounded-lg bg-canvas/80 p-3">
             <p className="text-[11px] font-semibold text-ink">โหมด MVP</p>
