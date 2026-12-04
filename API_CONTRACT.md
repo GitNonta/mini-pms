@@ -3,7 +3,7 @@
 **Contract version:** `v1`  
 **Base path:** `/api`  
 **Status:** Lead-approved baseline for implementation  
-**Revision:** `r3` (2026-12-04 — additive monthly report endpoint, ADR-019) — ดู Changelog ท้ายไฟล์ และ `DECISIONS.md`
+**Revision:** `r5` (2026-12-04 — monthly report §4.13, payments/accounting §4.14, `PENDING` hold) — ดู Changelog ท้ายไฟล์ และ `DECISIONS.md`
 
 ทุก Agent ต้องใช้ชื่อ Field, Route, Enum และ Error Code ตามเอกสารนี้ ห้ามเปลี่ยนชื่อเพื่อความสะดวกเฉพาะฝั่งตนเอง
 

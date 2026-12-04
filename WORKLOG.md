@@ -17,13 +17,13 @@
 | 0 | Lead / Gemini | Repo reconnaissance, ตรวจของเดิมและ Git status | None | DONE | `main` — recon พบว่า repo มีแต่เอกสาร ไม่มีโค้ด/ไม่มี `.git` |
 | 1 | Lead / Gemini | `API_CONTRACT.md`, `DECISIONS.md`, `backend/prisma/schema.prisma`, Schema freeze | Step 0 | DONE | Prisma schema freeze แล้ว (ADR-012); PostgreSQL 16.16 ติดตั้งในเครื่องแทน Docker |
 | 2 | Backend / DeepSeek | Backend API, migrations, seed, CSV import | Step 1 | DONE | migration + constraint + seed บน `main`; REST API §4.1–4.12 + CSV import เข้า `main` แล้วผ่าน PR #2 (`14f44e3`) และ verify ซ้ำบน `main`: tsc, build, reset+seed, smoke 53/53 |
-| 3A | Frontend / Claude | Room Matrix, Reservation UI, Housekeeping, CSV UI | API Contract v1; can build shell during Step 2 | IN_PROGRESS | merge แล้ว 3 slice: PR #6 `31af95f` (foundation), PR #7 `1c42480` (Room Matrix), PR #8 `be4cbe9` (reservation create/edit/cancel); เหลือ slice 4–6 (`today`, `housekeeping`, `import` — ยังเป็น `Placeholder` บน `main`) |
-| 3B | QA / GLM | Test matrix, unit/integration/concurrency tests | Test design after Step 1; integration after Step 2 | IN_PROGRESS | PR #11 `agent/frontend/fe-03-restore-tests` เปิดค้าง (frontend slice-3 tests); `backend/tests/**` ยังไม่มี |
-| 4 | Lead / Gemini | Integrate, full review, Acceptance Audit, README | Steps 2, 3A, 3B | TODO | — |
+| 3A | Frontend / Claude | Room Matrix, Reservation UI, Housekeeping, CSV UI | API Contract v1; can build shell during Step 2 | DONE | ครบทุก slice บน `main`: foundation/matrix/reservation (PR #6–#8), today, housekeeping, CSV import (ย้ายเข้า toolbar ของ matrix), accounting (PR #37), reports, dashboard; ตรวจซ้ำรอบ 2026-12-04: typecheck/lint/build ผ่าน, vitest 18 ไฟล์/161 เทสต์ |
+| 3B | QA / GLM | Test matrix, unit/integration/concurrency tests | Test design after Step 1; integration after Step 2 | DONE | `backend/tests/**` มี 6 ไฟล์ (availability-concurrency, reservations-pricing, lifecycle-housekeeping-csv, pending-hold, accounting-payments, monthly-report) รวม 89 เทสต์ ผ่าน 28 suites; frontend tests 18 ไฟล์/161 เทสต์ ผ่าน |
+| 4 | Lead / Gemini | Integrate, full review, Acceptance Audit, README | Steps 2, 3A, 3B | DONE | `README.md` (3 หัวข้อตามโจทย์) + `backend/.env.example` เพิ่มแล้วรอบ 2026-12-04; full checks บน `main` ผ่านทุกชุด (ดู handoff ท้ายไฟล์) |
 
 ## Shared contract baseline
 
-- API Contract: `API_CONTRACT.md` v1 revision `r2` — ไม่มีการเปลี่ยนสัญญาในรอบนี้
+- API Contract: `API_CONTRACT.md` v1 revision `r5` (เพิ่ม §4.13 monthly report, §4.14 payments/accounting, `PENDING` + `holdExpiresAt`)
 - Database owner: Lead (Prisma Schema); Backend (migrations/seed only after approval)
 - Business rules: `PRODUCT.md` + `AGENT_ORCHESTRATOR.md`
 - Architecture decisions: `DECISIONS.md`
@@ -111,4 +111,12 @@
 - **Sub-agent:** implement โดย sub-agent ใน worktree `c81b221f` ตาม brief; Lead รีวิว diff ทีละไฟล์ นำผลมาลง branch `agent/frontend/fe-05-confirm-checkbox` และรันเวอริฟิเคชันเอง; worktree ลบไม่สำเร็จชั่วคราว (file lock) — ลบ branch `openhands/c81b221f` แล้ว
 - **Checks (Lead รันเอง):** `tsc -b` exit 0, vitest **18 ไฟล์/161 เทสต์** ผ่าน (+1 จากเดิม 160), lint exit 0, build exit 0
 - **PR:** #43 → main (merge commit `f5ecb0f`); ลบ branch ต้นทาง local+remote แล้ว
+
+### รอบเก็บงาน: README + `.env.example` + full checks — 2026-12-04
+- **สถานะ:** REVIEW — งานอยู่บน branch `docs/readme-and-final-checks` และเปิด PR เข้า `main` เพื่อ review (Lead ไม่ merge PR ของตัวเอง)
+- **สิ่งที่พบจากการตรวจทั้ง repo:** ไม่มี `README.md` (โจทย์บังคับ 3 หัวข้อ), `backend/.env.example` มีอยู่แต่ไม่มีคำอธิบายว่าค่าไหนใช้ทำอะไรและสัมพันธ์กับ README ที่ยังไม่มี, สถานะ Step 3A/3B/4 ใน WORKLOG ค้างที่ `IN_PROGRESS`/`TODO`, และ revision ในหัว `API_CONTRACT.md` ค้างที่ `r3` ทั้งที่ Changelog ถึง `r5` แล้ว
+- **ไฟล์ที่เพิ่ม/แก้:** `README.md` (ใหม่), `backend/.env.example` (เพิ่มคำอธิบายภาษาไทย + ระเบียบ `TEST_DATABASE_URL`; **ค่า connection/รหัสผ่านเดิมไม่เปลี่ยน**), `WORKLOG.md`, `API_CONTRACT.md` (แก้เฉพาะบรรทัด revision เป็น `r5`; ไม่เปลี่ยนสัญญา/route/field ใด ๆ)
+- **Checks (Lead รันจริงบน `main` 2026-12-04 16:27):** backend `npx tsc --noEmit` exit 0, `npm run build` exit 0, `npm test` **89/89 ผ่าน 28 suites**; frontend `npm run typecheck` exit 0, `npm run lint` exit 0, `npm test` **161/161 ผ่าน 18 ไฟล์**, `npm run build` exit 0; `npx prisma generate` exit 0
+- **Not run:** browser E2E (ยังไม่มี Playwright/Cypress), `npm run api:smoke` (ไม่ได้รันในรอบนี้ — integration tests ชุด `backend/tests/**` ครอบเส้นทางเดียวกัน), และไม่ได้ทดสอบติดตั้งบนเครื่องใหม่จริง (ขั้นตอนใน README อ้างคำสั่งที่เคยรันบนเครื่องนี้)
+- **Next:** E2E เส้นทางหลัก, ชั้นควบคุมการเข้าถึงก่อนใช้งานจริง, ตัดสิน ADR-010
 
