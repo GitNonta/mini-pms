@@ -185,28 +185,27 @@ export default function RoomPhotoStrip({ code, name, children }: { code: string;
         {index + 1} / {total}
       </div>
 
-      <div className="absolute inset-x-0 top-10 z-10 flex justify-center">
-        <div className="flex items-center gap-1.5 rounded-full bg-black/30 px-2 py-1 backdrop-blur-sm">
-          {photos.map((photo, photoIndex) => (
-            <button
-              key={photo.src}
-              type="button"
-              aria-label={`ไปรูปที่ ${photoIndex + 1} ของ ${name}`}
-              aria-current={photoIndex === index ? 'true' : undefined}
-              onClick={() => setIndex(photoIndex)}
-              className={`h-1.5 rounded-full transition-all ${
-                photoIndex === index ? 'w-5 bg-white' : 'w-1.5 bg-white/55 hover:bg-white/80'
-              }`}
-            />
-          ))}
+      {/* เนื้อหาลอยบนรูปโดยไม่มีพื้นหลังกล่อง: ตัวอักษรจึงต้องเด่นกว่ารูปด้วยน้ำหนักและเงา */}
+      <div className="absolute inset-x-2 bottom-2 z-20 p-2 text-white [text-shadow:0_1px_1px_rgb(0_0_0/0.95),0_2px_5px_rgb(0_0_0/0.8),0_0_18px_rgb(0_0_0/0.6)] [&_p]:[-webkit-text-stroke:0.5px_rgb(0_0_0/0.55)] [&_p]:[paint-order:stroke_fill]">
+        {children}
+
+        <div className="mt-2.5 flex justify-center">
+          <div className="flex items-center gap-1.5 rounded-full bg-black/30 px-2 py-1 backdrop-blur-sm">
+            {photos.map((photo, photoIndex) => (
+              <button
+                key={photo.src}
+                type="button"
+                aria-label={`ไปรูปที่ ${photoIndex + 1} ของ ${name}`}
+                aria-current={photoIndex === index ? 'true' : undefined}
+                onClick={() => setIndex(photoIndex)}
+                className={`h-1.5 rounded-full transition-all ${
+                  photoIndex === index ? 'w-5 bg-white' : 'w-1.5 bg-white/55 hover:bg-white/80'
+                }`}
+              />
+            ))}
+          </div>
         </div>
       </div>
-
-      {children && (
-        <div className="absolute inset-x-2 bottom-2 z-20 rounded-xl border border-white/25 bg-black/35 p-3 text-white shadow-lift backdrop-blur-md">
-          {children}
-        </div>
-      )}
 
       {viewerOpen && createPortal(viewer, document.body)}
     </div>
