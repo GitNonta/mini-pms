@@ -16,6 +16,20 @@
 - **Impact:** `API_CONTRACT.md` §4.14 (r6, แก้ 1 ประโยค), `backend/src/routes/payments.ts` (เงื่อนไขสถานะ), `backend/tests/accounting-payments.test.ts` (เคส CONFIRMED ชำระได้ / PENDING ยัง 409), frontend wizard ใหม่ใน `frontend/src/features/reservations/**` และ `frontend/src/components/CreateBooking.tsx`; ไม่มี migration/Prisma change
 
 
+## ADR-023 — Direct Booking (Phase 3) must be a separate public surface on top of `PENDING` holds
+
+- **Status:** Proposed (2026-12-04) — ต้อง Accepted ก่อน implement; รายละเอียดอยู่ใน `DIRECT_BOOKING_SPEC.md`
+- **Context:** ฝ่ายการตลาดขอหน้าจองตรงบนเว็บโรงแรม (PRODUCT.md backlog ข้อ 8, P3) แต่ MVP ไม่มี Authentication และ `AGENTS.md` ห้ามเปิด API ที่ไม่มี auth สู่สาธารณะ ระบบปัจจุบันมีกลไกที่ใช้ต่อได้แล้ว: `PENDING` hold 15 นาทีที่ยกเลิกเอง (ADR-020, contract §4.7) และ PostgreSQL exclusion constraint กันจองซ้อน (ADR-002)
+- **Decision:**
+  - ห้ามใช้ `/api/*` เดิมกับแขกภายนอก ให้ทำ public surface แยก (ข้อเสนอชื่อ `/public/*`) ที่ตอบเฉพาะข้อมูลที่แขกต้องเห็น และต้องเปิดหลังผ่านเกต Authentication (G1) และการแยก deployment/ขอบเขตเครือข่าย (G2) เท่านั้น
+  - การจองจากเว็บใช้ `PENDING` hold เดิมเป็นกลไกจองชั่วคราว ไม่สร้างระบบ hold ตัวที่สอง และไม่เพิ่มตารางห้องว่างสำรอง
+  - ต้องมี idempotency key, rate limit, และรหัสอ้างอิงแบบสุ่ม (ไม่ใช้ `id` เรียงลำดับ) เพื่อกันการสร้างซ้ำและการเดาการจองคนอื่น
+  - รอบแรกเสนอ “จองแล้วชำระที่โรงแรม” ก่อน; การรับเงินออนไลน์เป็นขั้นถัดไปเมื่อเลือกผู้ให้บริการได้ (ยังไม่ตัดสิน)
+  - ต้องเพิ่มค่า `DIRECT` ใน CHECK ของ `reservations.source` (ปัจจุบัน `MANUAL`, `EXCEL_IMPORT`) เพื่อวัดผลการตลาด
+- **Reason:** ใช้ของที่พิสูจน์แล้ว (hold + exclusion constraint) แทนการสร้างกลไกจองใหม่ และคงเส้นแบ่งความปลอดภัยเดิมไว้ ไม่ให้การตลาดกลายเป็นช่องเปิดข้อมูลทั้งโรงแรม
+- **Impact:** ยังไม่มีการแก้โค้ดใน ADR นี้; เมื่อ Accepted ต้องแก้ `API_CONTRACT.md` (surface ใหม่), migration `reservations_source_check`, frontend route ฝั่งแขกแยกจาก Admin, และขั้นตอน deploy ที่จำกัดการเข้าถึง
+
+
 ## ADR-001 — Single API vocabulary
 
 - **Status:** Accepted
