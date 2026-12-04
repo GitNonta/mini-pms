@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { fail } from "../api-error";
 import { prisma } from "../db";
 import { formatSatang, toSatang } from "../money";
 import { parse } from "../validation";
@@ -18,11 +19,11 @@ function divideSatangRounded(totalSatang: bigint, divisor: number): string {
   return formatSatang(rounded);
 }
 
-/** Half-up rounding of a satang-per-unit ratio to 2 decimal places (no floats). */
-function satangRatioPct(numeratorSatang: bigint, denominatorSatang: bigint): number {
-  if (denominatorSatang <= 0n) return 0;
-  const scaled = (numeratorSatang * 1_000_000n * 2n + denominatorSatang) / (2n * denominatorSatang);
-  return Number(scaled) / 10_000;
+/** Half-up rounding of a ratio to a 2-decimal percentage number, matching SQL ROUND(100.0 * num / den, 2). */
+function roundPct2(num: number, den: number): number {
+  if (den <= 0) return 0;
+  const scaled = (BigInt(num) * 10_000n * 2n + BigInt(den)) / (2n * BigInt(den));
+  return Number(scaled) / 100;
 }
 
 /** Percentage change vs the previous window, null when the previous value is 0. */
@@ -61,6 +62,9 @@ function daysInMonth(year: number, month: number): number {
 accountingRoutes.get("/summary", async (req, res) => {
   const query = parse(accountingSummaryQuery, req.query);
   const { from, to } = query;
+  if (from > to) {
+    fail(400, "VALIDATION_ERROR", "from must be on or before to.", { from, to });
+  }
 
   const fromStart = new Date(`${from}T00:00:00.000Z`);
   const toEnd = addDays(to, 1);
@@ -166,16 +170,12 @@ accountingRoutes.get("/summary", async (req, res) => {
     const checkInStr = reservation.checkIn.toISOString().slice(0, 10);
     const checkOutStr = reservation.checkOut.toISOString().slice(0, 10);
     for (const key of monthKeys) {
-      const [yearStr, monthStr] = key.split("-");
-      const year = Number(yearStr);
-      const month = Number(monthStr);
-      const monthStart = `${key}-01`;
+      const monthStartStr = `${key}-01`;
       const nextMonth = shiftMonth(key, 1);
-      const monthStartStr = `${nextMonth.slice(0, 4)}-${nextMonth.slice(5, 7)}-01`;
-      const monthDays = daysInMonth(year, month);
+      const nextMonthStartStr = `${nextMonth.slice(0, 4)}-${nextMonth.slice(5, 7)}-01`;
 
       const overlapStart = checkInStr > monthStartStr ? checkInStr : monthStartStr;
-      const overlapEnd = checkOutStr < monthStartStr ? checkOutStr : monthStartStr;
+      const overlapEnd = checkOutStr < nextMonthStartStr ? checkOutStr : nextMonthStartStr;
       if (overlapStart >= overlapEnd) continue;
 
       const startIdx = Math.round(
@@ -196,7 +196,6 @@ accountingRoutes.get("/summary", async (req, res) => {
         stats.bookings += 1;
         stats.roomNights += nightsInMonth;
       }
-      void monthDays;
     }
   }
 
@@ -204,13 +203,12 @@ accountingRoutes.get("/summary", async (req, res) => {
     const stats = monthStats.get(key) ?? { revenueSatang: 0n, receipts: 0, bookings: 0, roomNights: 0 };
     const [yearStr, monthStr] = key.split("-");
     const monthDays = daysInMonth(Number(yearStr), Number(monthStr));
-    const capacitySatang = BigInt(ROOM_COUNT * monthDays) * 100n;
     return {
       month: key,
       revenue: formatSatang(stats.revenueSatang),
       receipts: stats.receipts,
       bookings: stats.bookings,
-      occupancyPct: satangRatioPct(BigInt(stats.roomNights) * 100n, capacitySatang),
+      occupancyPct: roundPct2(stats.roomNights, ROOM_COUNT * monthDays),
     };
   });
 

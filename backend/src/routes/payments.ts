@@ -76,10 +76,13 @@ function dayEnd(isoDate: string): Date {
 paymentRoutes.get("/", async (req, res) => {
   const query = parse(listPaymentsQuery, req.query);
 
+  // from/to are independent UTC-date filters on paid_at, each inclusive of its day.
+  const paidAtFilter: { gte?: Date; lt?: Date } = {
+    ...(query.from === undefined ? {} : { gte: new Date(`${query.from}T00:00:00.000Z`) }),
+    ...(query.to === undefined ? {} : { lt: dayEnd(query.to) }),
+  };
   const where = {
-    ...(query.from === undefined || query.to === undefined
-      ? {}
-      : { paidAt: { gte: new Date(`${query.from}T00:00:00.000Z`), lt: dayEnd(query.to) } }),
+    ...(Object.keys(paidAtFilter).length === 0 ? {} : { paidAt: paidAtFilter }),
     ...(query.reservationId === undefined ? {} : { reservationId: query.reservationId }),
   };
 
