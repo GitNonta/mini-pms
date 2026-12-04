@@ -12,7 +12,8 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/src/server.js",
-    "api:smoke": "tsx scripts/api-smoke.ts"
+    "api:smoke": "tsx scripts/api-smoke.ts",
+    "test": "tsx --test --test-concurrency=1 tests/*.test.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

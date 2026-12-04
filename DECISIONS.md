@@ -125,3 +125,10 @@
 - **Decision:** รับเฉพาะไฟล์นามสกุล `.csv` (ไม่สนตัวพิมพ์) มิฉะนั้นตอบ `415 UNSUPPORTED_FILE_TYPE`; จำกัดขนาด 2 MB ต่อไฟล์ มิฉะนั้น `413 FILE_TOO_LARGE`; `errors[]` รายแถวถูก de-dup ให้ code ที่ซ้ำเหลือค่าเดียว
 - **Reason:** ไฟล์ตามโจทย์ประมาณ 400 แถวคาดว่าต่ำกว่า 100 KB มาก ขีดจำกัด 2 MB จึงไม่ตัดการใช้งานจริง แต่กัน memory และการอัปโหลดผิดชนิด; de-dup ทำให้ผู้ใช้เห็นสาเหตุจริงโดยไม่เห็น code เดิมซ้ำหลายครั้ง (`message` ยังรวมข้อความของทุกสาเหตุ)
 - **Impact:** `backend/src/routes/imports.ts` (multer config) และ `backend/src/api-error.ts` (mapping `MulterError`); ทุกแถวยังมีผลลัพธ์ตาม ADR-007
+
+## ADR-019 — Monthly Occupancy & Revenue Report endpoint and dual mode
+
+- **Status:** Accepted (user-requested feature, 2026-12-04)
+- **Decision:** Add `GET /api/reports/monthly?month=YYYY-MM&mode=BOOKED|STAYED` (default `mode=BOOKED`) and Frontend `/reports` page with UTF-8 BOM CSV export.
+- **Reason:** Solves the manager's 3-hour/month manual Excel reporting problem (`BRIEF.md` §1, `PRODUCT.md` Backlog #6 & §2.3 Stretch). Because `PRODUCT.md` §5.1 #7 noted Occupancy/Revenue definitions awaited manager confirmation, supporting both `BOOKED` (`CONFIRMED`, `CHECKED_IN`, `CHECKED_OUT`) and `STAYED` (`CHECKED_IN`, `CHECKED_OUT`) answers both definitions without guessing. Cross-month stays pro-rate strictly by nights inside `[monthStart, nextMonthStart)` (`ROADMAP_AND_DB_DESIGN.md` §4.6), using `reservation.nightlyRate` snapshot and BigInt satang math serialized as decimal strings (ADR-004).
+- **Impact:** Additive endpoint `GET /api/reports/monthly` in `API_CONTRACT.md` §4.13 (`v1` revision `r3`); no breaking changes to existing endpoints or Prisma schema.
