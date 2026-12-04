@@ -82,3 +82,16 @@ fe-wizard-booking (ADR-022 / contract r6)
 - **Tests run:** `npx eslint frontend/src/features/direct-booking` 0 · `npx vitest run src/features/direct-booking src/App.test.tsx` 16/16
 - **Tests not run / blockers:** typecheck/lint ทั้งโปรเจกต์ยังแดงจากไฟล์ที่ agent อื่นแก้ค้าง (`CreateReservationWizard*.tsx`) — ไม่ได้แตะ; CI เป็นตัวยืนยัน
 - **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`
+
+---
+
+## 2026-12-04 — fe-book-dots-overlay (จุดนำทางสไลด์ซ้อนบนภาพ)
+
+- **Status:** `REVIEW`
+- **Scope:** แถว `flex items-center gap-1.5 px-3 py-2.5` (จุดนำทาง + “Mini Hotel · 30 ห้อง”) ย้ายมา **ซ้อนบนขอบล่างของภาพ** บนจอ `lg`: พื้นหลังโปร่งใส (`lg:bg-transparent`), จุดอยู่กึ่งกลาง (`lg:justify-center`), ข้อความชิดขวาเป็นสีขาว (`lg:text-white/85`), จุดที่ไม่ active เป็น `white/55`; จอเล็กยังเรียงใต้ภาพเหมือนเดิม
+- **ผลที่ตั้งใจ:** แถวจุดไม่กินพื้นที่แนวตั้งอีก การ์ดสไลด์เหลือเฉพาะภาพ หน้ารวมสั้นลง
+- **Files:** `frontend/src/features/direct-booking/HotelGallery.tsx` (PR #60, merge `3cb0e56`)
+- **Tests run:** `npx eslint src/features/direct-booking` 0 · CI PR #60 เขียว (frontend 46s, backend 1m8s) · ตรวจภาพ Chrome headless 1500×900
+- **Tests not run:** E2E/Playwright (repo ยังไม่มี)
+- **หมายเหตุสภาพแวดล้อม:** working tree นี้ถูก agent อื่นสลับ branch ระหว่างทาง การแก้ที่ยังไม่ commit เคยหายหนึ่งครั้ง — รอบนี้ commit ทันที
+- **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`
