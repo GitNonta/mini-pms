@@ -16,6 +16,7 @@ function Trigger({
   label,
   value,
   error,
+  required,
   expanded,
   onOpen,
 }: {
@@ -23,13 +24,14 @@ function Trigger({
   label: string
   value: string
   error?: string
+  required?: boolean
   expanded: boolean
   onOpen: () => void
 }) {
   return (
     <div>
       <label htmlFor={id} className="block text-[12.5px] font-medium text-ink-soft">
-        {label} *
+        {label} {required ? '*' : ''}
       </label>
       <button
         id={id}
@@ -106,13 +108,15 @@ interface Props {
   checkIn: string
   checkOut: string
   errors?: { checkIn?: string; checkOut?: string }
+  required?: boolean
+  idPrefix?: string
   onChange: (field: 'checkIn' | 'checkOut', value: string) => void
 }
 /**
  * ปฏิทินเลือกวันเข้า/ออกสองเดือนเคียงกัน ตามรูปแบบเคาน์เตอร์ (ภาพอ้างอิง)
  * เลือกครั้งแรกเป็นวันเข้า ครั้งที่สองเป็นวันออก เลือกซ้ำเริ่มช่วงใหม่ กดยืนยันค่อยอัปเดตฟอร์ม
  */
-export default function DateRangeField({ checkIn, checkOut, errors, onChange }: Props) {
+export default function DateRangeField({ checkIn, checkOut, errors, required = true, idPrefix = 'rf', onChange }: Props) {
   const today = todayAtHotel()
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<{ checkIn: string; checkOut: string } | null>(null)
@@ -140,14 +144,14 @@ export default function DateRangeField({ checkIn, checkOut, errors, onChange }: 
     }
   }, [open])
   const shown = draft ?? { checkIn, checkOut }
+  // ใช้ functional update เพราะคลิกวันที่สองอาจเกิดก่อน re-render รอบแรก ต้องอ่านร่างล่าสุดเสมอ
   const pick = (day: string) => {
-    if (!shown.checkIn || shown.checkOut) {
-      setDraft({ checkIn: day, checkOut: '' })
-    } else if (day <= shown.checkIn) {
-      setDraft({ ...shown, checkIn: day })
-    } else {
-      setDraft({ ...shown, checkOut: day })
-    }
+    setDraft((prev) => {
+      const base = prev ?? { checkIn, checkOut }
+      if (!base.checkIn || base.checkOut) return { checkIn: day, checkOut: '' }
+      if (day <= base.checkIn) return { ...base, checkIn: day }
+      return { ...base, checkOut: day }
+    })
   }
   const reset = () => {
     setDraft({ checkIn: '', checkOut: '' })
@@ -173,18 +177,20 @@ export default function DateRangeField({ checkIn, checkOut, errors, onChange }: 
     <div ref={wrapRef}>
       <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
         <Trigger
-          id="rf-checkIn"
+          id={`${idPrefix}-checkIn`}
           label="วันเช็คอิน"
           value={checkIn}
           error={errors?.checkIn}
+          required={required}
           expanded={open}
           onOpen={openCalendar}
         />
         <Trigger
-          id="rf-checkOut"
+          id={`${idPrefix}-checkOut`}
           label="วันเช็คเอาท์"
           value={checkOut}
           error={errors?.checkOut}
+          required={required}
           expanded={open}
           onOpen={openCalendar}
         />
