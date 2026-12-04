@@ -512,9 +512,9 @@ export default function ReportsPage() {
         }
       />
 
-      <div className="card mb-5 flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="card mb-5 flex flex-col gap-3 p-4 lg:flex-row lg:items-center">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-ink">นิยามการนับยอด:</span>
+          <span className="text-xs font-semibold text-ink">นับยอดตาม:</span>
           <div role="group" aria-label="นิยามการคำนวณ" className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
@@ -534,13 +534,6 @@ export default function ReportsPage() {
             </button>
           </div>
         </div>
-
-        <p className="text-xs leading-relaxed text-ink-soft">
-          {mode === 'BOOKED'
-            ? 'รวมการจองที่ยืนยันแล้ว กำลังเข้าพัก และเช็คเอาท์แล้วทั้งหมด (ไม่รวมรายการยกเลิก)'
-            : 'นับเฉพาะรายการที่เช็คอินเข้าพักหรือเช็คเอาท์จริงแล้วเท่านั้น'}{' '}
-          · คำนวณจากราคาค่าห้องตาม Snapshot ณ เวลาจอง (ก่อนภาษีและค่าบริการเสริม)
-        </p>
       </div>
 
       {renderBody()}
