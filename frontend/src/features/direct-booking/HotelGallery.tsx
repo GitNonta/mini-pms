@@ -14,7 +14,7 @@ interface Slide {
 const SLIDES: Slide[] = [
   { src: '/hotel/exterior.jpg', alt: 'อาคาร Mini Hotel ยามเย็น มองจากถนน', caption: 'อาคารหลักยามเย็น · เดินถึงตลาดกลางคืน' },
   { src: '/hotel/lobby.jpg', alt: 'ล็อบบี้พร้อมเคาน์เตอร์ไม้เต็งและเก้าอี้หวาย', caption: 'ล็อบบี้ · เคาน์เตอร์ต้อนรับเปิด 24 ชั่วโมง' },
-  { src: '/hotel/room.jpg', alt: 'ห้องพักเตียงคู่ หน้าต่างมองสวน', caption: '30 ห้อง · Standard / Deluxe / Suite' },
+  { src: '/hotel/room.jpg', alt: 'ห้องพักเตียงคู่ หน้าต่างมองสวน', caption: 'Standard / Deluxe / Suite' },
   { src: '/hotel/pool.jpg', alt: 'สระว่ายน้ำกลางโรงแรมพร้อมเตียงอาบแดด', caption: 'สระว่ายน้ำกลางโรงแรม ใต้ร่มไม้' },
 ]
 
@@ -24,7 +24,7 @@ const AUTOPLAY_MS = 6000
  * สไลด์พรีวิวโรงแรม: ปุ่มก่อนหน้า/ถัดไป จุดนำทาง ลูกศรคีย์บอร์ด และเลื่อนเองแบบหยุดเมื่อชี้/โฟกัส
  * `children` ถูกวางต่อท้ายใน card เดียวกัน — หน้า /book ใช้ใส่แถบค้นหาวันเข้าพัก
  */
-export default function HotelGallery({ children }: { children?: ReactNode }) {
+export default function HotelGallery({ heading, children }: { heading?: ReactNode; children?: ReactNode }) {
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
   const total = SLIDES.length
@@ -71,7 +71,17 @@ export default function HotelGallery({ children }: { children?: ReactNode }) {
           />
         ))}
 
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/65 via-black/20 to-transparent p-3 pt-12 lg:bottom-auto lg:top-0 lg:bg-gradient-to-b lg:pb-10 lg:pt-3">
+        {/* เฉดเงาโปร่งแสงด้านบน เพื่อให้ชื่อโรงแรมและหัวข้ออ่านออกบนรูปสว่าง โดยไม่ต้องมีกล่องพื้นหลัง */}
+        {heading && (
+          <>
+            <div className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-3/5 bg-gradient-to-b from-black/70 via-black/30 to-transparent" />
+            <div className="absolute inset-x-4 top-3 z-10 mx-auto max-w-[min(100%,44rem)] text-center text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.9),0_2px_12px_rgb(0_0_0/0.6)] sm:inset-x-6 sm:top-5">
+              {heading}
+            </div>
+          </>
+        )}
+
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/65 via-black/20 to-transparent p-3 pt-12">
           <p className="text-[12.5px] font-medium text-white drop-shadow-sm">{SLIDES[index].caption}</p>
           <p className="shrink-0 text-[11px] tabular-nums text-white/80">
             {index + 1} / {total}
@@ -96,7 +106,7 @@ export default function HotelGallery({ children }: { children?: ReactNode }) {
         </button>
       </div>
 
-      <div className="flex items-center gap-1.5 px-3 py-2.5 lg:absolute lg:inset-x-4 lg:bottom-3.5 lg:z-10 lg:justify-center lg:bg-transparent lg:px-0 lg:py-0">
+      <div className="flex items-center justify-center gap-1.5 px-3 py-2.5 lg:absolute lg:inset-x-4 lg:bottom-3.5 lg:z-10 lg:bg-transparent lg:px-0 lg:py-0">
         {SLIDES.map((slide, slideIndex) => (
           <button
             key={slide.src}
@@ -111,9 +121,6 @@ export default function HotelGallery({ children }: { children?: ReactNode }) {
             }`}
           />
         ))}
-        <span className="ml-auto text-[11px] text-ink-mute lg:absolute lg:right-0 lg:ml-0 lg:text-white/85 lg:drop-shadow">
-          Mini Hotel · 30 ห้อง
-        </span>
       </div>
 
       {children && (

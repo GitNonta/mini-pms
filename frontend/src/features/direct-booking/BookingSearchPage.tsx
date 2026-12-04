@@ -160,13 +160,20 @@ export default function BookingSearchPage() {
         </div>
       </header>
 
-      <main className="w-full px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
-        <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.015em]">จองห้องพักโดยตรงกับโรงแรม</h1>
-        <p className="mt-1 max-w-3xl text-[13px] leading-snug text-ink-soft">
-          เลือกวันเข้าพักเพื่อดูห้องว่างและราคาจริงจากระบบหน้าเคาน์เตอร์
-        </p>
-
-        <HotelGallery>
+      <main className="w-full px-4 pb-8 pt-5 sm:px-6 lg:px-10 lg:pb-10 lg:pt-6">
+        <HotelGallery
+          heading={
+            <>
+              <h1 className="text-[30px] font-bold leading-none tracking-[-0.02em] text-white sm:text-[38px]">Mini Hotel</h1>
+              <p className="mt-1.5 text-[15px] font-medium leading-snug text-white sm:text-[17px]">
+                จองห้องพักโดยตรงกับโรงแรม
+              </p>
+              <p className="mx-auto mt-1 max-w-xl text-[12px] leading-snug text-white/85 sm:text-[12.5px]">
+                เลือกวันเข้าพักเพื่อดูห้องว่างและราคาจริงจากระบบหน้าเคาน์เตอร์
+              </p>
+            </>
+          }
+        >
           <form
             onSubmit={submit}
             noValidate
