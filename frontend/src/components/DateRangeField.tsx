@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { addDays, calendarWeeks, formatDate, formatDateLong, nightsBetween, todayAtHotel } from '../lib/date'
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from './icons'
+
 const WEEKDAYS = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']
+
 function monthLabel(iso: string): string {
   return new Intl.DateTimeFormat('th-TH-u-ca-gregory', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(
     new Date(`${iso.slice(0, 7)}-01T00:00:00Z`),
   )
 }
+
 function shiftMonth(iso: string, delta: number): string {
   const [y, m] = iso.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1 + delta, 1)).toISOString().slice(0, 10)
 }
+
 function Trigger({
   id,
   label,
@@ -52,7 +56,8 @@ function Trigger({
     </div>
   )
 }
-/** ช่องหนึ่งวัน ปลายช่วงเป็นวงกลมเขียวเข้ม คืนกลางช่วงเป็นแถบเขียวอ่อน วันที่ผ่านมาแล้วกดไม่ได้ */
+
+/** ช่องหนึ่งวัน แถบช่วงเข้าพักวิ่งจากเช็คอินถึงคืนก่อนเช็คเอาท์ ขอบทั้งสองด้านมีวงแหวน */
 function Day({
   day,
   checkIn,
@@ -68,24 +73,21 @@ function Day({
 }) {
   const inBand = !!checkIn && !!checkOut && day >= checkIn && day < checkOut
   const isEdge = day === checkIn || day === checkOut
-  const isPast = day < today
-  // ปฏิทินแบบเคาน์เตอร์ (ภาพอ้างอิง): วันที่ผ่านมาแล้วจองไม่ได้ แสดงเป็นสีเทาจาง
-  if (isPast) {
-    return (
-      <div className="relative grid h-9 place-items-center">
-        <span aria-hidden="true" className="grid size-9 place-items-center text-[13px] tabular-nums text-ink-mute/50">
-          {Number(day.slice(8))}
-        </span>
-      </div>
-    )
-  }
-  const tone = isEdge ? 'bg-brand font-semibold text-white hover:bg-brand-dark' : 'hover:bg-brand-soft text-ink'
+  const isToday = day === today
+  const isWeekend = [0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay())
+
+  const tone = isEdge
+    ? 'border-2 border-danger font-semibold text-danger'
+    : isToday
+      ? 'bg-danger font-semibold text-white hover:bg-danger'
+      : `hover:bg-canvas ${isWeekend ? 'text-danger' : 'text-ink'}`
+
   return (
     <div className="relative grid h-9 place-items-center">
-      {inBand && !isEdge && (
+      {inBand && (
         <span
           aria-hidden="true"
-          className={`absolute inset-y-0.5 inset-x-0 bg-brand-soft ${day === addDays(checkIn, 1) ? 'left-1 rounded-l-full' : ''} ${
+          className={`absolute inset-y-0.5 inset-x-0 bg-danger-soft ${day === checkIn ? 'left-1 rounded-l-full' : ''} ${
             day === addDays(checkOut, -1) ? 'right-1 rounded-r-full' : ''
           }`}
         />
@@ -102,28 +104,30 @@ function Day({
     </div>
   )
 }
+
 interface Props {
   checkIn: string
   checkOut: string
   errors?: { checkIn?: string; checkOut?: string }
   onChange: (field: 'checkIn' | 'checkOut', value: string) => void
 }
+
 /**
- * ปฏิทินเลือกวันเข้า/ออกสองเดือนเคียงกัน ตามรูปแบบเคาน์เตอร์ (ภาพอ้างอิง)
- * เลือกครั้งแรกเป็นวันเข้า ครั้งที่สองเป็นวันออก เลือกซ้ำเริ่มช่วงใหม่ กดยืนยันค่อยอัปเดตฟอร์ม
+ * ปฏิทินเลือกวันเข้า/ออกสองเดือน สไตล์ตามตัวเลือกวันที่ของเคาน์เตอร์โรงแรม
+ * เลือกครั้งแรกเป็นวันเข้า เลือกครั้งที่สองเป็นวันออก เลือกอีกครั้งเริ่มช่วงใหม่
  */
 export default function DateRangeField({ checkIn, checkOut, errors, onChange }: Props) {
   const today = todayAtHotel()
   const [open, setOpen] = useState(false)
-  const [draft, setDraft] = useState<{ checkIn: string; checkOut: string } | null>(null)
   const [anchor, setAnchor] = useState(() => `${(checkIn || today).slice(0, 7)}-01`)
   const wrapRef = useRef<HTMLDivElement>(null)
-  // เปิดใหม่แสดงเดือนที่เลือกไว้ ร่างใหม่เริ่มจากค่าที่ฟอร์มมีอยู่ Escape/คลิกนอกแผงปิดโดยยกเลิกร่าง
+
+  // เปิดใหม่จะแสดงเดือนที่เลือกไว้ และ Escape หรือคลิกข้างนอกจะปิดแผง
   const openCalendar = () => {
-    setDraft(null)
     setAnchor(`${(checkIn || today).slice(0, 7)}-01`)
     setOpen(true)
   }
+
   useEffect(() => {
     if (!open) return
     const onKey = (event: KeyboardEvent) => {
@@ -139,36 +143,26 @@ export default function DateRangeField({ checkIn, checkOut, errors, onChange }: 
       document.removeEventListener('pointerdown', onDown)
     }
   }, [open])
-  const shown = draft ?? { checkIn, checkOut }
+
   const pick = (day: string) => {
-    if (!shown.checkIn || shown.checkOut) {
-      setDraft({ checkIn: day, checkOut: '' })
-    } else if (day <= shown.checkIn) {
-      setDraft({ ...shown, checkIn: day })
+    if (!checkIn || checkOut) {
+      onChange('checkIn', day)
+      onChange('checkOut', '')
+    } else if (day <= checkIn) {
+      onChange('checkIn', day)
     } else {
-      setDraft({ ...shown, checkOut: day })
+      onChange('checkOut', day)
     }
   }
-  const reset = () => {
-    setDraft({ checkIn: '', checkOut: '' })
-    setAnchor(`${today.slice(0, 7)}-01`)
-  }
-  // "ยืนยัน" ส่งช่วงที่ร่างไว้ขึ้นฟอร์ม "รีเซ็ต" ล้างเฉพาะในแผง ไม่กระทบฟอร์มจนกดยืนยัน
-  const confirm = () => {
-    if (draft) {
-      onChange('checkIn', draft.checkIn)
-      onChange('checkOut', draft.checkOut)
-      setDraft(null)
-    }
-    setOpen(false)
-  }
+
   const months = [anchor, shiftMonth(anchor, 1)]
   const summary =
-    shown.checkIn && shown.checkOut
-      ? `${formatDate(shown.checkIn)} – ${formatDate(shown.checkOut)} · ${nightsBetween(shown.checkIn, shown.checkOut)} คืน`
-      : shown.checkIn
-        ? `${formatDate(shown.checkIn)} – เลือกวันเช็คเอาท์`
+    checkIn && checkOut
+      ? `${formatDate(checkIn)} – ${formatDate(checkOut)} · ${nightsBetween(checkIn, checkOut)} คืน`
+      : checkIn
+        ? `${formatDate(checkIn)} – เลือกวันเช็คเอาท์`
         : 'เลือกวันเช็คอิน แล้วเลือกวันเช็คเอาท์'
+
   return (
     <div ref={wrapRef}>
       <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
@@ -189,6 +183,7 @@ export default function DateRangeField({ checkIn, checkOut, errors, onChange }: 
           onOpen={openCalendar}
         />
       </div>
+
       {open && (
         <div
           role="group"
@@ -204,9 +199,9 @@ export default function DateRangeField({ checkIn, checkOut, errors, onChange }: 
             >
               <ChevronLeftIcon size={18} />
             </button>
-            <div className="grid flex-1 grid-cols-2">
-              {months.map((m) => (
-                <p key={m} className="text-center text-[13.5px] font-semibold">
+            <div className="grid flex-1 grid-cols-1 sm:grid-cols-2">
+              {months.map((m, i) => (
+                <p key={m} className={`text-center text-[13.5px] font-semibold ${i ? 'hidden sm:block' : ''}`}>
                   {monthLabel(m)}
                 </p>
               ))}
@@ -220,12 +215,17 @@ export default function DateRangeField({ checkIn, checkOut, errors, onChange }: 
               <ChevronRightIcon size={18} />
             </button>
           </div>
-          <div className="mt-1.5 grid grid-cols-2 gap-x-4">
-            {months.map((m) => (
-              <div key={m}>
+
+          <div className="mt-1.5 grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+            {months.map((m, i) => (
+              <div key={m} className={i ? 'hidden sm:block' : ''}>
                 <div className="grid grid-cols-7">
-                  {WEEKDAYS.map((d) => (
-                    <span key={d} aria-hidden="true" className="pb-1 text-center text-[11px] font-medium text-ink-mute">
+                  {WEEKDAYS.map((d, idx) => (
+                    <span
+                      key={d}
+                      aria-hidden="true"
+                      className={`pb-1 text-center text-[11px] font-medium ${idx === 0 ? 'text-danger' : 'text-ink-mute'}`}
+                    >
                       {d}
                     </span>
                   ))}
@@ -235,7 +235,7 @@ export default function DateRangeField({ checkIn, checkOut, errors, onChange }: 
                     .flat()
                     .map((day, idx) =>
                       day ? (
-                        <Day key={day} day={day} checkIn={shown.checkIn} checkOut={shown.checkOut} today={today} onPick={pick} />
+                        <Day key={day} day={day} checkIn={checkIn} checkOut={checkOut} today={today} onPick={pick} />
                       ) : (
                         <span key={`pad-${m}-${idx}`} aria-hidden="true" className="h-9" />
                       ),
@@ -244,16 +244,16 @@ export default function DateRangeField({ checkIn, checkOut, errors, onChange }: 
               </div>
             ))}
           </div>
+
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5">
             <p className="text-[11.5px] text-ink-mute">{summary}</p>
-            <div className="flex items-center gap-2">
-              <button type="button" onClick={reset} className="btn btn-quiet">
-                รีเซ็ต
-              </button>
-              <button type="button" onClick={confirm} className="btn btn-primary">
-                ยืนยัน
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="btn border-danger bg-danger text-white hover:brightness-95"
+            >
+              เสร็จแล้ว
+            </button>
           </div>
         </div>
       )}
