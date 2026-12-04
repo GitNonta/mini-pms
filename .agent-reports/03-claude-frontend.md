@@ -159,7 +159,7 @@ fe-wizard-booking (ADR-022 / contract r6)
 - **การอ่านง่าย:** เพิ่มเฉดเงาโปร่งแสงด้านบนของภาพ (`h-3/5`, `from-black/70 via-black/30 to-transparent`) + เงาตัวอักษร ไม่ใช่กล่องพื้นหลัง เพื่อให้ตัวอักษรขาวตัดกับรูปสว่าง; ไม่ทับการ์ดค้นหา (วัดแล้ว `overlapsSearch: false` ที่ 1400px และ 615px)
 - **ผลข้างเคียงที่ตั้งใจ:** แคปชันภาพย้ายกลับไปขอบล่าง (gradient ล่าง) และข้อความ “Mini Hotel · 30 ห้อง” ในแถวจุดถูกซ่อนบน `lg` เพราะชื่อโรงแรมอยู่ในหัวเรื่องแล้ว — กันซ้ำและกันทับตัวนับ
 - **Files:** `HotelGallery.tsx` (prop `heading` + scrim + ตำแหน่งแคปชัน/ชื่อ), `BookingSearchPage.tsx` (ย้ายหัวเรื่องเข้า `heading`, ปรับ padding ของ `main`)
-- **Tests run:** `npx vitest run` ทั้งโปรเจกต์ผ่านทั้งหมด · `npm run typecheck` 0 · `npm run lint` 0 · `npm run build` exit 0 · Chrome 1400×900 + 615px: `h1` อยู่ใน region ภาพโรงแรม, ชื่อโรงแรมอยู่เหนือหัวข้อ, สีขาว, ไม่ทับฟอร์ม
+- **Tests run:** `npx vitest run src/features/direct-booking` 14/14 (สวีตทั้งโปรเจกต์ในเครื่องนี้มี 9 เคสพังใน `CreateReservationWizard.test.tsx` จากไฟล์ WIP ที่ยังไม่ commit ของ agent อื่น — ไม่ได้แตะ; ให้ CI เป็นตัวตัดสินบน branch สะอาด) · `npm run typecheck` 0 · `npm run lint` 0 · `npm run build` exit 0 · Chrome 1400×900 + 615px: `h1` อยู่ใน region ภาพโรงแรม, ชื่อโรงแรมอยู่เหนือหัวข้อ, สีขาว, ไม่ทับฟอร์ม
 - **Tests not run:** E2E/Playwright (repo ไม่มี)
 - **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`; ไฟล์ WIP ของ agent อื่น (`DateRangeField.tsx`, `CreateReservationWizard*`) ไม่ถูกแตะ/ไม่ถูก commit
 ---
