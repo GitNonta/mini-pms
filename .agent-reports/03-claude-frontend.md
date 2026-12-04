@@ -129,3 +129,15 @@ fe-wizard-booking (ADR-022 / contract r6)
 - **หมายเหตุสภาพแวดล้อม:** งานรอบนี้ทำใน git worktree แยก (`.agent_tmp/wt-card`) เพราะ working tree หลักถูก agent อื่นสลับ branch — ไม่ได้แตะไฟล์ของ agent อื่น
 - **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`
 ---
+
+## 2026-12-04 — fe-book-card-clear (แผงโปร่งใสล้วน + ตัวอักษรเด่น + จุดนำทางใต้ปุ่ม)
+
+- **Status:** `REVIEW`
+- **Scope:** ตามคำสั่งผู้ใช้ — เอา “เปลือก” ของแผงออกทั้งหมด (`bg-black/35`, `border-white/25`, `backdrop-blur-md`, `shadow-lift`) เหลือแผงโปร่งใสจริง (computed `background-color: rgba(0,0,0,0)`, `backdrop-filter: none`); ตัวอักษรเด่นกว่ารูปด้วยน้ำหนักที่เพิ่ม (ชื่อห้อง 17px/700, ราคา 13px/600, จำนวนห้อง 600, รหัสประเภท 700) + เงาน้ำหนัก 3 ชั้น + เส้นขอบตัวอักษรบาง (`-webkit-text-stroke: 0.5px` เฉพาะ `<p>` ในแผง, `paint-order: stroke fill`); แถวจุดนำทาง (`flex items-center gap-1.5 rounded-full bg-black/30 px-2 py-1 backdrop-blur-sm`) ย้ายจากขอบบนของภาพมาไว้ **ใต้ปุ่ม “เลือกห้องนี้”** ในแผงเดียวกัน (ห่างจากปุ่ม 10px)
+- **ผลที่ตั้งใจ:** เห็นรูปต่อเนื่องทั้งการ์ด ข้อความยังอ่านได้บนรูปสว่างโดยไม่ต้องมีกล่องพื้นหลัง
+- **Files:** `RoomPhotoStrip.tsx` (แผงโปร่งใส, ตำแหน่งจุด, เงา/ขอบตัวอักษร), `BookingSearchPage.tsx` (น้ำหนัก/ขนาดตัวอักษร)
+- **Tests run:** `npx vitest run src/features/direct-booking` 14/14 · `npm run typecheck` 0 · `npm run lint` 0 · `npm run build` exit 0 · Chrome headless 1400×900 + 420px: การ์ด 268px, แผงโปร่งใสจริง, จุดอยู่ใต้ปุ่ม, รูปไม่เสีย
+- **Tests not run:** E2E/Playwright (repo ไม่มี)
+- **หมายเหตุสภาพแวดล้อม:** ทำใน worktree แยก `.agent_tmp/wt-clear` เพราะ working tree หลักมีไฟล์ WIP (`AppLayout.tsx`) ของ agent อื่น
+- **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`
+---

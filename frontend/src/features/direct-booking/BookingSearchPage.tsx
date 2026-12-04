@@ -361,13 +361,13 @@ export default function BookingSearchPage() {
                     <li key={group.key} className="card overflow-hidden">
                       <RoomPhotoStrip code={group.key} name={group.name}>
                         <div className="flex items-baseline justify-between gap-2">
-                          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/75">{group.key}</p>
-                          <p className="text-[11px] text-white/80">เหลือ {group.rooms} ห้อง</p>
+                          <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-white">{group.key}</p>
+                          <p className="text-[11.5px] font-semibold text-white">เหลือ {group.rooms} ห้อง</p>
                         </div>
-                        <p className="mt-0.5 text-[15px] font-semibold leading-tight text-white">{group.name}</p>
-                        <p className="mt-1 text-[12.5px] text-white/90">
+                        <p className="mt-0.5 text-[17px] font-bold leading-tight text-white">{group.name}</p>
+                        <p className="mt-1 text-[13px] font-semibold text-white">
                           {formatTHB(group.price)} / คืน
-                          {total && <span className="text-white/80"> · รวม {nights} คืน {formatTHB(total)}</span>}
+                          {total && <span className="font-medium text-white/90"> · รวม {nights} คืน {formatTHB(total)}</span>}
                         </p>
                         <button className="btn btn-primary mt-2.5 h-9 w-full text-xs" onClick={() => openHold(group)}>
                           เลือกห้องนี้
