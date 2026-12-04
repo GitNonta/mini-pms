@@ -3,7 +3,7 @@
 export type ReservationStatus = 'PENDING' | 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED'
 export type HousekeepingStatus = 'DIRTY' | 'CLEANING' | 'CLEAN'
 export type RoomOperationalStatus = 'ACTIVE' | 'OUT_OF_SERVICE'
-export type ReservationSource = 'MANUAL' | 'EXCEL_IMPORT'
+export type ReservationSource = 'MANUAL' | 'EXCEL_IMPORT' | 'DIRECT'
 export type RoomTypeCode = 'STANDARD' | 'DELUXE' | 'SUITE'
 
 /** สตริงทศนิยม เช่น "1800.00" ห้ามคำนวณเลขทศนิยมลอยตัวบนค่านี้เด็ดขาด */
