@@ -113,7 +113,7 @@
 - **PR:** #43 → main (merge commit `f5ecb0f`); ลบ branch ต้นทาง local+remote แล้ว
 
 ### รอบเก็บงาน: README + `.env.example` + full checks — 2026-12-04
-- **สถานะ:** REVIEW — งานอยู่บน branch `docs/readme-and-final-checks` และเปิด PR เข้า `main` เพื่อ review (Lead ไม่ merge PR ของตัวเอง)
+- **สถานะ:** REVIEW — งานอยู่บน branch `docs/readme-and-final-checks`; PR #44 เปิดเข้า `main` เพื่อ review (Lead ไม่ merge PR ของตัวเอง)
 - **สิ่งที่พบจากการตรวจทั้ง repo:** ไม่มี `README.md` (โจทย์บังคับ 3 หัวข้อ), `backend/.env.example` มีอยู่แต่ไม่มีคำอธิบายว่าค่าไหนใช้ทำอะไรและสัมพันธ์กับ README ที่ยังไม่มี, สถานะ Step 3A/3B/4 ใน WORKLOG ค้างที่ `IN_PROGRESS`/`TODO`, และ revision ในหัว `API_CONTRACT.md` ค้างที่ `r3` ทั้งที่ Changelog ถึง `r5` แล้ว
 - **ไฟล์ที่เพิ่ม/แก้:** `README.md` (ใหม่), `backend/.env.example` (เพิ่มคำอธิบายภาษาไทย + ระเบียบ `TEST_DATABASE_URL`; **ค่า connection/รหัสผ่านเดิมไม่เปลี่ยน**), `WORKLOG.md`, `API_CONTRACT.md` (แก้เฉพาะบรรทัด revision เป็น `r5`; ไม่เปลี่ยนสัญญา/route/field ใด ๆ)
 - **Checks (Lead รันจริงบน `main` 2026-12-04 16:27):** backend `npx tsc --noEmit` exit 0, `npm run build` exit 0, `npm test` **89/89 ผ่าน 28 suites**; frontend `npm run typecheck` exit 0, `npm run lint` exit 0, `npm test` **161/161 ผ่าน 18 ไฟล์**, `npm run build` exit 0; `npx prisma generate` exit 0
