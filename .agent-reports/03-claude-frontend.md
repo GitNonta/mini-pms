@@ -49,3 +49,15 @@ fe-wizard-booking (ADR-022 / contract r6)
 - **Tests run:** `npm run typecheck` 0 · `npm run lint` 0 · `npx vitest run src/features/direct-booking src/App.test.tsx` 16/16 (3 ไฟล์) · `npm run build` 0 (warning chunk >500 kB เดิม)
 - **Tests not run:** E2E/Playwright (repo ยังไม่มีชุดทดสอบ); ตรวจภาพด้วย Chrome headless ที่ 1600 และ 390 px — ไม่มี scroll แนวนอนทั้งสองขนาด
 - **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`; พนักงานยังเข้าหลังบ้านได้ที่ `/` ตามเดิม
+
+---
+
+## 2026-12-04 — fe-book-hero-compact (ลดขนาดภาพโรงแรมบน /book)
+
+- **Status:** `REVIEW`
+- **Scope:** ผู้ใช้ติงว่าภาพใหญ่กินพื้นที่เกินไป — จอใหญ่ (`lg` ขึ้นไป) เปลี่ยนเป็น 2 คอลัมน์: สไลด์ซ้าย 1.4fr / การ์ดฟอร์มค้นหาขวา 1fr, ความสูงสไลด์ล็อกไว้ `clamp(220px, 32vh, 340px)` (เดิมสูงตามสัดส่วน 2.4:1 ≈ 590px ที่จอ 1600px) ภาพยังเต็มความกว้างของคอลัมน์ด้วย `object-cover`; มือถือ/แท็บเล็ตยังเรียงลงและคงสัดส่วน 4:3 / 16:9
+- **Files:** `frontend/src/features/direct-booking/BookingSearchPage.tsx` (ครอบ gallery + ฟอร์มด้วย grid), `HotelGallery.tsx` (ความสูงกล่องภาพ)
+- **ผลที่วัดได้ (Chrome headless 1600×1000):** ภาพสูง 320px (เดิม ~590px), ความสูงหน้าโดยรวม 1000px — ทั้งหน้าเห็นครบในจอเดียวโดยไม่ต้องเลื่อน
+- **Tests run:** `npm run typecheck` 0 · `npm run lint` 0 · `npx vitest run src/features/direct-booking src/App.test.tsx` 16/16 (3 ไฟล์) · `npm run build` 0 (warning chunk >500 kB เดิม)
+- **Tests not run:** E2E/Playwright (repo ยังไม่มีชุดทดสอบ)
+- **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`

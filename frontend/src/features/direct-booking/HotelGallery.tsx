@@ -55,7 +55,7 @@ export default function HotelGallery() {
         }
       }}
     >
-      <div className="relative aspect-[4/3] overflow-hidden bg-canvas sm:aspect-[16/9] lg:aspect-[2.4/1]">
+      <div className="relative aspect-[4/3] overflow-hidden bg-canvas sm:aspect-[16/9] lg:aspect-auto lg:h-[clamp(220px,32vh,340px)]">
         {SLIDES.map((slide, slideIndex) => (
           <img
             key={slide.src}
