@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, vi } from 'vitest'
 import type { Room } from '../../api/types'
 import { addDays, todayAtHotel } from '../../lib/date'
-import CreateReservationWizard from './CreateReservationWizard'
+import { CreateBookingProvider, useCreateBooking } from '../../components/CreateBooking'
 
 const today = todayAtHotel()
 const checkIn = addDays(today, 3)
@@ -103,15 +103,31 @@ function setup(handler: Handler) {
   const onClose = vi.fn()
   const onSaved = vi.fn()
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  function TestHost() {
+    const openCreate = useCreateBooking()
+    return (
+      <button type="button" onClick={openCreate}>
+        เปิด wizard
+      </button>
+    )
+  }
   render(
     <QueryClientProvider client={client}>
-      <CreateReservationWizard onClose={onClose} onSaved={onSaved} />
+      <CreateBookingProvider onSaved={onSaved}>
+        <TestHost />
+      </CreateBookingProvider>
     </QueryClientProvider>,
   )
   return { calls, onClose, onSaved }
 }
 
+/** เปิด wizard ผ่าน provider เอง (เหมือนปุ่มบนไซด์บาร์) เพื่อให้การปิดท้ายการชำระเงินเป็น unmount ของ provider จริง */
+async function openWizard() {
+  await userEvent.click(screen.getByRole('button', { name: 'เปิด wizard' }))
+}
+
 async function pickStay() {
+  await openWizard()
   const checkInField = screen.getByLabelText('วันเช็คอิน')
   await userEvent.clear(checkInField)
   await userEvent.type(checkInField, checkIn)
@@ -135,6 +151,7 @@ afterEach(() => vi.unstubAllGlobals())
 describe('CreateReservationWizard — step 1 Stay', () => {
   it('lists room types from the availability API once both dates are set, and enables Next after picking a room', async () => {
     const { calls } = setup(apiHandler())
+    await openWizard()
 
     expect(screen.getByRole('button', { name: 'ถัดไป' })).toBeDisabled()
 
@@ -165,6 +182,7 @@ describe('CreateReservationWizard — step 1 Stay', () => {
       if (url.startsWith('/api/rooms')) return ok(roomMeta)
       return ok({})
     })
+    await openWizard()
     const checkInField = screen.getByLabelText('วันเช็คอิน')
     await userEvent.clear(checkInField)
     await userEvent.type(checkInField, checkIn)
@@ -205,7 +223,7 @@ describe('CreateReservationWizard — step 2 Guest', () => {
 
 describe('CreateReservationWizard — step 3 Payment', () => {
   it('เก็บเงินภายหลัง posts the reservation as CONFIRMED with no payment call', async () => {
-    const { calls, onSaved, onClose } = setup(apiHandler())
+    const { calls, onSaved } = setup(apiHandler())
     await goToPayment()
 
     await userEvent.click(screen.getByRole('button', { name: 'เก็บเงินภายหลัง' }))
@@ -214,7 +232,8 @@ describe('CreateReservationWizard — step 3 Payment', () => {
     const posts = calls.filter((c) => c.method === 'POST')
     expect(posts).toHaveLength(1)
     expect(posts[0]).toMatchObject({ url: '/api/reservations', body: { status: 'CONFIRMED', guestName: 'สมชาย ใจดี' } })
-    expect(onClose).toHaveBeenCalled()
+    // ปิดโดยไม่มีใบเสร็จ = ปิดปกติ (provider ถอด wizard ออกจากหน้าจอ)
+    await vi.waitFor(() => expect(screen.queryByText('สร้างการจอง')).not.toBeInTheDocument())
   })
 
   it('ชำระเงิน & สร้างการจอง posts the reservation first, then the payment in order', async () => {
@@ -232,8 +251,8 @@ describe('CreateReservationWizard — step 3 Payment', () => {
     expect(posts[1].body).toEqual({ reservationId: 101, amount: '3600.00', method: 'CASH' })
   })
 
-  it('หลังชำระเงินสำเร็จ เด้งพรีวิวพิมพ์ใบเสร็จ (ออกใบเสร็จทันทีแบบ idempotent) และปิด wizard หลังกดปิดใบเสร็จ', async () => {
-    const { calls, onClose } = setup(apiHandler())
+  it('หลังชำระเงินสำเร็จ เด้งพรีวิว���ิมพ์ใบเสร็จ (ออกใบเสร็จทันทีแบบ idempotent) และใบเสร็จอยู่รอดแม้ wizard ถูกปิด', async () => {
+    const { calls } = setup(apiHandler())
     await goToPayment()
 
     await userEvent.click(screen.getByRole('button', { name: 'ชำระเงิน & สร้างการจอง' }))
@@ -244,9 +263,13 @@ describe('CreateReservationWizard — step 3 Payment', () => {
     expect(papers.length).toBeGreaterThanOrEqual(2)
     expect(screen.getByRole('button', { name: 'พิมพ์ใบเสร็จ' })).toBeInTheDocument()
 
-    // ปิดใบเสร็จ → wizard ปิดตาม (กลับไปหน้าหลักพร้อมข้อความสรุปที่ onSaved แล้ว)
-    await userEvent.click(screen.getAllByRole('button', { name: 'ปิดหน้าต่าง' })[1])
-    await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
+    // onSaved ปิด wizard ทันที แต่ใบเสร็จอยู่นอกต้นไม้ wizard จึงยังแสดงอยู่ (บั๊กเดิม: popup หายตาม wizard)
+    await vi.waitFor(() => expect(screen.queryByText('สร้างการจอง')).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'พิมพ์ใบเสร็จ' })).toBeInTheDocument()
+
+    // ปิดใบเสร็จ → กลับสู่หน้าหลัก (ข้อความสรุปถูกส่งที่ onSaved แล้ว)
+    await userEvent.click(screen.getAllByRole('button', { name: 'ปิดหน้าต่าง' })[0])
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'พิมพ์ใบเสร็จ' })).not.toBeInTheDocument())
   })
 
   it('ticking รอยืนยันการจอง books as PENDING and the refused payment keeps the booking alive', async () => {
@@ -291,8 +314,9 @@ describe('CreateReservationWizard — step 3 Payment', () => {
 })
 
 describe('CreateReservationWizard — navigation', () => {
-  it('opens with a step indicator showing all three steps', () => {
+  it('opens with a step indicator showing all three steps', async () => {
     setup(apiHandler())
+    await openWizard()
     expect(screen.getByText('ที่พัก')).toBeInTheDocument()
     expect(screen.getByText('ผู้เข้าพัก')).toBeInTheDocument()
     expect(screen.getByText('ชำระเงิน')).toBeInTheDocument()
