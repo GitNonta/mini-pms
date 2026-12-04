@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router-dom'
 import AppLayout from './components/AppLayout'
 import AccountingPage from './features/accounting/AccountingPage'
 import DashboardPage from './features/dashboard/DashboardPage'
+import BookingSearchPage from './features/direct-booking/BookingSearchPage'
 import HousekeepingPage from './features/housekeeping/HousekeepingPage'
 import MatrixPage from './features/matrix/MatrixPage'
 import ReportsPage from './features/reports/ReportsPage'
@@ -19,6 +20,8 @@ export default function App({ queryClient = defaultClient }: { queryClient?: Que
   return (
     <QueryClientProvider client={queryClient}>
       <Routes>
+        {/* หน้าจองตรงฝั่งแขกไม่ใช้เปลือกแอปหลังบ้าน (P3.1) */}
+        <Route path="book" element={<BookingSearchPage />} />
         <Route element={<AppLayout />}>
           <Route index element={<MatrixPage />} />
           <Route path="dashboard" element={<DashboardPage />} />

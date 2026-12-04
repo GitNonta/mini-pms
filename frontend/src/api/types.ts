@@ -26,6 +26,14 @@ export interface Room {
   housekeepingStatus: HousekeepingStatus
 }
 
+/** รายการจาก GET /api/rooms/available (API_CONTRACT 4.5) — มีเฉพาะฟิลด์ที่สัญญากำหนด */
+export interface AvailableRoom {
+  id: number
+  roomNumber: string
+  basePrice: Money
+  housekeepingStatus: HousekeepingStatus
+}
+
 export interface Reservation {
   id: number
   reservationCode: string
