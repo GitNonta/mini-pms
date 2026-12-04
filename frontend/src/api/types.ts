@@ -118,3 +118,51 @@ export interface ImportBatch {
   committedAt: string | null
   rows: ImportRow[]
 }
+
+// Monthly occupancy & revenue report (API_CONTRACT 4.13)
+export type ReportMode = 'BOOKED' | 'STAYED'
+
+export interface MonthlyReportSummary {
+  sellableRooms: number
+  capacityRoomNights: number
+  roomNightsSold: number
+  occupancyPct: number
+  revenue: string
+  adr: string
+  revpar: string
+  reservationCount: number
+  cancelledCount: number
+}
+
+export interface MonthlyReportRoomType {
+  code: RoomTypeCode
+  name: string
+  basePrice: string
+  sellableRooms: number
+  capacityRoomNights: number
+  roomNightsSold: number
+  occupancyPct: number
+  revenue: string
+  adr: string
+}
+
+export interface MonthlyReportDay {
+  date: string
+  occupiedRooms: number
+  sellableRooms: number
+  occupancyPct: number
+  revenue: string
+  arrivals: number
+  departures: number
+}
+
+export interface MonthlyReport {
+  month: string
+  monthStart: string
+  nextMonthStart: string
+  daysInMonth: number
+  mode: ReportMode
+  summary: MonthlyReportSummary
+  byRoomType: MonthlyReportRoomType[]
+  daily: MonthlyReportDay[]
+}

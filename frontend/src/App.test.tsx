@@ -32,6 +32,13 @@ describe('App shell', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'งานแม่บ้าน' })).toBeInTheDocument()
   })
 
+  it('navigates to the monthly reports page from the sidebar link', async () => {
+    renderAt('/')
+    await userEvent.click(screen.getByRole('link', { name: 'รายงานรายเดือน' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'รายงานอัตราการเข้าพักและรายได้' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'รายงานรายเดือน' })).toHaveAttribute('aria-current', 'page')
+  })
+
   it('shows a not-found page for unknown routes', () => {
     renderAt('/nope')
     expect(screen.getByRole('heading', { level: 1, name: 'ไม่พบหน้านี้' })).toBeInTheDocument()

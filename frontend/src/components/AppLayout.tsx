@@ -9,6 +9,7 @@ import {
   ChevronDownIcon,
   HomeIcon,
   PlusIcon,
+  ReportIcon,
   RoomsIcon,
   SparkleIcon,
   UploadIcon,
@@ -18,6 +19,7 @@ const LINKS = [
   { to: '/', label: 'ตารางห้อง', short: 'ตารางห้อง', end: true, Icon: RoomsIcon },
   { to: '/today', label: 'วันนี้ (Front Desk)', short: 'วันนี้', end: false, Icon: CalendarIcon },
   { to: '/housekeeping', label: 'แม่บ้าน', short: 'แม่บ้าน', end: false, Icon: SparkleIcon },
+  { to: '/reports', label: 'รายงานรายเดือน', short: 'รายงาน', end: false, Icon: ReportIcon },
   { to: '/import', label: 'นำเข้า CSV', short: 'CSV', end: false, Icon: UploadIcon },
 ]
 
@@ -26,6 +28,7 @@ const PAGE_NAME: Record<string, string> = {
   '/': 'ตารางห้อง',
   '/today': 'วันนี้',
   '/housekeeping': 'งานแม่บ้าน',
+  '/reports': 'รายงานรายเดือน',
   '/import': 'นำเข้า CSV',
 }
 
