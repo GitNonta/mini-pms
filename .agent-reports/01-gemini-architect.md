@@ -68,3 +68,70 @@
 ## Suggested next owner and action
 
 - Backend: implement `API_CONTRACT.md` §4.1–4.12 on this schema, mapping `23P01` to `409 RESERVATION_CONFLICT`, with server-side price calculation inside a transaction.
+
+---
+
+## Monthly Occupancy & Revenue Report (ADR-019 / API_CONTRACT v1 r3)
+
+- **Agent / Role:** Lead Architect & Integrator (orchestrating full-stack user-requested feature delivery)
+- **Model / Runtime:** Antigravity (Google DeepMind) / multi-sub-agent session, Windows PowerShell
+- **Task ID:** Step 4 — Monthly Occupancy & Revenue Report (`ADR-019`)
+- **Status:** `REVIEW`
+- **Contract version:** `API_CONTRACT v1` revision `r3` (additive §4.13)
+- **Schema version / migration:** `backend/prisma/migrations/20261203102829_init` (unchanged — no schema migration required)
+
+### Scope completed
+- Defined additive `GET /api/reports/monthly?month=YYYY-MM&mode=BOOKED|STAYED` contract in `API_CONTRACT.md` §4.13 (`r3`) and recorded rationale in `DECISIONS.md` (`ADR-019`).
+- Implemented server-side monthly report aggregation in `backend/src/routes/reports.ts`, `backend/src/validation.ts`, and `backend/src/app.ts` with strict `[monthStart, nextMonthStart)` pro-rata night slicing, integer satang arithmetic (`BigInt`) on `reservation.nightlyRate` snapshots, `BOOKED` vs `STAYED` filtering, room-type breakdown, and daily series.
+- Added 7 PostgreSQL integration test cases in `backend/tests/monthly-report.test.ts` (with `backend/tests/helpers/test-env.ts`) covering input validation, leap-year February vs 31-day months, cross-month boundary pro-rating, `BOOKED` vs `STAYED` status filtering, `OUT_OF_SERVICE` capacity reduction, snapshot rate preservation after `basePrice` edits, and zero-reservation division safety.
+- Implemented `/reports` management UI (`frontend/src/features/reports/ReportsPage.tsx`) with month navigation, `BOOKED`/`STAYED` mode toggle, KPI cards (Occupancy %, Room Revenue, ADR, RevPAR), room-type breakdown table, daily occupancy bar strip + sticky table, and UTF-8 BOM CSV export (`frontend/src/features/reports/reportCsv.ts`).
+- Wired `/reports` into `App.tsx`, `AppLayout.tsx`, `icons.tsx`, `api/types.ts`, `api/queries.ts`, and added unit/component tests (`reportCsv.test.ts`, `ReportsPage.test.tsx`, `App.test.tsx`).
+
+### Files created or changed
+- Changed: `API_CONTRACT.md` (§4.13, Changelog `r3`), `DECISIONS.md` (`ADR-019`)
+- Created: `backend/src/routes/reports.ts`, `backend/tests/helpers/test-env.ts`, `backend/tests/monthly-report.test.ts`
+- Changed: `backend/src/validation.ts`, `backend/src/app.ts`
+- Created: `frontend/src/features/reports/reportCsv.ts`, `frontend/src/features/reports/reportCsv.test.ts`, `frontend/src/features/reports/ReportsPage.tsx`, `frontend/src/features/reports/ReportsPage.test.tsx`
+- Changed: `frontend/src/api/types.ts`, `frontend/src/api/queries.ts`, `frontend/src/components/icons.tsx`, `frontend/src/components/AppLayout.tsx`, `frontend/src/App.tsx`, `frontend/src/App.test.tsx`
+
+### Decisions or contract changes requested
+- Approved and recorded `ADR-019` (`DECISIONS.md`) and `API_CONTRACT.md` §4.13 (`v1` revision `r3`): additive `GET /api/reports/monthly` supporting both `BOOKED` (`CONFIRMED`, `CHECKED_IN`, `CHECKED_OUT`) and `STAYED` (`CHECKED_IN`, `CHECKED_OUT`) modes, pro-rating cross-month stays strictly to nights in `[monthStart, nextMonthStart)` using integer satang math.
+
+### Sub-agents used
+- Contract & ADR Designer — `API_CONTRACT.md`, `DECISIONS.md` — verified by orchestrator: `git diff` confirms additive §4.13 + `r3` changelog + `ADR-019`.
+- Backend Report Implementer — `backend/src/validation.ts`, `backend/src/routes/reports.ts`, `backend/src/app.ts` — verified by orchestrator: `npx tsc --noEmit` (PASS) and `npm run build` (PASS).
+- Backend QA Test Author — `backend/tests/helpers/test-env.ts`, `backend/tests/monthly-report.test.ts` — verified by orchestrator against dedicated `pms_test` PostgreSQL DB: `7/7 PASS`.
+- Frontend Report Implementer — `frontend/src/api/types.ts`, `frontend/src/api/queries.ts`, `frontend/src/features/reports/**`, `frontend/src/components/icons.tsx`, `frontend/src/components/AppLayout.tsx`, `frontend/src/App.tsx`, `frontend/src/App.test.tsx` — verified by orchestrator: `npm run typecheck`, `npm run lint`, `npm test` (`96/96 PASS`), `npm run build` (PASS).
+- Branch Integrator & Verifier — assembled clean `agent/lead/step4-monthly-report` worktree from `origin/main`, verified isolated backend + frontend builds/lint/tests, and created 4 atomic Conventional Commits.
+
+### Tests executed
+| Command | Result | Evidence / Notes |
+|---|---|---|
+| `node --import tsx --test tests/monthly-report.test.ts` (against `pms_test`) | PASS (7/7) | Orchestrator run against dedicated `pms_test` PostgreSQL 16 database: validation errors, leap-year days, cross-month pro-rating, `BOOKED` vs `STAYED`, `OUT_OF_SERVICE` capacity, snapshot rate stability, empty month zero-division safety |
+| `npx tsc --noEmit` (`backend` on `agent/lead/step4-monthly-report`) | PASS | Clean TypeScript typecheck with zero errors |
+| `npm run build` (`backend` on `agent/lead/step4-monthly-report`) | PASS | `tsc -p tsconfig.json` compiled cleanly |
+| `npm run typecheck` (`frontend` on `agent/lead/step4-monthly-report`) | PASS | `tsc -b --noEmit` exited 0 |
+| `npm run lint` (`frontend` on `agent/lead/step4-monthly-report`) | PASS | `eslint .` exited 0 with 0 warnings/errors |
+| `npm test` (`frontend` on `agent/lead/step4-monthly-report`) | PASS (13 files, 96/96 tests) | Includes `reportCsv.test.ts` (6 PASS), `ReportsPage.test.tsx` (5 PASS), `App.test.tsx` (4 PASS), plus all existing matrix, today, housekeeping, reservation, and CSV import suites |
+| `npm run build` (`frontend` on `agent/lead/step4-monthly-report`) | PASS | `tsc -b && vite build` succeeded (102 modules transformed) |
+
+### Tests not executed
+- `node --import tsx --test tests/monthly-report.test.ts` inside the AppContainer sandboxed worktree: `NOT RUN` in sandbox (no TCP network access to `localhost:5432` inside standard sandbox; already executed and verified `7/7 PASS` by orchestrator against `pms_test`).
+- Manual Excel open check on downloaded `.csv` file: `NOT RUN` (UTF-8 BOM `\uFEFF`, CRLF `\r\n`, and RFC 4180 escaping are covered by unit tests in `reportCsv.test.ts`).
+
+### Known limitations / risks
+- `sellableRooms` and `capacityRoomNights` use the current room catalog state (`isActive = true` and `operationalStatus = 'ACTIVE'`); historical room status date-Effective timelines are out of MVP scope (`ADR-019`).
+- `backend/package.json` `npm test` script was intentionally left unchanged so CI environments without a live PostgreSQL instance stay green; `backend/tests/monthly-report.test.ts` runs against `pms_test` when invoked explicitly.
+- As across the entire MVP, `/api/reports/monthly` has no authentication and must remain restricted to `localhost`/trusted LAN or behind an external access-control layer.
+
+### Blockers / help needed
+- None.
+
+### Git information
+- Branch: `agent/lead/step4-monthly-report` (branched cleanly from `origin/main` at `d27212f`)
+- Commit(s): `2d8f35f` (contract + ADR-019), `df610df` (backend API + QA tests), `c97a028` (frontend `/reports` + CSV export), plus this handoff report commit
+- Pull Request URL (PR into `main` is required before review): Pending orchestrator `git push -u origin agent/lead/step4-monthly-report` and `gh pr create --base main`
+- Diff / patch location: `origin/main..agent/lead/step4-monthly-report`
+
+### Suggested next owner and action
+- Lead / Orchestrator: verify `origin/main..agent/lead/step4-monthly-report`, push branch to `origin`, open PR into `main`, review, merge, and update `WORKLOG.md`.
