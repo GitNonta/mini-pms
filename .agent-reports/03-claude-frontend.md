@@ -151,3 +151,15 @@ fe-wizard-booking (ADR-022 / contract r6)
 - **Tests run:** `npx vitest run src/features/direct-booking` 14/14 · `npm run typecheck` 0 · `npm run lint` 0 · `npm run build` exit 0 · Chrome 615/768/1400px: แผงอยู่ในกรอบการ์ดทุกความกว้าง (`fitsInside: true`), จุดอยู่ใต้ปุ่ม, พื้นหลังแผงโปร่งใส
 - **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`
 ---
+
+## 2026-12-04 — fe-book-hero-heading (ย้ายหัวข้อเข้าไปในฮีโร่ ใต้ชื่อโรงแรม)
+
+- **Status:** `REVIEW`
+- **Scope:** ตามคำสั่งผู้ใช้ — ย้ายบล็อกหัวเรื่อง (`MINI HOTEL · 30 ห้อง` + `h1` “จองห้องพักโดยตรงกับโรงแรม” + คำอธิบาย) จากเหนือสไลด์ เข้าไปอยู่บนรูปที่มุมซ้ายบน ใต้ชื่อโรงแรม; เอา `mt-5`/ระยะเหนือสไลด์เดิมออก (`main` เปลี่ยนเป็น `pt-5 lg:pt-6`)
+- **การอ่านง่าย:** เพิ่มเฉดเงาโปร่งแสงด้านบนของภาพ (`h-3/5`, `from-black/70 via-black/30 to-transparent`) + เงาตัวอักษร ไม่ใช่กล่องพื้นหลัง เพื่อให้ตัวอักษรขาวตัดกับรูปสว่าง; ไม่ทับการ์ดค้นหา (วัดแล้ว `overlapsSearch: false` ที่ 1400px และ 615px)
+- **ผลข้างเคียงที่ตั้งใจ:** แคปชันภาพย้ายกลับไปขอบล่าง (gradient ล่าง) และข้อความ “Mini Hotel · 30 ห้อง” ในแถวจุดถูกซ่อนบน `lg` เพราะชื่อโรงแรมอยู่ในหัวเรื่องแล้ว — กันซ้ำและกันทับตัวนับ
+- **Files:** `HotelGallery.tsx` (prop `heading` + scrim + ตำแหน่งแคปชัน/ชื่อ), `BookingSearchPage.tsx` (ย้ายหัวเรื่องเข้า `heading`, ปรับ padding ของ `main`)
+- **Tests run:** `npx vitest run` ทั้งโปรเจกต์ผ่านทั้งหมด · `npm run typecheck` 0 · `npm run lint` 0 · `npm run build` exit 0 · Chrome 1400×900 + 615px: `h1` อยู่ใน region ภาพโรงแรม, ชื่อโรงแรมอยู่เหนือหัวข้อ, สีขาว, ไม่ทับฟอร์ม
+- **Tests not run:** E2E/Playwright (repo ไม่มี)
+- **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`; ไฟล์ WIP ของ agent อื่น (`DateRangeField.tsx`, `CreateReservationWizard*`) ไม่ถูกแตะ/ไม่ถูก commit
+---
