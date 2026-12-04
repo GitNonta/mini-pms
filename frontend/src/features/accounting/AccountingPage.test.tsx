@@ -6,7 +6,7 @@ import { afterEach, vi } from 'vitest'
 import App from '../../App'
 import type { DueRow, HousekeepingRoom, Payment, Reservation } from '../../api/types'
 
-// ---------- fixtures ----------
+// ---------- ข้อมูลตัวอย่าง ----------
 
 const dueRow = (over: Partial<DueRow> = {}): DueRow => ({
   reservationId: 11,
@@ -105,7 +105,7 @@ interface World {
   summaryDown?: boolean
 }
 
-// ---------- fake server ----------
+// ---------- เซิร์ฟเวอร์จำลอง ----------
 
 function stubServer(world: World) {
   const calls: { url: string; method: string; body?: unknown }[] = []
@@ -161,7 +161,7 @@ function stubServer(world: World) {
           method: body.method as Payment['method'],
           receiptIssued: false,
         })
-        // the stay is now fully paid; its receipt is still unissued
+        // การเข้าพักนี้ชำระครบแล้ว แต่ใบเสร็จยังไม่ออก
         row.status = 'PAID'
         row.paidAmount = row.totalAmount
         row.balance = '0.00'
@@ -238,14 +238,14 @@ const baseWorld = (): World => ({
 
 afterEach(() => vi.unstubAllGlobals())
 
-/** Choose RSV-011 in the payment panel once the due rows have loaded into the select. */
+/** เลือก RSV-011 ในแผงชำระเงิน เมื่อแถวที่ครบกำหนดโหลดเข้า select แล้ว */
 async function pickReservation11() {
   const select = (await screen.findByLabelText(/เลือกการจอง/)) as HTMLSelectElement
   await vi.waitFor(() => expect(within(select).getAllByRole('option').length).toBeGreaterThan(1))
   await userEvent.selectOptions(select, '11')
 }
 
-// ---------- tests ----------
+// ---------- เทสต์ ----------
 
 describe('AccountingPage', () => {
   it('renders the header and the four KPI values from the stubbed summary', async () => {
@@ -271,8 +271,8 @@ describe('AccountingPage', () => {
     expect(tabs.map((t) => t.textContent)).toEqual(['7 วัน', '30 วัน', '90 วัน'])
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
     expect(tabs[1]).toHaveAttribute('aria-selected', 'false')
-    // 7-day range ending today; today at the hotel is whatever the machine says,
-    // so only assert the Buddhist-era shape "d เดือน yyyy" on both ends.
+    // ช่วง 7 วันสิ้นสุดวันนี้; วันนี้ที่โรงแรมคือค่าที่เครื่องบอก
+    // จึงตรวจแค่รูปแบบพุทธศักราช "d เดือน yyyy" ที่ปลายทั้งสองข้าง
     const chip = screen.getByText(/–/)
     expect(chip.textContent).toMatch(/^\d{1,2} .+\. \d{4} – \d{1,2} .+\. \d{4}$/)
   })
@@ -326,7 +326,7 @@ describe('AccountingPage', () => {
     expect(await screen.findByText('บันทึกการชำระแล้ว')).toBeInTheDocument()
     const post = calls.find((c) => c.method === 'POST')!
     expect(post).toMatchObject({ url: '/api/payments', body: { reservationId: 11, amount: '5400.00', method: 'TRANSFER' } })
-    // due + summary are refetched after the write
+    // due + summary ถูกดึงใหม่หลังการเขียน
     const gets = calls.filter((c) => c.method === 'GET')
     expect(gets.filter((c) => c.url.startsWith('/api/accounting/due')).length).toBeGreaterThanOrEqual(2)
     expect(gets.filter((c) => c.url.startsWith('/api/accounting/summary')).length).toBeGreaterThanOrEqual(2)
@@ -382,11 +382,11 @@ describe('AccountingPage', () => {
     expect(within(chartTabs).getByRole('tab', { name: 'อัตราการเข้าพัก' })).toBeInTheDocument()
     expect(within(chartTabs).getByRole('tab', { name: 'จำนวนการจอง' })).toBeInTheDocument()
 
-    // bars carry the reference-style value labels and Thai Buddhist month ticks (revenue tab)
+    // แท่งมีป้ายค่าตามภาพอ้างอิงและขีดแกนเดือนแบบพุทธศักราชไทย (แท็บรายได้)
     expect(await screen.findByText('185K')).toBeInTheDocument()
     expect(screen.getByText('ธ.ค. 2569')).toBeInTheDocument()
 
-    // switching to the occupancy tab shows occupancy bars on the same dual-axis frame
+    // สลับไปแท็บอัตราการเข้าพักแล้วเห็นแท่งอัตราการเข้าพักบนกรอบแกนคู่เดียวกัน
     await userEvent.click(within(chartTabs).getByRole('tab', { name: 'อัตราการเข้าพัก' }))
     expect(await screen.findByText('78.7%')).toBeInTheDocument()
   })

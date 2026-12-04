@@ -6,7 +6,7 @@ import { formatTimeAtHotel } from '../../lib/date'
 import { describeError } from '../../lib/errors'
 import { HOUSEKEEPING_LABEL } from '../../lib/labels'
 
-/** Allowed workflow: DIRTY -> CLEANING -> CLEAN, and CLEANING -> DIRTY if cleaning is interrupted (API_CONTRACT 4.11). */
+/** ขั้นตอนที่อนุญาต: DIRTY -> CLEANING -> CLEAN และ CLEANING -> DIRTY ถ้าการทำความสะอาดถูกขัดจังหวะ (API_CONTRACT 4.11) */
 const NEXT: Record<'DIRTY' | 'CLEANING', { status: HousekeepingStatus; label: string }> = {
   DIRTY: { status: 'CLEANING', label: 'เริ่มทำความสะอาด' },
   CLEANING: { status: 'CLEAN', label: 'ทำความสะอาดเสร็จ' },
@@ -15,7 +15,7 @@ const NEXT: Record<'DIRTY' | 'CLEANING', { status: HousekeepingStatus; label: st
 interface Props {
   room: HousekeepingRoom
   onDone: (message: string) => void
-  /** Reported to the page: after the board reloads the row may move and unmount. */
+  /** รายงานกลับไปที่หน้า: หลังบอร์ดโหลดใหม่ แถวนี้อาจย้ายที่และ unmount */
   onError: (message: string) => void
 }
 

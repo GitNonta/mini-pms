@@ -120,20 +120,20 @@ describe('ReportsPage', () => {
       screen.getByRole('heading', { level: 1, name: 'รายงานอัตราการเข้าพักและรายได้' }),
     ).toBeInTheDocument()
 
-    // Wait for BOOKED summary KPIs
+    // รอสรุป KPI ของ BOOKED
     expect((await screen.findAllByText('20.00%')).length).toBeGreaterThan(0)
     expect(screen.getAllByText('฿334,800.00').length).toBeGreaterThan(0)
     expect(screen.getAllByText('฿1,800.00').length).toBeGreaterThan(0)
     expect(screen.getByText('฿360.00')).toBeInTheDocument()
     expect(screen.getByText(/จาก 55 รายการ · ยกเลิกในเดือนนี้ 4 รายการ/)).toBeInTheDocument()
 
-    // Verify request query string
+    // ตรวจ query string ของคำขอ
     const thisMonth = currentMonthAtHotel()
     expect(requestedUrls[0]).toContain(`/api/reports/monthly`)
     expect(requestedUrls[0]).toContain(`month=${thisMonth}`)
     expect(requestedUrls[0]).toContain(`mode=BOOKED`)
 
-    // Room-type breakdown section
+    // ส่วนแยกตามประเภทห้อง
     const roomTypeSection = screen.getByRole('region', { name: 'สรุปแยกตามประเภทห้องพัก' })
     expect(within(roomTypeSection).getByText('Standard')).toBeInTheDocument()
     expect(within(roomTypeSection).getByText('Deluxe')).toBeInTheDocument()
@@ -141,7 +141,7 @@ describe('ReportsPage', () => {
     expect(within(roomTypeSection).getByText('฿172,800.00')).toBeInTheDocument()
     expect(within(roomTypeSection).getByText('รวมทั้งโรงแรม')).toBeInTheDocument()
 
-    // Daily breakdown section
+    // ส่วนรายละเอียดรายวัน
     const dailySection = screen.getByRole('region', { name: 'แนวโน้มและรายละเอียดรายวัน' })
     expect(within(dailySection).getByText('฿14,400.00')).toBeInTheDocument()
     expect(within(dailySection).getByText('฿18,000.00')).toBeInTheDocument()

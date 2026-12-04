@@ -21,7 +21,7 @@ describe('date helpers', () => {
   })
 
   it('uses the hotel timezone for today, not the browser one', () => {
-    // 2026-12-27 18:30 UTC is already 2026-12-28 01:30 in Bangkok (UTC+7)
+    // 2026-12-27 18:30 UTC คือ 2026-12-28 01:30 ที่กรุงเทพฯ (UTC+7) แล้ว
     expect(todayAtHotel(new Date('2026-12-27T18:30:00Z'))).toBe('2026-12-28')
     expect(todayAtHotel(new Date('2026-12-27T16:59:00Z'))).toBe('2026-12-27')
   })
@@ -31,7 +31,7 @@ describe('date helpers', () => {
   })
 
   it('builds a Sunday-first month grid padded to whole weeks', () => {
-    // January 2027 starts on a Friday and has 31 days
+    // มกราคม 2027 เริ่มวันศุกร์และมี 31 วัน
     const weeks = calendarWeeks(2027, 1)
     expect(weeks[0]).toEqual([null, null, null, null, null, '2027-01-01', '2027-01-02'])
     expect(weeks.flat().filter(Boolean)).toHaveLength(31)

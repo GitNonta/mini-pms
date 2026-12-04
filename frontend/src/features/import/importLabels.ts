@@ -3,7 +3,7 @@ import { describeCode } from '../../lib/errors'
 
 export const MAX_BYTES = 2 * 1024 * 1024
 
-/** Client-side checks that mirror the backend (.csv name, at most 2 MB). Returns a Thai message or null. */
+/** การตรวจฝั่งไคลเอนต์ที่สะท้อนฝั่งเซิร์ฟเวอร์ (ชื่อ .csv ไม่เกิน 2 MB) คืนข้อความไทยหรือ null */
 export function checkFile(file: File): string | null {
   if (!/\.csv$/i.test(file.name)) return 'รองรับเฉพาะไฟล์ .csv เท่านั้น'
   if (file.size > MAX_BYTES) return 'ไฟล์ใหญ่เกิน 2 MB กรุณาแบ่งไฟล์แล้วลองใหม่'
@@ -17,7 +17,7 @@ export const RESULT_LABEL: Record<ImportRowResult, { symbol: string; text: strin
   FAILED: { symbol: '✕', text: 'นำเข้าไม่สำเร็จ' },
 }
 
-// Row-level reasons. The preview response carries codes only (no message), so VALIDATION_ERROR is described broadly.
+// เหตุผลระดับแถว คำตอบพรีวิวมีแต่รหัส (ไม่มีข้อความ) VALIDATION_ERROR จึงอธิบายแบบกว้าง ๆ
 const ROW_REASONS: Record<string, string> = {
   ROOM_NOT_FOUND: 'ไม่พบเลขห้องนี้ในระบบ',
   VALIDATION_ERROR: 'ข้อมูลไม่ถูกต้อง (ชื่อแขกว่าง วันที่ไม่ใช่ YYYY-MM-DD จำนวนแขก หรือสถานะ)',

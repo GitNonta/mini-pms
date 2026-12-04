@@ -9,13 +9,13 @@ interface Props {
   onRetry: () => void
   expanded: boolean
   onToggleExpanded: () => void
-  /** Reservations that can be opened in the payment panel (today's check-ins). */
+  /** การจองที่เปิดในแผงชำระเงินได้ (เช็คอินของวันนี้) */
   selectableIds: Set<number>
   selectedId: number | null
   onSelect: (reservationId: number) => void
 }
 
-/** Left card of the accounting page: receipts/payments of the chosen period (latest first). */
+/** การ์ดซ้ายของหน้าบัญชี: ใบเสร็จ/การชำระเงินของช่วงเวลาที่เลือก (ใหม่สุดก่อน) */
 export default function ReceiptsTable({ rows, error, onRetry, expanded, onToggleExpanded, selectableIds, selectedId, onSelect }: Props) {
   return (
     <section aria-labelledby="acc-due-title" className="card min-w-0 overflow-hidden">

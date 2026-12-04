@@ -8,7 +8,7 @@ const PILL: Record<string, string> = {
   FAILED: 'border-danger/25 bg-danger-soft text-danger',
 }
 
-/** Every row, with result and reasons as text (never colour alone). */
+/** ทุกแถว พร้อมผลและเหตุผลเป็นข้อความ (ไม่ใช้สีอย่างเดียว) */
 export default function RowsTable({ rows, caption }: { rows: ImportRow[]; caption: string }) {
   return (
     <div className="overflow-x-auto rounded-lg border border-line">

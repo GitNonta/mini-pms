@@ -20,7 +20,7 @@ const PAD = { top: 14, right: 42, bottom: 26, left: 52 }
 const IW = W - PAD.left - PAD.right
 const IH = H - PAD.top - PAD.bottom
 
-/** Money axis ticks (left, K-abbreviated) and occupancy ticks (right, %). */
+/** ขีดแกนเงิน (ซ้าย ย่อด้วย K) และขีดแกนอัตราการเข้าพัก (ขวา เป็น %) */
 const MONEY_TICKS = [0, 50_000, 100_000, 150_000, 200_000]
 const OCC_TICKS = [0, 25, 50, 75, 100]
 
@@ -30,9 +30,9 @@ interface Props {
 }
 
 /**
- * Dual-axis summary chart drawn with inline SVG (no chart library), following the
- * accountant reference: blue bars for the active series, a green occupancy line,
- * money on the left axis and occupancy % on the right axis.
+ * กราฟสรุปสองแกนวาดด้วย SVG ในบรรทัด (ไม่ใช้ไลบรารีกราฟ) ตาม
+ * ภาพอ้างอิงของฝ่ายบัญชี: แท่งสีน้ำเงินสำหรับชุดข้อมูลที่เลือก เส้นอัตราการเข้าพักสีเขียว
+ * เงินบนแกนซ้าย และ % อัตราการเข้าพักบนแกนขวา
  */
 export default function SummaryChart({ months, tab }: Props) {
   const revenueOf = (m: MonthPoint) => decimalToNumber(m.revenue) ?? 0

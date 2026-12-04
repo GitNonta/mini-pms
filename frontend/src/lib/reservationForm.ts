@@ -1,7 +1,7 @@
 import type { Reservation } from '../api/types'
 import { isValidDate, nightsBetween } from './date'
 
-/** Everything the user types is kept as text until validation, so a failed save never loses input. */
+/** ทุกอย่างที่ผู้ใช้พิมพ์ถูกเก็บเป็นข้อความจนกว่าจะตรวจสอบ การบันทึกที่ล้มเหลวจึงไม่ทำให้ข้อมูลหาย */
 export interface FormValues {
   roomId: string
   guestName: string
@@ -15,7 +15,7 @@ export interface FormValues {
 
 export type FormErrors = Partial<Record<keyof FormValues, string>>
 
-/** Field order, used to focus the first invalid field. */
+/** ลำดับฟิลด์ ใช้โฟกัสฟิลด์แรกที่ไม่ผ่านการตรวจสอบ */
 export const FIELD_ORDER: (keyof FormValues)[] = ['roomId', 'guestName', 'phone', 'email', 'checkIn', 'checkOut', 'guestCount', 'notes']
 
 export function emptyValues(overrides: Partial<FormValues> = {}): FormValues {
@@ -35,7 +35,7 @@ export function fromReservation(r: Reservation): FormValues {
   }
 }
 
-/** Mirrors the server rules (PRODUCT.md 2.1 / Story 2); the API remains the authority. */
+/** สะท้อนกฎฝั่งเซิร์ฟเวอร์ (PRODUCT.md 2.1 / Story 2) API ยังเป็นผู้ตัดสิน */
 export function validate(v: FormValues): FormErrors {
   const errors: FormErrors = {}
   if (!v.roomId) errors.roomId = 'กรุณาเลือกห้อง'
@@ -60,8 +60,8 @@ export interface ReservationPayload {
 }
 
 /**
- * Only fields the contract accepts. Price, total, nights and status are never sent:
- * the server snapshots the rate and calculates totals (API_CONTRACT 4.7).
+ * เฉพาะฟิลด์ที่สัญญารับ ราคา ยอดรวม จำนวนคืน และสถานะไม่เคยถูกส่งไป:
+ * เซิร์ฟเวอร์บันทึกเรตและคำนวณยอดรวมเอง (API_CONTRACT 4.7)
  */
 export function toPayload(v: FormValues): ReservationPayload {
   return {

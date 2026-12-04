@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 
-// jsdom does not implement <dialog> modal methods; emulate just enough for component tests.
+// jsdom ไม่รองรับเมธอด modal ของ <dialog> จึงจำลองเท่าที่จำเป็นสำหรับเทสต์คอมโพเนนต์
 HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {
   this.setAttribute('open', '')
 }

@@ -28,7 +28,7 @@ export interface ReservationQuery {
 
 const PAGE_SIZE = 500
 
-/** Reads every page: the contract caps pageSize at 500 and tells us how many pages exist. */
+/** อ่านทุกหน้า: สัญญากำหนด pageSize ไม่เกิน 500 และบอกจำนวนหน้าทั้งหมดไว้ */
 export async function fetchAllReservations(query: ReservationQuery): Promise<Reservation[]> {
   const all: Reservation[] = []
   for (let page = 1; ; page += 1) {
@@ -56,7 +56,7 @@ export function useRooms() {
   return useQuery({ queryKey: queryKeys.rooms, queryFn: fetchRooms })
 }
 
-/** The Housekeeping Board polls every 5 s so changes show within 10 s without a manual refresh (PRODUCT.md 2.2). */
+/** บอร์ดแม่บ้าน poll ทุก 5 วินาที การเปลี่ยนแปลงจึงแสดงภายใน 10 วินาทีโดยไม่ต้องรีเฟรชเอง (PRODUCT.md 2.2) */
 export const HOUSEKEEPING_POLL_MS = 5000
 
 export function useHousekeepingRooms() {
@@ -67,7 +67,7 @@ export function useHousekeepingRooms() {
   })
 }
 
-/** The calendar polls so a hold that ran out leaves the grid without a manual refresh (ADR-020). */
+/** ปฏิทิน poll เพื่อให้การถือห้องที่หมดอายุหลุดออกจากตารางเองโดยไม่ต้องรีเฟรช (ADR-020) */
 export const HOLD_POLL_MS = 15_000
 
 export function useReservations(query: ReservationQuery, refetchInterval?: number) {
@@ -78,7 +78,7 @@ export function useMonthlyReport(month: string, mode: ReportMode) {
   return useQuery({ queryKey: queryKeys.monthlyReport(month, mode), queryFn: () => fetchMonthlyReport(month, mode) })
 }
 
-// Accounting (API_CONTRACT 4.14)
+// บัญชี (API_CONTRACT 4.14)
 
 export interface PaymentsQuery {
   from?: string

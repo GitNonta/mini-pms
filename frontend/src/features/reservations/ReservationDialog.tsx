@@ -140,6 +140,7 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
   const [errors, setErrors] = useState<FormErrors>({})
   const [serverError, setServerError] = useState<unknown>(null)
   const [confirmingCancel, setConfirmingCancel] = useState(false)
+  const [confirmPending, setConfirmPending] = useState(false)
   // The dialog stays open through check-in so the same button can flip to check-out.
   const [current, setCurrent] = useState(reservation)
   const [statusNote, setStatusNote] = useState('')
@@ -193,13 +194,17 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
     if (reservation) {
       update.mutate({ id: reservation.id, payload }, { onSuccess: (r) => finish(`บันทึกการแก้ไขการจอง ${r.reservationCode} แล้ว`), onError })
     } else {
-      // A new booking holds the room for 15 minutes; the front desk confirms it from the calendar (ADR-020).
+      // Ticking "รอยืนยันการจอง" asks for a 15-minute hold (ADR-020) the front desk confirms later;
+      // the default books the room as confirmed right away (API_CONTRACT 4.7).
+      const status = confirmPending ? 'PENDING' : 'CONFIRMED'
       create.mutate(
-        { ...payload, status: 'PENDING' },
+        { ...payload, status },
         {
           onSuccess: (r) =>
             finish(
-              `สร้างการจอง ${r.reservationCode} แล้ว · ถือห้องถึง ${r.holdExpiresAt ? `${formatTimeAtHotel(r.holdExpiresAt)} น.` : '15 นาที'}`,
+              status === 'PENDING'
+                ? `สร้างการจอง ${r.reservationCode} แล้ว · ถือห้องถึง ${r.holdExpiresAt ? `${formatTimeAtHotel(r.holdExpiresAt)} น.` : '15 นาที'}`
+                : `สร้างการจอง ${r.reservationCode} แล้ว · ยืนยันการจองทันที`,
             ),
           onError,
         },
@@ -349,7 +354,15 @@ export default function ReservationDialog({ reservation, rooms, defaults, onClos
                 ข้อมูลไม่ครบถ้วน กรุณาแก้ไขช่องที่มีข้อความสีแดง
               </p>
             )}
-            <ReservationForm values={values} errors={errors} rooms={rooms} onChange={change} />
+            <ReservationForm
+              values={values}
+              errors={errors}
+              rooms={rooms}
+              onChange={change}
+              isCreate={!reservation}
+              pendingHold={confirmPending}
+              onPendingHoldChange={setConfirmPending}
+            />
           </>
         ) : (
           <p className="text-sm text-ink-soft">แก้ไขได้เฉพาะการจองที่ยังเป็น “รอยืนยัน” หรือ “จองแล้ว”</p>

@@ -122,13 +122,37 @@ describe('ReservationDialog — create', () => {
     expect(screen.queryByRole('button', { name: 'เสร็จแล้ว' })).not.toBeInTheDocument()
   })
 
-  it('posts contract fields plus a PENDING hold request and reports success', async () => {
+  it('posts a CONFIRMED booking by default and reports instant confirmation', async () => {
     const calls = stub(() => ok({ ...existing }, 201))
     const { onSaved, onClose } = setup()
     const { checkIn, checkOut } = fillValid()
     await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
 
-    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith('สร้างการจอง RSV-20261224-001 แล้ว · ถือห้องถึง 15 นาที'))
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith('สร้างการจอง RSV-20261224-001 แล้ว · ยืนยันการจองทันที'))
+    const post = calls.find((c) => c.method === 'POST')!
+    expect(post.url).toBe('/api/reservations')
+    expect(post.body).toEqual({
+      roomId: 5,
+      guestName: 'สมชาย ใจดี',
+      phone: null,
+      email: null,
+      checkIn,
+      checkOut,
+      guestCount: 2,
+      notes: null,
+      status: 'CONFIRMED',
+    })
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('holds the room for 15 minutes only when รอยืนยันการจอง is ticked', async () => {
+    const calls = stub(() => ok({ ...existing, status: 'PENDING', holdExpiresAt: '2026-12-24T04:00:00.000Z' }, 201))
+    const { onSaved, onClose } = setup()
+    const { checkIn, checkOut } = fillValid()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'รอยืนยันการจอง' }))
+    await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith('สร้างการจอง RSV-20261224-001 แล้ว · ถือห้องถึง 11:00 น.'))
     const post = calls.find((c) => c.method === 'POST')!
     expect(post.url).toBe('/api/reservations')
     expect(post.body).toEqual({
@@ -180,6 +204,7 @@ describe('ReservationDialog — edit and cancel', () => {
     expect(screen.getByText('จำนวนคืน: 3')).toBeInTheDocument()
     expect(screen.getByText('ยอดประมาณการ: ฿5,400.00')).toBeInTheDocument()
     expect(screen.getByLabelText(/ชื่อแขก/)).toHaveValue('สมชาย ใจดี')
+    expect(screen.queryByRole('checkbox', { name: 'รอยืนยันการจอง' })).not.toBeInTheDocument() // create-only option
 
     fireEvent.change(screen.getByLabelText(/ชื่อแขก/), { target: { value: 'สมหญิง' } })
     await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))

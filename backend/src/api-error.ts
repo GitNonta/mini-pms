@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
 import { ZodError } from "zod";
 
-/** One error shape for every endpoint (API_CONTRACT.md §1). */
+/** รูปแบบข้อผิดพลาดเดียวสำหรับทุก endpoint (API_CONTRACT.md §1) */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -24,7 +24,7 @@ export function requestId(_req: Request, res: Response, next: NextFunction): voi
   next();
 }
 
-/** PostgreSQL exclusion constraint violations arrive as SQLSTATE 23P01. */
+/** การละเมิด exclusion constraint ของ PostgreSQL มาในรูป SQLSTATE 23P01 */
 export function isOverlapViolation(error: unknown): boolean {
   const candidate = error as { meta?: { code?: string }; message?: string } | null;
   if (candidate?.meta?.code === "23P01") return true;

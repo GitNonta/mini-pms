@@ -57,7 +57,7 @@ function Trigger({
   )
 }
 
-/** One day cell. The stay band runs check-in to the night before check-out; both edges get a ring. */
+/** ช่องหนึ่งวัน แถบช่วงเข้าพักวิ่งจากเช็คอินถึงคืนก่อนเช็คเอาท์ ขอบทั้งสองด้านมีวงแหวน */
 function Day({
   day,
   checkIn,
@@ -113,8 +113,8 @@ interface Props {
 }
 
 /**
- * Two-month check-in/check-out calendar, styled after the hotel's front-desk picker.
- * First pick sets check-in; a later second pick sets check-out; picking again starts a new range.
+ * ปฏิทินเลือกวันเข้า/ออกสองเดือน สไตล์ตามตัวเลือกวันที่ของเคาน์เตอร์โรงแรม
+ * เลือกครั้งแรกเป็นวันเข้า เลือกครั้งที่สองเป็นวันออก เลือกอีกครั้งเริ่มช่วงใหม่
  */
 export default function DateRangeField({ checkIn, checkOut, errors, onChange }: Props) {
   const today = todayAtHotel()
@@ -122,7 +122,7 @@ export default function DateRangeField({ checkIn, checkOut, errors, onChange }: 
   const [anchor, setAnchor] = useState(() => `${(checkIn || today).slice(0, 7)}-01`)
   const wrapRef = useRef<HTMLDivElement>(null)
 
-  // Re-opening shows the selected month, and Escape or a click outside closes the panel.
+  // เปิดใหม่จะแสดงเดือนที่เลือกไว้ และ Escape หรือคลิกข้างนอกจะปิดแผง
   const openCalendar = () => {
     setAnchor(`${(checkIn || today).slice(0, 7)}-01`)
     setOpen(true)

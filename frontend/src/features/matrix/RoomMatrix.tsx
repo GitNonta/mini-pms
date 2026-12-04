@@ -6,18 +6,18 @@ import { OPERATIONAL_LABEL, RESERVATION_LABEL } from '../../lib/labels'
 import { buildSegments, groupRooms, indexByRoom } from '../../lib/matrix'
 
 const BOOKED_STYLE: Record<Exclude<ReservationStatus, 'CANCELLED'>, string> = {
-  // Unconfirmed: dashed amber, so a hold never reads as a booking that is already secured.
+  // ยังไม่ยืนยัน: เส้นประสีเหลืองอำพัน การถือห้องจึงไม่ดูเหมือนการจองที่ยืนยันแล้ว
   PENDING: 'border-dashed border-warn/45 bg-warn-soft text-warn hover:shadow-lift',
   CONFIRMED: 'border-book-line bg-book text-book-ink hover:shadow-lift',
   CHECKED_IN: 'border-stay-line bg-stay text-stay-ink hover:shadow-lift',
   CHECKED_OUT: 'border-past-line bg-past text-past-ink hover:shadow-lift',
 }
 
-/** Thai day abbreviations, indexed by getUTCDay(): Sun..Sat. */
+/** คำย่อวันภาษาไทย เรียงตาม getUTCDay(): อา..ส */
 const DAY_SHORT = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.']
 
 function shortDay(day: string): { weekday: string; short: string; date: string } {
-  const label = formatDate(day) // e.g. "27 ธ.ค. 2569"
+  const label = formatDate(day) // เช่น "27 ธ.ค. 2569"
   const [d, m] = label.split(' ')
   const at = new Date(`${day}T00:00:00Z`)
   const weekday = new Intl.DateTimeFormat('th-TH', { timeZone: 'UTC', weekday: 'short' }).format(at)
@@ -65,7 +65,7 @@ function RoomStatus({ room, inHouse, leavesToday }: { room: Room; inHouse: boole
   )
 }
 
-/** "เหลือ 12 น." for a hold. Each pending block ticks on its own; holds are few and short-lived. */
+/** "เหลือ 12 น." สำหรับการถือห้อง แต่ละบล็อกที่รอยืนยันเดินเวลาเอง และการถือห้องมีน้อยกับสั้น */
 function holdLeft(holdExpiresAt: string | null, now: number): string {
   if (!holdExpiresAt) return 'รอยืนยัน'
   const minutes = Math.ceil((Date.parse(holdExpiresAt) - now) / 60_000)
@@ -98,7 +98,7 @@ function BookedCell({
 }) {
   if (reservation.status === 'CANCELLED') return null
   const label = RESERVATION_LABEL[reservation.status]
-  // In the 30-day view a one-night cell is only a few pixels wide: keep the status only where it fits.
+  // ในมุมมอง 30 วัน ช่องหนึ่งคืนกว้างเพียงไม่กี่พิกเซล จึงเก็บสถานะไว้เฉพาะที่พอดี
   const showMeta = !compact || span >= 3
   return (
     <td colSpan={span} className={`border-b border-line align-middle ${compact ? 'p-0.5' : 'p-1'}`}>
@@ -159,7 +159,7 @@ export default function RoomMatrix({
   days: string[]
   today: string
   onSelect: (r: Reservation) => void
-  /** Whole month on one screen: thin day columns, no weekday/free-count lines. */
+  /** ทั้งเดือนในหน้าจอเดียว: คอลัมน์วันบาง ไม่มีบรรทัดวันในสัปดาห์/จำนวนห้องว่าง */
   compact?: boolean
 }) {
   const groups = groupRooms(rooms)

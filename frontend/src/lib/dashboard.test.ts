@@ -94,7 +94,7 @@ describe('addDecimalStrings', () => {
 
 describe('overlappingNights', () => {
   it('handles same-day turnover cleanly using half-open intervals [checkIn, checkOut)', () => {
-    // Guest A checks out on Dec 4; Guest B checks in on Dec 4.
+    // Guest A เช็คเอาท์วันที่ 4 ธ.ค. Guest B เช็คอินวันที่ 4 ธ.ค.
     expect(overlappingNights('2026-12-01', '2026-12-04', '2026-12-04', '2026-12-05')).toBe(0)
     expect(overlappingNights('2026-12-04', '2026-12-06', '2026-12-04', '2026-12-05')).toBe(1)
   })
@@ -117,7 +117,7 @@ describe('summarizeDashboard', () => {
   const today = '2026-12-04'
 
   const sampleRooms: Room[] = [
-    // Deliberately unordered by room type to verify STANDARD -> DELUXE -> SUITE output order
+    // ตั้งใจไม่เรียงตามประเภทห้อง เพื่อยืนยันลำดับผลลัพธ์ STANDARD -> DELUXE -> SUITE
     makeRoom({
       id: 301,
       roomNumber: '301',
@@ -138,7 +138,7 @@ describe('summarizeDashboard', () => {
       roomType: { code: 'DELUXE', name: 'Deluxe' },
       basePrice: '2500.00',
       operationalStatus: 'OUT_OF_SERVICE',
-      housekeepingStatus: 'DIRTY', // OOS room must not count in housekeeping.dirty or roomsNeedingCleaning
+      housekeepingStatus: 'DIRTY', // ห้อง OOS ต้องไม่ถูกนับใน housekeeping.dirty หรือ roomsNeedingCleaning
     }),
     makeRoom({
       id: 101,
@@ -166,13 +166,13 @@ describe('summarizeDashboard', () => {
       roomNumber: '999',
       roomType: { code: 'STANDARD', name: 'Standard' },
       basePrice: '1500.00',
-      isActive: false, // Inactive room excluded from hotel inventory
+      isActive: false, // ห้องที่ปิดใช้งานถูกตัดออกจากสินค้าคงคลังของโรงแรม
       housekeepingStatus: 'DIRTY',
     }),
   ]
 
   const sampleReservations: Reservation[] = [
-    // 1. CHECKED_IN staying through Dec 6 (room 301 - Suite): occupies tonight, in-house, 4 nights in Dec
+    // 1. CHECKED_IN พักยาวถึง 6 ธ.ค. (ห้อง 301 - Suite): ครองคืนนี้ พักอยู่ 4 คืนใน ธ.ค.
     makeReservation({
       id: 1,
       room: { id: 301, roomNumber: '301', roomType: 'Suite' },
@@ -183,7 +183,7 @@ describe('summarizeDashboard', () => {
       totalAmount: '18000.00',
       status: 'CHECKED_IN',
     }),
-    // 2. Arrival today on CLEAN room 101 (ready): occupies tonight, 2 nights in Dec
+    // 2. เข้าพักวันนี้ที่ห้อง 101 (CLEAN, พร้อม): ครองคืนนี้ 2 คืนใน ธ.ค.
     makeReservation({
       id: 2,
       room: { id: 101, roomNumber: '101', roomType: 'Standard' },
@@ -194,7 +194,7 @@ describe('summarizeDashboard', () => {
       totalAmount: '3000.00',
       status: 'CONFIRMED',
     }),
-    // 3. Arrival today on DIRTY room 201 (blocked): occupies tonight, 3 nights in Dec
+    // 3. เข้าพักวันนี้ที่ห้อง 201 (DIRTY, ติด): ครองคืนนี้ 3 คืนใน ธ.ค.
     makeReservation({
       id: 3,
       room: { id: 201, roomNumber: '201', roomType: 'Deluxe' },
@@ -205,8 +205,8 @@ describe('summarizeDashboard', () => {
       totalAmount: '7501.50',
       status: 'CONFIRMED',
     }),
-    // 4. Departure today (CHECKED_IN, checkOut === today) on room 102:
-    //    Still CHECKED_IN -> counts as in-house & occupied tonight; 2 nights in Dec (Dec 2-4)
+    // 4. ออกวันนี้ (CHECKED_IN, checkOut === today) ที่ห้อง 102:
+    //    ยังเป็น CHECKED_IN -> นับเป็นพักอยู่และครองคืนนี้; 2 คืนใน ธ.ค. (2-4 ธ.ค.)
     makeReservation({
       id: 4,
       room: { id: 102, roomNumber: '102', roomType: 'Standard' },
@@ -217,7 +217,7 @@ describe('summarizeDashboard', () => {
       totalAmount: '3000.00',
       status: 'CHECKED_IN',
     }),
-    // 5. CANCELLED booking covering tonight & Dec — MUST be completely ignored
+    // 5. การจองแบบ CANCELLED ที่ครอบคืนนี้และ ธ.ค. — ต้องถูกละเลยทั้งหมด
     makeReservation({
       id: 5,
       room: { id: 103, roomNumber: '103', roomType: 'Standard' },
@@ -228,7 +228,7 @@ describe('summarizeDashboard', () => {
       totalAmount: '9000.00',
       status: 'CANCELLED',
     }),
-    // 6. Cross-month stay Dec 30 -> Jan 2 on room 103: only 2 nights belong to Dec
+    // 6. การพักข้ามเดือน 30 ธ.ค. -> 2 ม.ค. ที่ห้อง 103: มีเพียง 2 คืนที่อยู่ใน ธ.ค.
     makeReservation({
       id: 6,
       room: { id: 103, roomNumber: '103', roomType: 'Standard' },
@@ -248,13 +248,13 @@ describe('summarizeDashboard', () => {
       today,
     })
 
-    // Inventory: 6 isActive rooms (5 ACTIVE sellable, 1 OUT_OF_SERVICE), 1 inactive
+    // สินค้าคงคลัง: 6 ห้อง isActive (5 ACTIVE ที่ขายได้, 1 OUT_OF_SERVICE), ปิดใช้งาน 1
     expect(summary.totalRooms).toBe(6)
     expect(summary.activeRooms).toBe(5)
     expect(summary.outOfServiceRooms).toBe(1)
     expect(summary.inactiveRooms).toBe(1)
 
-    // Housekeeping counts only active sellable rooms; OOS tracked separately
+    // แม่บ้านนับเฉพาะห้องที่ใช้งานและขายได้ ส่วน OOS แยกนับต่างหาก
     expect(summary.housekeeping).toEqual({
       clean: 2, // 101, 301
       cleaning: 1, // 102
@@ -262,19 +262,19 @@ describe('summarizeDashboard', () => {
       outOfService: 1, // 202
     })
 
-    // Occupied tonight: 301 (CHECKED_IN), 101 (CONFIRMED Dec 4-6), 201 (CONFIRMED Dec 4-7), 102 (CHECKED_IN) = 4
-    // Room 103's CANCELLED reservation is ignored -> 1 room available tonight
+    // ครองคืนนี้: 301 (CHECKED_IN), 101 (CONFIRMED 4-6 ธ.ค.), 201 (CONFIRMED 4-7 ธ.ค.), 102 (CHECKED_IN) = 4
+    // การจอง CANCELLED ของห้อง 103 ถูกมองข้าม -> เหลือห้องว่างคืนนี้ 1 ห้อง
     expect(summary.occupiedTonight).toBe(4)
     expect(summary.availableTonight).toBe(1)
     expect(summary.occupancyTonightPct).toBe(80)
     expect(summary.inHouseCount).toBe(2)
 
-    // Arrivals today (CONFIRMED with checkIn === today), sorted by roomNumber: 101 (CLEAN), 201 (DIRTY)
+    // เข้าพักวันนี้ (CONFIRMED ที่ checkIn === today) เรียงตาม roomNumber: 101 (CLEAN), 201 (DIRTY)
     expect(summary.arrivalsToday.map((r) => r.room.roomNumber)).toEqual(['101', '201'])
     expect(summary.arrivalsReadyCount).toBe(1)
     expect(summary.arrivalsBlockedCount).toBe(1)
 
-    // Departures today (CHECKED_IN with checkOut === today)
+    // ออกวันนี้ (CHECKED_IN ที่ checkOut === today)
     expect(summary.departuresToday.map((r) => r.room.roomNumber)).toEqual(['102'])
   })
 
@@ -285,15 +285,15 @@ describe('summarizeDashboard', () => {
       today,
     })
 
-    // Non-cancelled nights in Dec 2026:
+    // จำนวนคืนที่ไม่ถูกยกเลิกใน ธ.ค. 2026:
     // #1: 4 * 4500.00 = 18000.00
     // #2: 2 * 1500.00 =  3000.00
     // #3: 3 * 2500.50 =  7501.50
     // #4: 2 * 1500.00 =  3000.00
     // #5: CANCELLED   =     0.00
-    // #6: 2 * 1600.25 =  3200.50 (Dec 30, Dec 31 only)
-    // Total nightsSold = 13, capacity = 5 * 31 = 155, occupancy = round1(13 / 155 * 100) = 8.4
-    // Total revenue = 34702.00
+    // #6: 2 * 1600.25 =  3200.50 (เฉพาะ 30, 31 ธ.ค.)
+    // รวม nightsSold = 13, capacity = 5 * 31 = 155, occupancy = round1(13 / 155 * 100) = 8.4
+    // รายได้รวม = 34702.00
     expect(summary.monthly).toEqual({
       monthLabel: 'ธันวาคม 2569',
       daysInMonth: 31,
@@ -317,7 +317,7 @@ describe('summarizeDashboard', () => {
         code: 'STANDARD',
         name: 'Standard',
         basePrice: '1500.00',
-        total: 3, // 101, 102, 103 (999 inactive excluded)
+        total: 3, // 101, 102, 103 (ไม่นับ 999 ที่ปิดใช้งาน)
         sellable: 3,
         occupiedTonight: 2, // 101, 102
         availableTonight: 1, // 103
@@ -331,7 +331,7 @@ describe('summarizeDashboard', () => {
         sellable: 1, // 201
         occupiedTonight: 1, // 201
         availableTonight: 0,
-        needsCleaning: 1, // 201 DIRTY (202 OOS excluded)
+        needsCleaning: 1, // 201 DIRTY (ไม่นับ 202 ที่ OOS)
       },
       {
         code: 'SUITE',
@@ -354,14 +354,14 @@ describe('summarizeDashboard', () => {
     })
 
     expect(summary.forecast7Days).toEqual([
-      // Dec 4: occupied by #1(301), #2(101), #3(201) = 3 (res #4 checks out Dec 4 so [2,4) disjoint from [4,5))
-      // arrivals: #2, #3 (2); departures: #4 (1)
+      // 4 ธ.ค.: ครองโดย #1(301), #2(101), #3(201) = 3 (การจอง #4 ออก 4 ธ.ค. ช่วง [2,4) จึงไม่ทับ [4,5))
+      // เข้าพัก: #2, #3 (2); ออก: #4 (1)
       { date: '2026-12-04', occupied: 3, sellable: 5, pct: 60, arrivals: 2, departures: 1 },
-      // Dec 5: #1(301), #2(101), #3(201) = 3
+      // 5 ธ.ค.: #1(301), #2(101), #3(201) = 3
       { date: '2026-12-05', occupied: 3, sellable: 5, pct: 60, arrivals: 0, departures: 0 },
-      // Dec 6: #3(201) = 1; departures: #1, #2 (2)
+      // 6 ธ.ค.: #3(201) = 1; ออก: #1, #2 (2)
       { date: '2026-12-06', occupied: 1, sellable: 5, pct: 20, arrivals: 0, departures: 2 },
-      // Dec 7: occupied = 0; departures: #3 (1)
+      // 7 ธ.ค.: ครอง 0; ออก: #3 (1)
       { date: '2026-12-07', occupied: 0, sellable: 5, pct: 0, arrivals: 0, departures: 1 },
       { date: '2026-12-08', occupied: 0, sellable: 5, pct: 0, arrivals: 0, departures: 0 },
       { date: '2026-12-09', occupied: 0, sellable: 5, pct: 0, arrivals: 0, departures: 0 },

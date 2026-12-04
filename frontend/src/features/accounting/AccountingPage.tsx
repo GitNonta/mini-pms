@@ -24,7 +24,7 @@ import SummaryChart, { CHART_TABS, type ChartTab } from './SummaryChart'
 const PERIODS: PeriodDays[] = [7, 30, 90]
 const ROOMS = 30
 
-/** Room-nights inside the window from non-cancelled reservations, clamped to [from, to]. */
+/** จำนวนคืน-ห้องในช่วงเวลาจากการจองที่ไม่ถูกยกเลิก ตัดให้อยู่ใน [from, to] */
 export function roomNights(reservations: { checkIn: string; checkOut: string; status: string }[], from: string, to: string): number {
   const fromMs = Date.parse(`${from}T00:00:00Z`)
   const toMs = Date.parse(`${to}T00:00:00Z`)
@@ -69,7 +69,7 @@ function Kpi({ icon, tint, label, value, chip }: { icon: ReactNode; tint: string
   )
 }
 
-/** Reservations overlapping a window, fetched once per range (no polling on this page). */
+/** การจองที่คาบเกี่ยวช่วงเวลา ดึงครั้งเดียวต่อหนึ่งช่วง (หน้านี้ไม่ poll) */
 function useReservationsBetween(from: string, to: string) {
   return useQuery({ queryKey: queryKeys.reservations({ from, to }), queryFn: () => fetchAllReservations({ from, to }) })
 }
@@ -107,7 +107,7 @@ export default function AccountingPage() {
   const dueIds = useMemo(() => new Set((due.data ?? []).map((r) => r.reservationId)), [due.data])
   const selected = (rows ?? []).find((r) => r.reservationId === selectedId) ?? null
 
-  // The "ออกใบเสร็จ" candidate: the newest payment of the selected stay whose receipt is still unissued.
+  // ตัวเลือก "ออกใบเสร็จ": การชำระเงินล่าสุดของการเข้าพักที่เลือกซึ่งยังไม่ได้ออกใบเสร็จ
   const receiptCandidate = useMemo<Payment | null>(() => {
     if (!selected) return null
     const forReservation = (summary.data?.recent ?? []).filter((p) => p.reservationId === selected.reservationId)

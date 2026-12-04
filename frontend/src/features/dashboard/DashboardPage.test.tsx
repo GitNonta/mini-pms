@@ -192,46 +192,46 @@ describe('DashboardPage', () => {
     expect(await screen.findByText('อัตราเข้าพักคืนนี้')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'แดชบอร์ดรวม' })).toBeInTheDocument()
 
-    // Queries only contract endpoints
+    // เรียกเฉพาะ endpoint ที่อยู่ในสัญญา
     expect(urls.some((u) => u.startsWith('/api/rooms'))).toBe(true)
     expect(urls.some((u) => u.startsWith('/api/reservations'))).toBe(true)
 
-    // KPI 1: Occupancy tonight = 3 / 4 sellable rooms (75%)
+    // KPI 1: อัตราการเข้าพักคืนนี้ = 3 / 4 ห้องที่ขายได้ (75%)
     const occupancyCard = screen.getByText('อัตราเข้าพักคืนนี้').closest('article')!
     expect(occupancyCard).toHaveTextContent('75%')
     expect(occupancyCard).toHaveTextContent('เข้าพัก 3 / ว่าง 1 จาก 4 ห้องพร้อมขาย')
     expect(screen.getByRole('progressbar', { name: 'อัตราเข้าพักคืนนี้' })).toHaveAttribute('aria-valuenow', '75')
 
-    // KPI 2: Arrivals today = 2 (1 ready, 1 blocked on DIRTY room)
+    // KPI 2: ผู้เข้าพักวันนี้ = 2 (พร้อม 1, ติดห้อง DIRTY 1)
     const arrivalsCard = screen.getByText('แขกมาถึงวันนี้').closest('article')!
     expect(arrivalsCard).toHaveTextContent('2')
     expect(arrivalsCard).toHaveTextContent('พร้อมเช็คอิน 1')
     expect(arrivalsCard).toHaveTextContent('รอทำความสะอาด/ไม่พร้อม 1')
 
-    // KPI 3: Departures today = 1, in-house = 1
+    // KPI 3: ผู้จองออกวันนี้ = 1, พักอยู่ = 1
     const departuresCard = screen.getByText('แขกออกวันนี้').closest('article')!
     expect(departuresCard).toHaveTextContent('1')
     expect(departuresCard).toHaveTextContent('รอเช็คเอาท์วันนี้ · กำลังเข้าพักทั้งหมด 1 รายการ')
 
-    // KPI 4: Monthly booked revenue & nights
+    // KPI 4: รายได้และจำนวนคืนที่จองในเดือน
     const monthlyCard = screen.getByText(/ยอดจองเดือนนี้/).closest('article')!
     expect(monthlyCard).toHaveTextContent(expectedMonthlyRevenue)
     expect(monthlyCard).toHaveTextContent(`${expectedMonthlyNights} คืน`)
     expect(monthlyCard).toHaveTextContent('ตามการจอง (Booked)')
 
-    // Housekeeping readiness card
+    // การ์ดความพร้อมของแม่บ้าน
     const hkSection = screen.getByRole('region', { name: 'สถานะความพร้อมห้องพัก' })
     expect(within(hkSection).getByText('สะอาดพร้อมรับแขก (CLEAN)')).toBeInTheDocument()
     expect(within(hkSection).getByText('กำลังทำความสะอาด (CLEANING)')).toBeInTheDocument()
     expect(within(hkSection).getByText('รอทำความสะอาด (DIRTY)')).toBeInTheDocument()
     expect(within(hkSection).getByText('ปิดซ่อม (OUT_OF_SERVICE)')).toBeInTheDocument()
 
-    // 7-day forecast
+    // พยากรณ์ 7 วัน
     const forecastList = screen.getByRole('list', { name: 'แนวโน้มการเข้าพักรายวัน 7 วันข้างหน้า' })
     expect(within(forecastList).getAllByRole('listitem')).toHaveLength(7)
     expect(within(forecastList).getByText('วันนี้')).toBeInTheDocument()
 
-    // Room type breakdown
+    // แยกตามประเภทห้อง
     const roomTypeSection = screen.getByRole('region', { name: 'ภาพรวมแยกตามประเภทห้อง (คืนนี้)' })
     expect(within(roomTypeSection).getByText('Standard')).toBeInTheDocument()
     expect(within(roomTypeSection).getByText('Deluxe')).toBeInTheDocument()
@@ -241,14 +241,14 @@ describe('DashboardPage', () => {
     expect(within(roomTypeSection).getByText('฿3,200.00/คืน')).toBeInTheDocument()
     expect(within(roomTypeSection).getAllByText('รอทำความสะอาด 1')).toHaveLength(2)
 
-    // Arrivals preview (shows guest + room + housekeeping badge)
+    // พรีวิวผู้เข้าพัก (แสดงแขก + ห้อง + ป้ายสถานะแม่บ้าน)
     const arrivalsSection = screen.getByRole('region', { name: 'แขกที่มาถึงวันนี้' })
     expect(within(arrivalsSection).getByText('สมชาย ใจดี')).toBeInTheDocument()
     expect(within(arrivalsSection).getByText('สมหญิง รักดี')).toBeInTheDocument()
     expect(within(arrivalsSection).getByText('สะอาดพร้อมเข้าพัก')).toBeInTheDocument()
     expect(within(arrivalsSection).getByText('ยังไม่ทำความสะอาด')).toBeInTheDocument()
 
-    // Rooms needing cleaning (only sellable DIRTY/CLEANING rooms: 102 & 201; excludes OUT_OF_SERVICE 302)
+    // ห้องที่ต้องทำความสะอาด (เฉพาะห้องที่ขายได้และเป็น DIRTY/CLEANING: 102 & 201; ไม่รวม OUT_OF_SERVICE 302)
     const attentionSection = screen.getByRole('region', { name: 'ห้องที่ต้องดูแล & ทางลัดทำงาน' })
     expect(within(attentionSection).getByText('ห้อง 102')).toBeInTheDocument()
     expect(within(attentionSection).getByText('ห้อง 201')).toBeInTheDocument()

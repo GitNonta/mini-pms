@@ -55,14 +55,14 @@ export function toPayment(payment: PaymentWithReservation) {
   };
 }
 
-/** Same shape as reservationCode (ADR-017): opaque random suffix, no shared counter. */
+/** รูปร่างเดียวกับ reservationCode (ADR-017): ต่อท้ายแบบสุ่มทึบ ไม่ใช้ตัวนับร่วม */
 function nextPaymentNo(paidAt: Date): string {
   const day = paidAt.toISOString().slice(0, 10).replace(/-/g, "");
   const suffix = randomUUID().replace(/-/g, "").slice(0, 5).toUpperCase();
   return `PAY-${day}-${suffix}`;
 }
 
-/** UTC date of the payment, used by list filters, receipt counters and summary buckets. */
+/** วันที่ UTC ของการชำระเงิน ใช้โดยตัวกรองรายการ ตัวนับใบเสร็จ และถังสรุป */
 export function paidAtDay(paidAt: Date): string {
   return toIsoDate(paidAt);
 }
@@ -76,7 +76,7 @@ function dayEnd(isoDate: string): Date {
 paymentRoutes.get("/", async (req, res) => {
   const query = parse(listPaymentsQuery, req.query);
 
-  // from/to are independent UTC-date filters on paid_at, each inclusive of its day.
+  // from/to เป็นตัวกรองวันที่ UTC บน paid_at ที่อิสระต่อกัน แต่ละตัวรวมวันของตัวเอง
   const paidAtFilter: { gte?: Date; lt?: Date } = {
     ...(query.from === undefined ? {} : { gte: new Date(`${query.from}T00:00:00.000Z`) }),
     ...(query.to === undefined ? {} : { lt: dayEnd(query.to) }),
@@ -146,7 +146,7 @@ paymentRoutes.post("/", async (req, res) => {
 paymentRoutes.patch("/:id/receipt", async (req, res) => {
   const id = positiveId.parse(req.params.id);
 
-  // One transaction: row-lock the payment, bump the per-UTC-day counter, stamp the receipt.
+  // ทรานแซกชันเดียว: ล็อกแถวการชำระเงิน เพิ่มตัวนับรายวัน UTC แล้วประทับใบเสร็จ
   const updated = await prisma.$transaction(async (tx) => {
     const locked = await tx.$queryRaw<{ id: number }[]>`
       SELECT id FROM payments WHERE id = ${id} FOR UPDATE
@@ -180,8 +180,8 @@ paymentRoutes.patch("/:id/receipt", async (req, res) => {
         },
       });
     } catch (error) {
-      // The counter upsert is transaction-serialized, so a conflict here means the unique
-      // index was tripped outside this path; it stays the final guard (ADR-020).
+      // upsert ตัวนับถูกทำให้เป็นอนุกรมด้วยทรานแซกชัน ความขัดแย้งตรงนี้จึงหมายถึง
+      // ดัชนี unique ถูกชนนอกเส้นทางนี้ มันยังเป็นด่านสุดท้าย (ADR-020)
       if (isUniqueViolation(error)) {
         throw receiptConflictError(receiptNo);
       }

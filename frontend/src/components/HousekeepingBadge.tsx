@@ -9,7 +9,7 @@ const STYLE: Record<HousekeepingStatus, string> = {
 
 const MARK: Record<HousekeepingStatus, string> = { DIRTY: '●', CLEANING: '◐', CLEAN: '✓' }
 
-/** Housekeeping status as text plus a symbol, never colour alone. */
+/** สถานะแม่บ้านแสดงเป็นข้อความคู่กับสัญลักษณ์ ไม่ใช้สีอย่างเดียว */
 export default function HousekeepingBadge({ status }: { status: HousekeepingStatus }) {
   return (
     <span

@@ -11,7 +11,7 @@ export const accountingRoutes = Router();
 const DAY_MS = 86_400_000;
 const ROOM_COUNT = 30;
 
-/** Half-up division of non-negative satang by an integer count, formatted as "X.XX". */
+/** หารจำนวนสตางค์ที่ไม่ติดลบด้วยจำนวนเต็มแบบปัดครึ่งขึ้น แล้วจัดเป็น "X.XX" */
 function divideSatangRounded(totalSatang: bigint, divisor: number): string {
   if (divisor <= 0) return "0.00";
   const den = BigInt(divisor);
@@ -19,14 +19,14 @@ function divideSatangRounded(totalSatang: bigint, divisor: number): string {
   return formatSatang(rounded);
 }
 
-/** Half-up rounding of a ratio to a 2-decimal percentage number, matching SQL ROUND(100.0 * num / den, 2). */
+/** ปัดอัตราส่วนเป็นเปอร์เซ็นต์ทศนิยม 2 ตำแหน่งแบบครึ่งขึ้น ให้ตรงกับ SQL ROUND(100.0 * num / den, 2) */
 function roundPct2(num: number, den: number): number {
   if (den <= 0) return 0;
   const scaled = (BigInt(num) * 10_000n * 2n + BigInt(den)) / (2n * BigInt(den));
   return Number(scaled) / 100;
 }
 
-/** Percentage change vs the previous window, null when the previous value is 0. */
+/** เปอร์เซ็นต์เปลี่ยนแปลงเทียบหน้าต่างก่อนหน้า เป็น null เมื่อค่าเดิมเป็น 0 */
 function pctChange(current: number, previous: number): number | null {
   if (previous === 0) return null;
   return Math.round(((current - previous) / previous) * 10000) / 100;
@@ -38,7 +38,7 @@ function addDays(isoDate: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** Month containing `isoDate`, shifted by `offset` months (offset may be negative). */
+/** เดือนที่มี `isoDate` เลื่อนด้วย `offset` เดือน (offset ติดลบได้) */
 function shiftMonth(isoDate: string, offset: number): string {
   const year = Number(isoDate.slice(0, 4));
   const month = Number(isoDate.slice(5, 7));
@@ -124,7 +124,7 @@ accountingRoutes.get("/summary", async (req, res) => {
   }
   if (uncollected < 0n) uncollected = 0n;
 
-  // Previous window comparison, computed from the same payment table.
+  // เปรียบเทียบกับหน้าต่างก่อนหน้า คำนวณจากตารางการชำระเงินเดียวกัน
   const prevPayments = await prisma.payment.findMany({
     where: {
       paidAt: {
@@ -141,7 +141,7 @@ accountingRoutes.get("/summary", async (req, res) => {
     if (payment.receiptIssued) prevReceipts += 1;
   }
 
-  // byMonth: last 4 calendar months ending with the month containing `to`.
+  // byMonth: 4 เดือนตามปฏิทินล่าสุด ลงท้ายด้วยเดือนที่มี `to`
   const endYear = Number(to.slice(0, 4));
   const endMonth = Number(to.slice(5, 7));
   const monthKeys: string[] = [];

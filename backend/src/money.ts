@@ -2,7 +2,7 @@ import { fail } from "./api-error";
 
 const DECIMAL_MONEY = /^(-?)(\d+)(?:\.(\d{1,2}))?$/;
 
-/** Converts a Prisma Decimal or decimal string ("1800.00") to integer satang without float math. */
+/** แปลง Prisma Decimal หรือสตริงทศนิยม ("1800.00") เป็นจำนวนสตางค์เต็ม โดยไม่ใช้คณิตศาสตร์จุดลอยตัว */
 export function toSatang(value: unknown): bigint {
   const raw =
     value !== null &&
@@ -21,7 +21,7 @@ export function toSatang(value: unknown): bigint {
   return sign === "-" ? -satang : satang;
 }
 
-/** Formats integer satang as a decimal string such as "1800.00" (ADR-004). */
+/** จัดรูปแบบจำนวนสตางค์เต็มเป็นสตริงทศนิยม เช่น "1800.00" (ADR-004) */
 export function formatSatang(satang: bigint): string {
   const isNegative = satang < 0n;
   const abs = isNegative ? -satang : satang;
@@ -31,7 +31,7 @@ export function formatSatang(satang: bigint): string {
   return isNegative ? `-${formatted}` : formatted;
 }
 
-/** 409 RECEIPT_NUMBER_CONFLICT (ADR-020) when the unique receipt index trips. */
+/** 409 RECEIPT_NUMBER_CONFLICT (ADR-020) เมื่อดัชนี unique ของใบเสร็จชนกัน */
 export function receiptConflictError(receiptNo: string): never {
   fail(409, "RECEIPT_NUMBER_CONFLICT", `Receipt number ${receiptNo} is already used.`, {
     receiptNo,

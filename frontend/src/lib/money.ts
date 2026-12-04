@@ -1,4 +1,4 @@
-/** Display-only estimate (price per night x nights) using integer cents; never sent back to the API (ADR-004). */
+/** ประมาณการเพื่อแสดงผล (ราคาต่อคืน x จำนวนคืน) ด้วยหน่วยสตางค์เต็ม ไม่ส่งกลับไป API (ADR-004) */
 export function multiplyDecimal(amount: string, times: number): string | null {
   const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(amount)
   if (!m || !Number.isInteger(times) || times < 0) return null
@@ -7,8 +7,8 @@ export function multiplyDecimal(amount: string, times: number): string | null {
 }
 
 /**
- * Formats a decimal string from the API (e.g. "5400.00") for display using string operations only,
- * so no floating-point arithmetic is involved. Returns the input unchanged if it is not a decimal string.
+ * จัดรูปแบบสตริงทศนิยมจาก API (เช่น "5400.00") เพื่อแสดงผลด้วยการจัดการสตริงเท่านั้น
+ * จึงไม่มีการคำนวณจุดลอยตัว คืนค่าเดิมถ้าไม่ใช่สตริงทศนิยม
  */
 export function formatTHB(amount: string): string {
   const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(amount)

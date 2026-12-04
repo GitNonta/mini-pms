@@ -9,7 +9,7 @@ export interface RoomGroup {
   rooms: Room[]
 }
 
-/** Active rooms grouped by room type (Standard, Deluxe, Suite) and sorted by room number. */
+/** ห้องที่ใช้งานอยู่ จัดกลุ่มตามประเภทห้อง (Standard, Deluxe, Suite) และเรียงตามเลขห้อง */
 export function groupRooms(rooms: Room[]): RoomGroup[] {
   const groups = new Map<RoomTypeCode, RoomGroup>()
   for (const room of rooms) {
@@ -22,12 +22,12 @@ export function groupRooms(rooms: Room[]): RoomGroup[] {
   return [...groups.values()].sort((a, b) => TYPE_ORDER.indexOf(a.code) - TYPE_ORDER.indexOf(b.code))
 }
 
-/** One column per night: the dates from `from` for `count` days. */
+/** หนึ่งคอลัมน์ต่อหนึ่งคืน: วันที่จาก `from` จำนวน `count` วัน */
 export function buildDays(from: string, count: number): string[] {
   return Array.from({ length: count }, (_, i) => addDays(from, i))
 }
 
-/** Reservations that occupy inventory, grouped by room id. CANCELLED never occupies a room. */
+/** การจองที่ครองห้อง จัดกลุ่มตาม id ห้อง การจอง CANCELLED ไม่เคยครองห้อง */
 export function indexByRoom(reservations: Reservation[]): Map<number, Reservation[]> {
   const byRoom = new Map<number, Reservation[]>()
   for (const r of reservations) {
@@ -44,8 +44,8 @@ export type Segment =
   | { kind: 'booked'; reservation: Reservation; span: number; continuesBefore: boolean; continuesAfter: boolean }
 
 /**
- * Turns one room's reservations into table cells for the visible days. A stay covers [checkIn, checkOut),
- * so the checkOut date is free again (same-day turnover) and the next stay may start in that very column.
+ * แปลงการจองของห้องหนึ่งเป็นช่องในตารางสำหรับวันที่มองเห็น ช่วงเข้าพักครอบ [checkIn, checkOut)
+ * วันเช็คเอาท์จึงว่างอีกครั้ง (มีแขกใหม่เข้าวันเดียวกันได้) และการพักถัดไปเริ่มในคอลัมน์นั้นได้เลย
  */
 export function buildSegments(days: string[], reservations: Reservation[]): Segment[] {
   const segments: Segment[] = []

@@ -1,6 +1,6 @@
 import type { HousekeepingStatus, ReservationStatus, RoomOperationalStatus } from '../api/types'
 
-// Reservation, housekeeping and operational status are separate domains (ADR-005); each has its own label set.
+// สถานะการจอง แม่บ้าน และงานปฏิบัติการเป็นคนละโดเมน (ADR-005) แต่ละชุดมีป้ายของตัวเอง
 
 export const RESERVATION_LABEL: Record<ReservationStatus, string> = {
   PENDING: 'รอยืนยัน',

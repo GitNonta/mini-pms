@@ -5,12 +5,12 @@ import { api } from './client'
 import type { DataResponse, HousekeepingStatus, Reservation, ReservationStatus, Room } from './types'
 
 /**
- * After any write, the matrix and room lists must be reloaded from the server.
+ * หลังการเขียนข้อมูลทุกครั้ง เมทริกซ์และรายการห้องต้องโหลดใหม่จากเซิร์ฟเวอร์
  *
- * Deliberately not awaited: React Query only runs the callbacks passed to `mutate()` while the component that
- * called it is still mounted, and on /today that component is the row the reload removes. Awaiting the reload
- * here meant the row could unmount first, so `onSuccess` never ran and the "เช็คเอาท์… สำเร็จ" notice silently
- * disappeared — intermittent, depending on how fast the reload came back.
+ * จงใจไม่ await: React Query เรียก callback ที่ส่งให้ `mutate()` เฉพาะตอนคอมโพเนนต์ที่เรียกยัง mount อยู่
+ * และบน /today คอมโพเนนต์นั้นคือแถวที่การโหลดใหม่ลบออกไป การ await การโหลดใหม่
+ * ตรงนี้ทำให้แถวอาจ unmount ก่อน `onSuccess` จึงไม่ทำงาน และข้อความ "เช็คเอาท์… สำเร็จ" หายเงียบ ๆ
+ * เป็นครั้งคราว ขึ้นกับว่าการโหลดใหม่ตอบกลับมาเร็วแค่ไหน
  */
 function useRefresh() {
   const client = useQueryClient()
@@ -23,7 +23,7 @@ function useRefresh() {
 export function useCreateReservation() {
   const refresh = useRefresh()
   return useMutation({
-    // PENDING asks for a 15-minute hold; the server stamps holdExpiresAt (API_CONTRACT 4.7).
+    // PENDING คือการขอถือห้องไว้ 15 นาที เซิร์ฟเวอร์จะประทับ holdExpiresAt (API_CONTRACT 4.7)
     mutationFn: async (payload: ReservationPayload & { status?: 'PENDING' | 'CONFIRMED' }) =>
       (await api.post<DataResponse<Reservation>>('/reservations', payload)).data,
     onSuccess: refresh,
@@ -39,7 +39,7 @@ export function useUpdateReservation() {
   })
 }
 
-/** Always reloads afterwards, success or not: a rejected transition usually means someone else changed the room first. */
+/** โหลดใหม่ทุกครั้งหลังจบงาน ไม่ว่าสำเร็จหรือไม่: การเปลี่ยนสถานะที่ถูกปฏิเสธมักแปลว่ามีคนอื่นเปลี่ยนห้องไปก่อน */
 export function useSetHousekeeping() {
   const client = useQueryClient()
   return useMutation({
@@ -55,7 +55,7 @@ export function useSetReservationStatus() {
     mutationFn: async ({ id, status }: { id: number; status: ReservationStatus }) =>
       (await api.patch<DataResponse<Reservation>>(`/reservations/${id}/status`, { status })).data,
     onSuccess: refresh,
-    // Someone else changed or removed the booking: the screen is stale, so reload it (not awaited, as above).
+    // มีคนอื่นเปลี่ยนหรือลบการจองนี้ไปแล้ว หน้าจอจึงล้าสมัย ต้องโหลดใหม่ (ไม่ await เช่นเดียวกับข้างบน)
     onError: (err) => {
       if (isStaleReservationError(err)) refresh()
     },

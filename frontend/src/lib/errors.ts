@@ -20,13 +20,13 @@ const MESSAGES: Record<string, string> = {
   INTERNAL_ERROR: 'เซิร์ฟเวอร์ขัดข้อง กรุณาลองใหม่อีกครั้ง',
 }
 
-/** Thai message for an error code; falls back to the server message, then a generic text. */
+/** ข้อความไทยสำหรับรหัสข้อผิดพลาด ถ้าไม่มีใช้ข้อความจากเซิร์ฟเวอร์ แล้วจึงใช้ข้อความกลาง ๆ */
 export function describeError(err: unknown): string {
   if (err instanceof ApiError) return MESSAGES[err.code] ?? err.message
   return 'เกิดข้อผิดพลาดที่ไม่คาดคิด'
 }
 
-/** Thai text for a row-level error code; unknown codes are shown as the raw code. */
+/** ข้อความไทยสำหรับรหัสข้อผิดพลาดระดับแถว รหัสที่ไม่รู้จักแสดงเป็นรหัสดิบ */
 export function describeCode(code: string): string {
   return MESSAGES[code] ?? code
 }
@@ -35,14 +35,14 @@ export function isApiError(err: unknown, code: string): err is ApiError {
   return err instanceof ApiError && err.code === code
 }
 
-/** Codes that mean the booking changed under the user; the lists must reload and the message must outlive the row. */
+/** รหัสที่แปลว่าการจองถูกเปลี่ยนไปใต้ผู้ใช้ รายการต้องโหลดใหม่และข้อความต้องอยู่ต่อกว่าแถว */
 export function isStaleReservationError(err: unknown): boolean {
   return err instanceof ApiError && (err.code === 'INVALID_STATUS_TRANSITION' || err.code === 'RESERVATION_NOT_FOUND')
 }
 
 /**
- * Text for a failed status change. ROOM_NOT_READY carries the room number and cleanliness in error.details
- * (API_CONTRACT 4.9); show them, not a generic text. Everything else goes through describeError.
+ * ข้อความสำหรับการเปลี่ยนสถานะที่ล้มเหลว ROOM_NOT_READY ส่งเลขห้องและความสะอาดมาใน error.details
+ * (API_CONTRACT 4.9) ให้แสดงข้อมูลนั้น ไม่ใช่ข้อความกลาง ๆ ที่เหลือใช้ describeError
  */
 export function describeStatusError(err: unknown, fallbackRoomNumber: string): string {
   if (err instanceof ApiError && err.code === 'ROOM_NOT_READY') {

@@ -22,13 +22,13 @@ import RoomRow from './RoomRow'
 
 const NEEDS_WORK = (room: HousekeepingRoom) => room.operationalStatus === 'ACTIVE' && room.housekeepingStatus !== 'CLEAN'
 
-/** Monday of the week that contains `day`. */
+/** วันจันทร์ของสัปดาห์ที่มี `day` */
 function weekStart(day: string): string {
-  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay() // 0 = Sunday
+  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay() // 0 = วันอาทิตย์
   return addDays(day, -((weekday + 6) % 7))
 }
 
-/** "1 – 7 ธ.ค. 2569", with both months when the week straddles one. */
+/** "1 – 7 ธ.ค. 2569" และใส่ทั้งสองเดือนเมื่อสัปดาห์คาบเกี่ยว */
 function rangeLabel(start: string, end: string): string {
   const [day1, month1] = formatDate(start).split(' ')
   const [, month2] = formatDate(end).split(' ')
@@ -80,8 +80,8 @@ export default function HousekeepingPage() {
   const start = addDays(weekStart(today), weekOffset * 7)
   const end = addDays(start, 6)
 
-  // The period is the housekeeping week: reservations departing inside it are the rooms that
-  // will need cleaning, so the range marks those rooms on the map instead of hiding rooms.
+  // ช่วงเวลาคือสัปดาห์ของแม่บ้าน: การจองที่ออกภายในสัปดาห์นี้คือห้องที่
+  // จะต้องทำความสะอาด ช่วงนี้จึงใช้ทำเครื่องหมายบนแผนที่แทนการซ่อนห้อง
   const departuresQuery = useReservations({ from: period === 'today' ? today : start, to: period === 'today' ? today : end })
   const departures = new Set(
     (departuresQuery.data ?? [])

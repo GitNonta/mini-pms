@@ -50,7 +50,7 @@ interface World {
   inHouse?: Reservation[]
 }
 
-/** A tiny fake server that behaves like API_CONTRACT 4.6 / 4.9 for the cases under test. */
+/** เซิร์ฟเวอร์จำลองเล็ก ๆ ที่ทำงานตาม API_CONTRACT 4.6 / 4.9 สำหรับเคสที่ทดสอบ */
 function stubServer(world: World, options: { hangReloads?: boolean; staleIds?: number[] } = {}) {
   const calls: { url: string; method: string; body?: unknown }[] = []
   const served = new Set<string>()
@@ -61,8 +61,8 @@ function stubServer(world: World, options: { hangReloads?: boolean; staleIds?: n
     vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET'
       calls.push({ url, method, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined })
-      // A refresh that never lands must not be able to swallow the success notice. The first load is answered
-      // normally; only the reloads after a write keep waiting.
+      // การรีเฟรชที่ไม่เคยตอบกลับต้องกลืนข้อความสำเร็จไม่ได้ การโหลดครั้งแรกตอบ
+      // ตามปกติ มีแต่การโหลดใหม่หลังการเขียนที่ค้างไว้
       if (options.hangReloads && method === 'GET' && /check(In|Out)On=/.test(url)) {
         if (served.has(url)) return new Promise<Response>(() => {})
         served.add(url)
@@ -76,7 +76,7 @@ function stubServer(world: World, options: { hangReloads?: boolean; staleIds?: n
         const id = Number(m[1])
         const body = JSON.parse(init!.body as string) as { status: string }
         if (options.staleIds?.includes(id)) {
-          // someone else already changed it: the server no longer has it in this state
+          // มีคนอื่นเปลี่ยนไปแล้ว เซิร์ฟเวอร์ไม่มีข้อมูลนี้ในสถานะนี้อีก
           world.arrivals = world.arrivals.filter((x) => x.id !== id)
           world.departures = world.departures.filter((x) => x.id !== id)
           world.inHouse = (world.inHouse ?? []).filter((x) => x.id !== id)
@@ -129,7 +129,7 @@ function renderToday() {
   )
 }
 
-/** The list has one tab per direction; the panel for the other tab is not mounted. */
+/** รายการมีแท็บละทิศทาง แผงของอีกแท็บไม่ถูก mount */
 async function openTab(name: RegExp) {
   await userEvent.click(await screen.findByRole('tab', { name }))
 }
@@ -140,7 +140,7 @@ const baseWorld = (): World => ({
   departures: [reservation(3, 1, '101', 'แขกออก ทดสอบ', 'CHECKED_IN', { checkIn: addDays(TODAY, -2), checkOut: TODAY })],
   inHouse: [
     reservation(4, 7, '207', 'แขกพักยาว ทดสอบ', 'CHECKED_IN', { checkIn: addDays(TODAY, -1), checkOut: addDays(TODAY, 3) }),
-    // left yesterday (never checked out): checkOut is not after the viewed day, so it must not be listed
+    // ออกเมื่อวาน (ไม่เคยเช็คเอาท์): checkOut ไม่อยู่หลังวันที่กำลังดู จึงต้องไม่ถูกแสดง
     reservation(9, 8, '208', 'แขกเลยกำหนด', 'CHECKED_IN', { checkIn: addDays(TODAY, -4), checkOut: addDays(TODAY, -1) }),
   ],
 })
@@ -165,7 +165,7 @@ describe('TodayPage', () => {
   it('lists each arrival with its room number and the room cleanliness', async () => {
     stubServer(baseWorld())
     renderToday()
-    await screen.findByText('สมหญิง รักดี') // wait for the lists to load
+    await screen.findByText('สมหญิง รักดี') // รอให้รายการโหลดเสร็จ
     const arrivals = screen.getByRole('region', { name: /แขกที่มาถึง/ })
     const rows = within(arrivals).getAllByRole('listitem')
     expect(rows).toHaveLength(2)
@@ -197,8 +197,8 @@ describe('TodayPage', () => {
     expect(alert).toHaveTextContent('ห้อง 206 ยังไม่พร้อม')
     expect(alert).toHaveTextContent('ยังไม่ทำความสะอาด')
     expect(alert).toHaveTextContent('การจองยังเป็น “จองแล้ว”')
-    expect(screen.getByText('สมหญิง รักดี')).toBeInTheDocument() // still listed
-    expect(screen.getByRole('button', { name: 'เช็คอินห้อง 206 สมหญิง รักดี' })).toBeEnabled() // can try again after housekeeping
+    expect(screen.getByText('สมหญิง รักดี')).toBeInTheDocument() // ยังอยู่ในรายการ
+    expect(screen.getByRole('button', { name: 'เช็คอินห้อง 206 สมหญิง รักดี' })).toBeEnabled() // ลองใหม่ได้หลังแม่บ้านทำความสะอาด
   })
 
   it('checks out a guest and the room is then reported dirty', async () => {
@@ -213,9 +213,9 @@ describe('TodayPage', () => {
   })
 
   it('announces the check-out even when the reload of the lists never finishes', async () => {
-    // Regression: the row owns the mutation, and the reload it triggers is what unmounts that row. React Query
-    // only runs the callbacks passed to mutate() while the component is mounted, so the notice must not wait
-    // for the reload: on a slow network the row was gone first and the guest saw nothing ("ขึ้นไม่สม่ำเสมอ").
+    // Regression: แถวนี้เป็นเจ้าของ mutation และการโหลดใหม่ที่มันกระตุ้นคือสิ่งที่ unmount แถวนั้น React Query
+    // เรียก callback ที่ส่งให้ mutate() เฉพาะตอนคอมโพเนนต์ยัง mount อยู่ ข้อความจึงต้องไม่รอ
+    // การโหลดใหม่: บนเน็ตช้าแถวหายไปก่อน แขกจึงไม่เห็นอะไรเลย ("ขึ้นไม่สม่ำเสมอ")
     stubServer(baseWorld(), { hangReloads: true })
     renderToday()
     await openTab(/เช็คเอาท์วันนี้/)
@@ -228,7 +228,7 @@ describe('TodayPage', () => {
     const calls = stubServer(baseWorld())
     renderToday()
     await userEvent.click(await screen.findByRole('button', { name: 'ยกเลิกการจองห้อง 205 สมชาย ใจดี' }))
-    expect(calls.some((c) => c.method === 'PATCH')).toBe(false) // nothing sent yet
+    expect(calls.some((c) => c.method === 'PATCH')).toBe(false) // ยังไม่ได้ส่งอะไรไป
     const group = screen.getByRole('group', { name: 'ยืนยันการยกเลิก ห้อง 205 สมชาย ใจดี' })
     await userEvent.click(within(group).getByRole('button', { name: /ยืนยันยกเลิกการจอง/ }))
 
@@ -258,8 +258,8 @@ describe('TodayPage', () => {
     expect(within(rows[0]).getByText(/เหลืออีก 3 คืน/)).toBeInTheDocument()
     expect(within(region).queryByText('แขกออก ทดสอบ')).not.toBeInTheDocument()
     expect(within(region).queryByText('แขกเลยกำหนด')).not.toBeInTheDocument()
-    await openTab(/เช็คเอาท์วันนี้/) // the departures tab is not mounted until opened
-    expect(screen.getAllByText('แขกออก ทดสอบ')).toHaveLength(1) // appears once on the page
+    await openTab(/เช็คเอาท์วันนี้/) // แท็บผู้จองออกไม่ถูก mount จนกว่าจะเปิด
+    expect(screen.getAllByText('แขกออก ทดสอบ')).toHaveLength(1) // ปรากฏครั้งเดียวบนหน้า
   })
 
   it('checks out an in-house guest early only after confirming; the row leaves and the notice stays', async () => {
@@ -276,7 +276,7 @@ describe('TodayPage', () => {
     expect(await screen.findByText('เช็คเอาท์ห้อง 207 (แขกพักยาว ทดสอบ) สำเร็จ')).toBeInTheDocument()
     expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({ url: '/api/reservations/4/status', body: { status: 'CHECKED_OUT' } })
     expect(await screen.findByText('ไม่มีแขกที่เข้าพักอยู่ต่อหลังวันนี้')).toBeInTheDocument()
-    expect(screen.getByText('เช็คเอาท์ห้อง 207 (แขกพักยาว ทดสอบ) สำเร็จ')).toBeInTheDocument() // still shown after the row is gone
+    expect(screen.getByText('เช็คเอาท์ห้อง 207 (แขกพักยาว ทดสอบ) สำเร็จ')).toBeInTheDocument() // ยังแสดงอยู่หลังแถวหายไป
   })
 
   it('keeps the notice when the row disappears right after the PATCH (the reload answers at once)', async () => {
@@ -293,8 +293,8 @@ describe('TodayPage', () => {
     renderToday()
     await userEvent.click(await screen.findByRole('button', { name: 'เช็คอินห้อง 205 สมชาย ใจดี' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('เปลี่ยนสถานะนี้ไม่ได้จากสถานะปัจจุบัน')
-    await vi.waitFor(() => expect(screen.queryByText('สมชาย ใจดี')).not.toBeInTheDocument()) // reloaded from the server
-    expect(screen.getByRole('alert')).toHaveTextContent('เปลี่ยนสถานะนี้ไม่ได้จากสถานะปัจจุบัน') // outlives the row
+    await vi.waitFor(() => expect(screen.queryByText('สมชาย ใจดี')).not.toBeInTheDocument()) // โหลดใหม่จากเซิร์ฟเวอร์
+    expect(screen.getByRole('alert')).toHaveTextContent('เปลี่ยนสถานะนี้ไม่ได้จากสถานะปัจจุบัน') // อยู่ต่อได้แม้แถวหายไป
     expect(calls.filter((c) => c.method === 'GET' && c.url.includes('checkInOn=')).length).toBeGreaterThan(1)
   })
 

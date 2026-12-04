@@ -10,7 +10,7 @@ type ReportMode = (typeof reportModes)[number];
 const DAY_MS = 86_400_000;
 const DECIMAL_MONEY = /^(-?)(\d+)(?:\.(\d{1,2}))?$/;
 
-/** Converts a Prisma Decimal or decimal string ("1800.00") to integer satang without float math. */
+/** แปลง Prisma Decimal หรือสตริงทศนิยม ("1800.00") เป็นจำนวนสตางค์เต็ม โดยไม่ใช้คณิตศาสตร์จุดลอยตัว */
 function toSatang(value: unknown): bigint {
   const raw =
     value !== null &&
@@ -38,7 +38,7 @@ function formatSatang(satang: bigint): string {
   return isNegative ? `-${formatted}` : formatted;
 }
 
-/** Half-up division of non-negative satang by an integer count, formatted as "X.XX". */
+/** หารจำนวนสตางค์ที่ไม่ติดลบด้วยจำนวนเต็มแบบปัดครึ่งขึ้น แล้วจัดเป็น "X.XX" */
 function divideSatangRounded(totalSatang: bigint, divisor: number): string {
   if (divisor <= 0) return "0.00";
   const den = BigInt(divisor);
@@ -46,7 +46,7 @@ function divideSatangRounded(totalSatang: bigint, divisor: number): string {
   return formatSatang(rounded);
 }
 
-/** Percentage rounded to 2 decimal places, matching SQL ROUND(100.0 * num / den, 2). */
+/** เปอร์เซ็นต์ปัดทศนิยม 2 ตำแหน่ง ให้ตรงกับ SQL ROUND(100.0 * num / den, 2) */
 function roundPct2(num: number, den: number): number {
   if (den <= 0) return 0;
   return Math.round((num / den) * 10000) / 100;
@@ -76,7 +76,7 @@ reportRoutes.get("/monthly", async (req, res) => {
   const monthStartMs = monthStartDate.getTime();
   const daysInMonth = Math.round((nextMonthStartDate.getTime() - monthStartMs) / DAY_MS);
 
-  // Query checkOut >= monthStart so departures on the 1st of the month are counted in daily[0].departures.
+  // ตรวจ checkOut >= monthStart เพื่อให้ผู้จองออกวันที่ 1 ของเดือนถูกนับใน daily[0].departures
   const [roomTypes, rooms, reservations] = await Promise.all([
     prisma.roomType.findMany({ orderBy: { id: "asc" } }),
     prisma.room.findMany({ include: { roomType: true } }),

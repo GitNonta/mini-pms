@@ -28,7 +28,7 @@ roomRoutes.get("/", async (_req, res) => {
   res.json({ data: rooms.map(toRoom) });
 });
 
-// Must be registered before any "/:id" route (API_CONTRACT.md §4.4).
+// ต้องลงทะเบียนก่อนเส้นทาง "/:id" ใด ๆ (API_CONTRACT.md §4.4)
 roomRoutes.get("/available", async (req, res) => {
   const { checkIn, checkOut } = parse(availabilityQuery, req.query);
   if (checkOut <= checkIn) {

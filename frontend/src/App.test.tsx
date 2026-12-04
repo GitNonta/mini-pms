@@ -13,7 +13,7 @@ function renderAt(path: string) {
 }
 
 beforeEach(() => {
-  // the matrix page loads on "/"; keep these shell tests off the network
+  // หน้าเมทริกซ์โหลดที่ "/" จึงกันเทสต์เปลือกแอปไม่ให้แตะเน็ตเวิร์ก
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: [], meta: { page: 1, pageSize: 500, totalItems: 0, totalPages: 0 } }))))
 })
 afterEach(() => vi.unstubAllGlobals())

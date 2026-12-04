@@ -8,7 +8,7 @@ import RowsTable from './RowsTable'
 interface Props {
   preview: ImportPreview
   onCommitted: (result: ImportCommit) => void
-  /** The batch was already committed: show its stored audit instead. */
+  /** แบทช์นี้ commit ไปแล้ว: แสดง audit ที่เก็บไว้แทน */
   onAlreadyCommitted: (batch: ImportBatch) => void
   onReset: () => void
 }
@@ -21,7 +21,7 @@ export default function PreviewStep({ preview, onCommitted, onAlreadyCommitted, 
   useEffect(() => heading.current?.focus(), [])
 
   async function commit() {
-    if (busy.current) return // never submit twice
+    if (busy.current) return // ห้ามส่งซ้ำ
     busy.current = true
     setError(null)
     try {

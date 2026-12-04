@@ -12,11 +12,11 @@ interface Props {
   onSelect: (id: string) => void
   onPaid: (payment: Payment) => void
   onReceipt: (payment: Payment) => void
-  /** The newest payment of the selected row, when it still has an unissued receipt. */
+  /** การชำระเงินล่าสุดของแถวที่เลือก เมื่อยังมีใบเสร็จที่ยังไม่ออก */
   receiptCandidate: Payment | null
 }
 
-/** Right card: record a payment for the selected stay and issue its receipt. */
+/** การ์ดขวา: บันทึกการชำระเงินของการเข้าพักที่เลือก แล้วออกใบเสร็จ */
 export default function PaymentPanel({ rows, selected, onSelect, onPaid, onReceipt, receiptCandidate }: Props) {
   const [method, setMethod] = useState<PaymentMethod>('CASH')
   const [problem, setProblem] = useState<string | null>(null)

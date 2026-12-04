@@ -206,7 +206,7 @@ importRoutes.post("/reservations/preview", upload.single("file"), async (req, re
         rowNumber,
         result: verdict.errors.length === 0 ? "VALID" : "INVALID",
         errors: verdict.errors,
-        // §4.12: the operator must see CHECKED_IN / CHECKED_OUT rows before importing.
+        // §4.12: ผู้ปฏิบัติงานต้องเห็นแถว CHECKED_IN / CHECKED_OUT ก่อนนำเข้า
         status: verdict.status,
       })),
     },
@@ -216,7 +216,7 @@ importRoutes.post("/reservations/preview", upload.single("file"), async (req, re
 importRoutes.post("/reservations/:batchId/commit", async (req, res) => {
   const batchId = positiveId.parse(req.params.batchId);
 
-  // Claiming the batch is the idempotency guard: only one commit can win.
+  // การจองแบทช์คือด่าน idempotency: commit ได้เพียงตัวเดียวเท่านั้น
   const claimed = await prisma.importBatch.updateMany({
     where: { id: batchId, status: "PREVIEWED" },
     data: { status: "COMMITTED", committedAt: new Date() },

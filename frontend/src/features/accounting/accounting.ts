@@ -1,28 +1,28 @@
-// Pure helpers for the Accounting page: everything testable without React or fetch.
+// ตัวช่วยบริสุทธิ์ของหน้าบัญชี: ทุกอย่างทดสอบได้โดยไม่ต้องใช้ React หรือ fetch
 import type { Payment } from '../../api/types'
 import { addDays } from '../../lib/date'
 
 export type PeriodDays = 7 | 30 | 90
 
-/** Range for a period tab: todayAtHotel()−(days−1) … todayAtHotel(). */
+/** ช่วงของแท็บช่วงเวลา: todayAtHotel()−(days−1) … todayAtHotel() */
 export function periodRange(days: PeriodDays, today: string): { from: string; to: string } {
   return { from: addDays(today, -(days - 1)), to: today }
 }
 
-/** Whole nights between two calendar dates. */
+/** จำนวนคืนเต็มระหว่างสองวันตามปฏิทิน */
 function nightsBetween(checkIn: string, checkOut: string): number {
   return Math.round((Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`)) / 86_400_000)
 }
 
-/** The previous window of the same length, immediately before `from`. */
+/** หน้าต่างก่อนหน้าที่ยาวเท่ากัน อยู่ติดก่อน `from` พอดี */
 export function previousRange(from: string, to: string): { prevFrom: string; prevTo: string } {
   const days = Math.max(1, nightsBetween(from, to))
   return { prevFrom: addDays(from, -days), prevTo: addDays(from, -1) }
 }
 
 /**
- * Short Thai Buddhist-era date, e.g. "24 ธ.ค. 2569". Parsed as UTC noon so no
- * timezone can shift the calendar day, formatted in the Buddhist calendar.
+ * วันที่สั้นแบบพุทธศักราชไทย เช่น "24 ธ.ค. 2569" แปลงเป็นเที่ยง UTC เพื่อไม่ให้
+ * เขตเวลาใดขยับวันตามปฏิทินได้ แล้วจัดรูปแบบตามปฏิทินพุทธ
  */
 export function formatThaiBuddhistShort(value: string): string {
   const date = new Date(`${value}T12:00:00Z`)
@@ -35,7 +35,7 @@ export function formatThaiBuddhistShort(value: string): string {
   }).format(date)
 }
 
-/** Short Thai Buddhist month label for chart ticks, e.g. "ธ.ค. 2569" from "2026-12". */
+/** ป้ายเดือนสั้นแบบพุทธศักราชไทยสำหรับขีดแกนกราฟ เช่น "ธ.ค. 2569" จาก "2026-12" */
 export function monthLabel(month: string): string {
   const date = new Date(`${month}-15T12:00:00Z`)
   if (Number.isNaN(date.getTime())) return month
@@ -43,15 +43,15 @@ export function monthLabel(month: string): string {
 }
 
 /**
- * Percent change between two numbers, rounded to 1 decimal; null when it cannot
- * be computed (missing data or division by zero).
+ * เปอร์เซ็นต์การเปลี่ยนแปลงระหว่างสองจำนวน ปัดทศนิยม 1 ตำแหน่ง; null เมื่อคำนวณไม่ได้
+ * (ข้อมูลหายหรือหารด้วยศูนย์)
  */
 export function deltaPct(current: number, previous: number): number | null {
   if (!Number.isFinite(current) || !Number.isFinite(previous) || previous <= 0) return null
   return Math.round(((current - previous) / previous) * 1000) / 10
 }
 
-/** K-abbreviated axis value, e.g. 185000 → "185K", 1200 → "1.2K", 800 → "800". */
+/** ค่าแกนย่อด้วย K เช่น 185000 → "185K", 1200 → "1.2K", 800 → "800" */
 export function abbreviateNumber(value: number): string {
   if (!Number.isFinite(value)) return ''
   if (Math.abs(value) >= 1000) {
@@ -62,7 +62,7 @@ export function abbreviateNumber(value: number): string {
   return `${Math.round(value)}`
 }
 
-/** Decimal-string money → number for chart scaling; null when the shape is not a decimal. */
+/** เงินแบบสตริงทศนิยม → ตัวเลขสำหรับสเกลกราฟ; null เมื่อรูปแบบไม่ใช่ทศนิยม */
 export function decimalToNumber(value: string): number | null {
   return /^-?\d+(?:\.\d+)?$/.test(value) ? Number(value) : null
 }
@@ -73,7 +73,7 @@ function csvCell(value: string): string {
   return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
 }
 
-/** CSV lines (no BOM — the downloader adds the UTF-8 BOM) for GET /api/payments rows. */
+/** บรรทัด CSV (ไม่มี BOM — ตัวดาวน์โหลดเติม UTF-8 BOM เอง) สำหรับแถวจาก GET /api/payments */
 export function paymentsCsv(rows: Payment[]): string {
   const lines = [CSV_HEADERS.join(',')]
   for (const row of rows) {
@@ -92,12 +92,12 @@ export function paymentsCsv(rows: Payment[]): string {
   return lines.join('\r\n')
 }
 
-/** UTF-8 BOM + CSV text for the ดาวน์โหลดรายงาน button. */
+/** UTF-8 BOM + ข้อความ CSV สำหรับปุ่ม ดาวน์โหลดรายงาน */
 export function paymentsCsvBlob(rows: Payment[]): Blob {
   return new Blob([`\uFEFF${paymentsCsv(rows)}`], { type: 'text/csv;charset=utf-8' })
 }
 
-/** Trigger the browser download of the payments report; returns the suggested filename. */
+/** สั่งให้เบราว์เซอร์ดาวน์โหลดรายงานการชำระเงิน และคืนชื่อไฟล์ที่แนะนำ */
 export function downloadPaymentsCsv(rows: Payment[], from: string, to: string): string {
   const filename = `accounting-${from}_${to}.csv`
   const url = URL.createObjectURL(paymentsCsvBlob(rows))

@@ -5,13 +5,13 @@ interface Props {
   id?: string
   subtitle?: ReactNode
   actions?: ReactNode
-  /** The page's own mark, drawn in the rounded tile beside the title. */
+  /** เครื่องหมายประจำหน้าของหน้านั้น วาดในกล่องมุมมนข้างหัวข้อ */
   icon?: ReactNode
-  /** `soft` tints the tile (housekeeping board); the default dark tile is the app-wide style. */
+  /** `soft` ทำให้กล่องเป็นสีอ่อน (บอร์ดแม่บ้าน) ค่าเริ่มต้นคือกล่องเข้มแบบทั้งแอป */
   iconTone?: 'dark' | 'soft'
 }
 
-/** Page title block: the page mark, title, one supporting line, and the page's own controls on the right. */
+/** บล็อกหัวหน้า: เครื่องหมายประจำหน้า หัวข้อ บรรทัดอธิบายหนึ่งบรรทัด และตัวควบคุมของหน้าไว้ทางขวา */
 export default function PageHeader({ title, id, subtitle, actions, icon, iconTone = 'dark' }: Props) {
   return (
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">

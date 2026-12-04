@@ -17,7 +17,7 @@ function Row({ label, value, mono = false }: { label: string; value: string; mon
   )
 }
 
-/** The paper itself: used on screen and again in the print-only copy. */
+/** ตัวกระดาษใบเสร็จ: ใช้ทั้งบนหน้าจอและในสำเนาที่พิมพ์อย่างเดียว */
 function ReceiptSheet({ payment, due, headingId }: { payment: Payment; due: DueRow | null; headingId?: string }) {
   const row = due && due.reservationId === payment.reservationId ? due : null
   const paidOn = new Intl.DateTimeFormat('en-CA', {
@@ -86,7 +86,7 @@ interface Props {
   onClose: () => void
 }
 
-/** Print preview of an issued receipt: the paper, then one centred print button under it. */
+/** พรีวิวการพิมพ์ใบเสร็จที่ออกแล้ว: ตัวกระดาษ แล้วมีปุ่มพิมพ์ปุ่มเดียวกลางหน้าใต้กระดาษ */
 export default function ReceiptDialog({ payment, due, onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null)
 

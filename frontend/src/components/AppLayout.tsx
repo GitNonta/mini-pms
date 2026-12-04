@@ -26,7 +26,7 @@ const LINKS = [
   { to: '/reports', label: 'รายงานรายเดือน', short: 'รายงาน', end: false, Icon: ReportIcon },
 ]
 
-/** Breadcrumb tail for the top bar; the sidebar link keeps the full label. */
+/** ข้อความต่อท้าย breadcrumb บนแถบด้านบน ลิงก์ในไซด์บาร์ยังใช้ชื่อเต็ม */
 const PAGE_NAME: Record<string, string> = {
   '/dashboard': 'แดชบอร์ดรวม',
   '/': 'ตารางห้อง',
@@ -36,7 +36,7 @@ const PAGE_NAME: Record<string, string> = {
   '/reports': 'รายงานรายเดือน',
 }
 
-/** The matrix is the width-hungry page, so it opens with the rail; every other page with the full sidebar. */
+/** เมทริกซ์เป็นหน้าที่กินความกว้าง จึงเปิดมาแบบรางข้าง ส่วนหน้าอื่นเปิดด้วยไซด์บาร์เต็ม */
 const defaultCollapsed = (pathname: string) => pathname === '/'
 
 function Sidebar({ collapsed }: { collapsed: boolean }) {
@@ -143,7 +143,7 @@ function Shell({ toast }: { toast: string }) {
   const { pathname } = useLocation()
   const page = PAGE_NAME[pathname] ?? 'ไม่พบหน้านี้'
   const [collapsed, setCollapsed] = useState(() => defaultCollapsed(pathname))
-  // A new route resets the rail to that page's default; a manual toggle holds until the next route.
+  // เส้นทางใหม่จะรีเซ็ตรางกลับเป็นค่าเริ่มต้นของหน้านั้น การกดเองจะคงอยู่จนเปลี่ยนหน้า
   const [lastPath, setLastPath] = useState(pathname)
   if (pathname !== lastPath) {
     setLastPath(pathname)

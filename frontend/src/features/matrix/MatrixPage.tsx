@@ -16,7 +16,7 @@ type DialogState = { reservation: Reservation } | null
 const RANGES = [7, 14, 30]
 const STATUS_FILTERS: ReservationStatus[] = ['CHECKED_IN', 'PENDING', 'CONFIRMED', 'CHECKED_OUT']
 
-/** Two dates in the toolbar, e.g. "3 ธ.ค. – 9 ธ.ค. 2569". */
+/** สองวันที่บนทูลบาร์ เช่น "3 ธ.ค. – 9 ธ.ค. 2569" */
 function rangeLabel(from: string, count: number): string {
   const last = addDays(from, count - 1)
   const [day, month] = formatDate(from).split(' ')
@@ -34,7 +34,7 @@ export default function MatrixPage() {
 
   const today = todayAtHotel()
   const validFrom = isValidDate(from) ? from : today
-  const to = addDays(validFrom, count) // exclusive end: the matrix shows nights from..to-1
+  const to = addDays(validFrom, count) // ปลายช่วงแบบไม่รวม: เมทริกซ์แสดงคืนตั้งแต่ from..to-1
   const days = buildDays(validFrom, count)
 
   const rooms = useRooms()

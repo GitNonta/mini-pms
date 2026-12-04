@@ -1,6 +1,6 @@
 /**
- * Minimal CSV reader for the Excel "CSV UTF-8" export: BOM, CRLF, quoted fields
- * and doubled quotes. Blank lines are dropped.
+ * ตัวอ่าน CSV ขนาดเล็กสำหรับไฟล์ส่งออก "CSV UTF-8" ของ Excel: BOM, CRLF, ฟิลด์ในเครื่องหมายคำพูด
+ * และอัญประกาศคู่ซ้อน บรรทัดว่างถูกตัดทิ้ง
  */
 export function parseCsv(text: string): string[][] {
   const input = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");

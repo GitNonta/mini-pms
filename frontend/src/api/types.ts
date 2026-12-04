@@ -1,4 +1,4 @@
-// Types mirror API_CONTRACT.md v1 (r4) sections 1-3. Do not add fields that the contract does not define.
+// ชนิดข้อมูลสะท้อน API_CONTRACT.md v1 (r4) ข้อ 1-3 ห้ามเพิ่มฟิลด์ที่สัญญาไม่ได้กำหนด
 
 export type ReservationStatus = 'PENDING' | 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED'
 export type HousekeepingStatus = 'DIRTY' | 'CLEANING' | 'CLEAN'
@@ -6,9 +6,9 @@ export type RoomOperationalStatus = 'ACTIVE' | 'OUT_OF_SERVICE'
 export type ReservationSource = 'MANUAL' | 'EXCEL_IMPORT'
 export type RoomTypeCode = 'STANDARD' | 'DELUXE' | 'SUITE'
 
-/** Decimal string such as "1800.00". Never do float arithmetic on it. */
+/** สตริงทศนิยม เช่น "1800.00" ห้ามคำนวณเลขทศนิยมลอยตัวบนค่านี้เด็ดขาด */
 export type Money = string
-/** Calendar date YYYY-MM-DD. */
+/** วันที่ตามปฏิทิน รูปแบบ YYYY-MM-DD */
 export type DateString = string
 
 export interface RoomTypeRef {
@@ -44,21 +44,21 @@ export interface Reservation {
   source: ReservationSource
   notes: string | null
   checkinAt: string | null
-  /** Set only while status is PENDING: the moment the unconfirmed hold releases the room. */
+  /** กำหนดเฉพาะตอนสถานะเป็น PENDING: เวลาที่การถือห้องที่ยังไม่ยืนยันจะคืนห้อง */
   holdExpiresAt: string | null
   checkoutAt: string | null
   createdAt: string
   updatedAt: string
 }
 
-/** Item of GET /api/housekeeping/rooms (API_CONTRACT 4.10). Active rooms only. */
+/** รายการจาก GET /api/housekeeping/rooms (API_CONTRACT 4.10) เฉพาะห้องที่ใช้งานอยู่ */
 export interface HousekeepingRoom {
   id: number
   roomNumber: string
   roomType: RoomTypeRef
   operationalStatus: RoomOperationalStatus
   housekeepingStatus: HousekeepingStatus
-  /** Latest housekeeping log time, or null if the room has no log yet. */
+  /** เวลาล็อกแม่บ้านล่าสุด หรือ null ถ้าห้องนี้ยังไม่มีล็อก */
   statusChangedAt: string | null
 }
 
@@ -78,14 +78,14 @@ export interface ApiErrorBody {
   requestId?: string
 }
 
-// CSV import (API_CONTRACT 4.12; commit and GET shapes taken from backend/src/routes/imports.ts)
+// นำเข้า CSV (API_CONTRACT 4.12; รูปร่าง commit และ GET มาจาก backend/src/routes/imports.ts)
 export type ImportRowResult = 'VALID' | 'INVALID' | 'IMPORTED' | 'FAILED'
 
 export interface ImportRow {
   rowNumber: number
   result: ImportRowResult
   errors: string[]
-  /** Only returned by GET /api/imports/:batchId (server text, English). */
+  /** ส่งกลับเฉพาะจาก GET /api/imports/:batchId (ข้อความจากเซิร์ฟเวอร์ เป็นภาษาอังกฤษ) */
   message?: string | null
   reservationId?: number | null
 }
@@ -121,7 +121,7 @@ export interface ImportBatch {
   rows: ImportRow[]
 }
 
-// Accounting (API_CONTRACT 4.14; shapes frozen by the Lead — do not add fields)
+// บัญชี (API_CONTRACT 4.14; รูปร่างถูกล็อกโดย Lead — ห้ามเพิ่มฟิลด์)
 
 export type PaymentMethod = 'CASH' | 'CARD' | 'TRANSFER'
 
@@ -141,7 +141,7 @@ export interface Payment {
   createdAt: string
 }
 
-/** Row of GET /api/accounting/due?date=YYYY-MM-DD — money fields are decimal strings. */
+/** แถวของ GET /api/accounting/due?date=YYYY-MM-DD — ฟิลด์เงินเป็นสตริงทศนิยม */
 export interface DueRow {
   reservationId: number
   reservationCode: string
@@ -200,7 +200,7 @@ export interface AccountingSummary {
   recent: Payment[]
 }
 
-// Monthly occupancy & revenue report (API_CONTRACT 4.13)
+// รายงานอัตราการเข้าพักและรายได้รายเดือน (API_CONTRACT 4.13)
 export type ReportMode = 'BOOKED' | 'STAYED'
 
 export interface MonthlyReportSummary {
