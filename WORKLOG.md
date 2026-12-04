@@ -94,3 +94,12 @@
 - **Worktree ที่เหลือ (ตรวจแล้ว 2026-12-04):** งาน QA glm-01 (backend test suites) และ worktree `openhands/*` ถูกรวมเข้า `main` แล้วทาง PR #35 ก่อนหน้านี้ — ไม่มี commit ค้างนอก `main`; branch `agent/frontend/fe-09c-housekeeping-week` เป็น WIP ที่มี commit revert ค้าง (จุดประสงค์เดิมถูกยกเลิก) — เก็บไว้ที่ branch + stash `wip: parked fe-09c` ไม่รวมเข้า `main`; ลบไฟล์ชั่วคราว `vite.config.acc-verify.ts` และปิด vite preview ทดสอบ (port 3100) แล้ว
 
 <!-- Lead appends verified handoff entries below. -->
+
+### ไอคอนโหลดจาก Iconify Public API + รวม PR #39/#40 เข้า main — 2026-12-04
+- **สถานะ:** DONE (ผู้ใช้อนุมัติ merge บน local ทันที — "บน local ให้แสดงเข้าโปรเจคหลักเลย ไม่ต้องรอ")
+- **PR #40 (`agent/frontend/fe-icons-public-api`):** เปลี่ยนไอคอน UI ทั้ง 28 ตัวจาก inline SVG ใน `frontend/src/components/icons.tsx` ให้โหลดแบบ on-demand จาก Iconify Public API (`https://api.iconify.design`, ชุด `lucide`) ผ่าน `@iconify/react`; คง export/props เดิมทั้งหมด (`size`, `className`, `strokeWidth`), เพิ่ม `makeIcon()`/`IconName`/`ICONIFY_COLLECTION` เป็นจุดเปลี่ยนเดียวของระบบ; checks: `tsc -b` exit 0, vitest 158/158 ผ่าน, build ผ่าน, lint exit 0, `GET api.iconify.design/lucide/wallet.svg` 200
+- **PR #39 (`agent/frontend/acc-03-receipt-preview`, ของเซสชันอื่น):** merge ตามข้อผูกพันเดิมของเซสชันนั้น (preview/พิมพ์ใบเสร็จหลังออกใบเสร็จ) — Lead ตรวจว่าไม่ชนกับ PR #40 (ไม่แตะ `icons.tsx`)
+- **Integration (Lead):** merge PR #39 (077591d) และ PR #40 (f86d15a) เข้า `main` แล้ว fast-forward local main; uncommitted changes ในเครื่องก่อน ff ตรวจแล้วเป็นเนื้อหาชุดเดียวกับที่ขึ้น PR #39 แล้ว (ไม่มีงานสูญหาย) — เก็บสำรองไว้ใน stash `duplicate of merged PR #39 content` ก่อนลบออกจาก working tree
+- **Local dev:** รีสตาร์ท vite dev server (พอร์ต 5173, PID เดิมเริ่มก่อน merge และไม่รีโหลดโมดูลที่เปลี่ยนผ่าน git) — ยืนยันโมดูลที่เสิร์ฟ import `@iconify/react` แล้ว, `GET /dashboard` 200; ตรวจซ้ำบน main: `tsc -b` exit 0, vitest 18 ไฟล์/160 เทสต์ ผ่าน
+- **หมายเหตุ:** ไอคอนต้องการเน็ตเวิร์กที่เข้าถึง `api.iconify.design` (ยิงครั้งแรกแล้วแคชในเบราว์เซอร์); Iconify แนะนำแอป production ขนาดใหญ่ใช้แบบ bundle/self-host — สลับได้ที่จุดเดียวใน `icons.tsx`
+
