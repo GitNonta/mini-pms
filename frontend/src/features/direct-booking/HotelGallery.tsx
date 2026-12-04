@@ -58,7 +58,8 @@ export default function HotelGallery({ heading, children }: { heading?: ReactNod
         }
       }}
     >
-      <div className="relative aspect-[4/3] overflow-hidden bg-canvas sm:aspect-[16/9] lg:aspect-auto lg:h-[clamp(260px,28vw,420px)]">
+      {/* มือถือต้องสูงพอให้หัวเรื่องและฟอร์มค้นหาอยู่บนภาพได้ — จอใหญ่กลับไปใช้สัดส่วนเดิม */}
+      <div className="relative h-[clamp(400px,80vw,470px)] overflow-hidden bg-canvas sm:aspect-[16/9] sm:h-auto lg:aspect-auto lg:h-[clamp(260px,28vw,420px)]">
         {SLIDES.map((slide, slideIndex) => (
           <img
             key={slide.src}
@@ -124,7 +125,7 @@ export default function HotelGallery({ heading, children }: { heading?: ReactNod
       </div>
 
       {children && (
-        <div className="border-t border-line p-3 sm:p-4 lg:absolute lg:left-1/2 lg:top-1/2 lg:w-[min(92%,46rem)] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-card lg:border lg:border-white/25 lg:bg-white/15 lg:p-3.5 lg:shadow-lift lg:backdrop-blur-md">
+        <div className="absolute inset-x-3 top-1/2 z-10 -translate-y-1/2 rounded-card border border-white/25 bg-white/15 p-3 shadow-lift backdrop-blur-md sm:inset-x-5 lg:left-1/2 lg:w-[min(92%,46rem)] lg:-translate-x-1/2 lg:p-3.5">
           {children}
         </div>
       )}
