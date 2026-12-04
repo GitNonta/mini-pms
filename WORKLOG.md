@@ -141,3 +141,13 @@
 - **Checks (Lead รันเองบน branch + main @ `5bcdd14`):** frontend `tsc -b` exit 0, vitest **20 ไฟล์/174 เทสต์** ผ่าน (+13 wizard), lint exit 0, build exit 0; dev server `localhost:5173` เสิร์ฟ wizard module แล้ว (200)
 - **Not run:** browser E2E แบบ interactive บน wizard (เบราว์เซอร์ของเซสชันนี้เปิดไม่ได้ — ตรวจผ่าน module fetch + เทสต์ testing-library 13 เคส), backend suite รอบนี้ไม่ได้รันซ้ำบน main (PR #49 ผ่าน CI แล้วและไม่มีการแก้ backend เพิ่ม)
 - **ยังค้าง:** หัวไฟล์ `API_CONTRACT.md` revision ยังไม่ตรง Changelog (r5 vs r6) ค้างจากรอบก่อน; worktree ของ sub-agent (1abff75c, e3525016) รอเก็บเมื่อเซสชันลูกปิดสนิท
+
+### P3.2 หน้าแขกขอถือห้อง 15 นาที + `source=DIRECT` — 2026-12-04
+- **สถานะ:** DONE — PR #54 merged เข้า `main` ตามแนวทางเดิมของ session (merge เมื่อ CI เขียว)
+- **บริบท:** ต่อจาก P3.1 (หน้าค้นหาห้องว่างอ่านอย่างเดียว) ตามคำขอ "เริ่ม P3.2" ของ `DIRECT_BOOKING_SPEC.md` §8 — แต่เกต G1 (auth), G2 (public surface), G3 (abuse protection), G4 (มัดจำ/ยกเลิก), G5 (ผู้ให้บริการเงิน) และ G6 (PDPA) ยังไม่ผ่าน จึงทำเฉพาะส่วนที่สเปก §12 อนุญาตให้ทำได้ทันที และบันทึกเป็น ADR-024
+- **สิ่งที่ทำ (FE + BE + contract):** หน้า `/book` เพิ่มปุ่ม "เลือกห้องนี้" ต่อประเภทห้อง → ฟอร์มแขก (ชื่อ + เบอร์บังคับ, อีเมลไม่บังคับ, จำนวนผู้เข้าพัก) → `POST /api/reservations` ตัวเดิมด้วย `status=PENDING` + `source=DIRECT` (§4.7) แล้วแสดงรหัสการจอง เวลาหมด hold และยอดรวม พร้อมข้อความให้ชำระที่เคาน์เตอร์; ข้อความ 409 เป็นภาษาแขก; ไม่มี route ใหม่ ไม่มี `/public/*` ไม่มีการชำระออนไลน์/อีเมล
+- **Contract (r7, additive):** §2 `ReservationSource` เพิ่ม `DIRECT`; §4.7 รับ `source` เสริมเฉพาะ `MANUAL`/`DIRECT` (`EXCEL_IMPORT` ยังตั้งได้ทาง import เท่านั้น); แก้บรรทัด revision ที่ค้าง `r5` เป็น `r7` พร้อมแถว Changelog r7
+- **Backend:** migration `20261204160000_direct_source` ขยาย `reservations_source_check`; `validation.ts` เพิ่ม `source`; เทสต์ใหม่ 2 เคส (hold DIRECT ติด tag จริง, client ส่ง `EXCEL_IMPORT` → 400)
+- **Checks (รันจริง):** backend `npx tsc --noEmit` 0, `npm test` **92/92 ผ่าน 28 suites**; frontend `npm run typecheck` 0, `npm run lint` 0, `npx vitest run` **20 ไฟล์/177 เทสต์ผ่าน**, `npm run build` 0; migration apply สำเร็จทั้ง `pms` และ `pms_test`
+- **ตรวจกับระบบที่รันอยู่:** `POST /api/reservations` (PENDING + DIRECT) → `201 RSV-20270601-F1EAE`, `holdExpiresAt` +15 นาที, `totalAmount 2400.00`; ปรากฏใน `GET /api/reservations?status=PENDING` พร้อม `source=DIRECT`; ยกเลิกแล้วปล่อยห้อง; `GET localhost:5173/book` = 200
+- **ยังค้าง (ต้องผ่านเกตก่อน):** เปิดหน้านี้สู่สาธารณะ, idempotency key + rate limit, อีเมลยืนยัน (G6), ชำระออนไลน์ (G5), นโยบายมัดจำ/ยกเลิก/คืนเงิน (G4) — หน้าแขกยังเรียก Admin API จึงต้องรันในเครื่อง/เครือข่ายที่เชื่อถือได้เท่านั้น
