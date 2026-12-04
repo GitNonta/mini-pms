@@ -82,6 +82,7 @@ const reservation = (id: number, checkIn: string, checkOut: string, status: Rese
   notes: null,
   checkinAt: null,
   checkoutAt: null,
+  holdExpiresAt: null,
   createdAt: '',
   updatedAt: '',
 })

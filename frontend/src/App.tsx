@@ -4,7 +4,6 @@ import AppLayout from './components/AppLayout'
 import AccountingPage from './features/accounting/AccountingPage'
 import DashboardPage from './features/dashboard/DashboardPage'
 import HousekeepingPage from './features/housekeeping/HousekeepingPage'
-import ImportPage from './features/import/ImportPage'
 import MatrixPage from './features/matrix/MatrixPage'
 import ReportsPage from './features/reports/ReportsPage'
 import TodayPage from './features/today/TodayPage'
@@ -26,7 +25,6 @@ export default function App({ queryClient = defaultClient }: { queryClient?: Que
           <Route path="today" element={<TodayPage />} />
           <Route path="housekeeping" element={<HousekeepingPage />} />
           <Route path="accounting" element={<AccountingPage />} />
-          <Route path="import" element={<ImportPage />} />
           <Route path="reports" element={<ReportsPage />} />
           <Route path="*" element={<Placeholder title="ไม่พบหน้านี้" />} />
         </Route>
