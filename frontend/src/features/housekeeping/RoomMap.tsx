@@ -25,7 +25,16 @@ function range(rooms: HousekeepingRoom[]): string {
 }
 
 /** Every room at a glance; the work list above is where a status is actually changed. */
-export default function RoomMap({ rooms }: { rooms: HousekeepingRoom[] }) {
+export default function RoomMap({
+  rooms,
+  scope,
+  departures,
+}: {
+  rooms: HousekeepingRoom[]
+  scope?: string
+  /** Room ids with a guest departing inside the selected period. */
+  departures?: Set<number>
+}) {
   const groups = new Map<string, { name: string; rooms: HousekeepingRoom[] }>()
   for (const room of rooms) {
     const group = groups.get(room.roomType.code) ?? { name: room.roomType.name, rooms: [] }
@@ -42,6 +51,8 @@ export default function RoomMap({ rooms }: { rooms: HousekeepingRoom[] }) {
         สถานะห้องพัก (ทุกห้อง)
       </h2>
 
+      {scope && <p className="mb-2 text-[11px] text-ink-mute">แสดง: {scope}</p>}
+
       <ul className="mb-3 flex flex-wrap gap-x-3 gap-y-1.5 border-b border-line pb-3">
         {LEGEND.map((item) => (
           <li key={item.key} className="flex items-center gap-1.5 text-[11px] text-ink-soft">
@@ -49,6 +60,10 @@ export default function RoomMap({ rooms }: { rooms: HousekeepingRoom[] }) {
             {item.label}
           </li>
         ))}
+        <li className="flex items-center gap-1.5 text-[11px] text-ink-soft">
+          <span aria-hidden="true" className="size-2 rounded-full border-2 border-brand bg-surface" />
+          แขกออกในช่วงที่เลือก
+        </li>
       </ul>
 
       <div className="space-y-3">
@@ -63,14 +78,19 @@ export default function RoomMap({ rooms }: { rooms: HousekeepingRoom[] }) {
             <ul className="grid grid-cols-5 gap-1.5">
               {group.rooms.map((room) => {
                 const state = stateOf(room)
+                const leaves = departures?.has(room.id) ?? false
+                const stateLabel = state === 'OUT_OF_SERVICE' ? 'ปิดซ่อม' : HOUSEKEEPING_LABEL[state]
                 return (
                   <li
                     key={room.id}
-                    title={`ห้อง ${room.roomNumber} · ${state === 'OUT_OF_SERVICE' ? 'ปิดซ่อม' : HOUSEKEEPING_LABEL[state]}`}
-                    className={`grid h-9 place-items-center rounded-lg border text-[12.5px] font-medium tabular-nums ${CHIP[state]}`}
+                    title={`ห้อง ${room.roomNumber} · ${stateLabel}${leaves ? ' · มีแขกออกในช่วงที่เลือก' : ''}`}
+                    className={`grid h-9 place-items-center rounded-lg border text-[12.5px] font-medium tabular-nums ${CHIP[state]} ${
+                      leaves ? 'ring-2 ring-brand ring-offset-1' : ''
+                    }`}
                   >
                     <span className="sr-only">
-                      ห้อง {room.roomNumber} {state === 'OUT_OF_SERVICE' ? 'ปิดซ่อม' : HOUSEKEEPING_LABEL[state]}
+                      ห้อง {room.roomNumber} {stateLabel}
+                      {leaves ? ' มีแขกออกในช่วงที่เลือก' : ''}
                     </span>
                     <span aria-hidden="true">{room.roomNumber}</span>
                   </li>

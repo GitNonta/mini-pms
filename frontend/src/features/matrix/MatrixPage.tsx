@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { HOLD_POLL_MS, useReservations, useRooms } from '../../api/queries'
 import type { Reservation, ReservationStatus } from '../../api/types'
 import PageHeader from '../../components/PageHeader'
-import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, SearchIcon } from '../../components/icons'
+import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, SearchIcon, UploadIcon } from '../../components/icons'
 import { EmptyState, ErrorState, LoadingState } from '../../components/states'
 import { addDays, formatDate, isValidDate, todayAtHotel } from '../../lib/date'
 import { RESERVATION_LABEL } from '../../lib/labels'
 import { buildDays } from '../../lib/matrix'
+import ImportDialog from '../import/ImportDialog'
 import ReservationDialog from '../reservations/ReservationDialog'
 import RoomMatrix from './RoomMatrix'
 
@@ -14,14 +15,6 @@ type DialogState = { reservation: Reservation } | null
 
 const RANGES = [7, 14, 30]
 const STATUS_FILTERS: ReservationStatus[] = ['CHECKED_IN', 'PENDING', 'CONFIRMED', 'CHECKED_OUT']
-
-const COUNT_CARDS = [
-  { key: 'ready', label: 'พร้อมเข้าพัก', mark: 'bg-brand' },
-  { key: 'cleaning', label: 'กำลังทำความสะอาด', mark: 'bg-info' },
-  { key: 'dirty', label: 'ยังไม่สะอาด', mark: 'bg-warn' },
-  { key: 'outOfService', label: 'ปิดซ่อม', mark: 'bg-danger' },
-  { key: 'occupied', label: 'เข้าพักอยู่', mark: 'bg-ink' },
-] as const
 
 /** Two dates in the toolbar, e.g. "3 ธ.ค. – 9 ธ.ค. 2569". */
 function rangeLabel(from: string, count: number): string {
@@ -32,10 +25,11 @@ function rangeLabel(from: string, count: number): string {
 
 export default function MatrixPage() {
   const [from, setFrom] = useState(() => todayAtHotel())
-  const [count, setCount] = useState(14)
+  const [count, setCount] = useState(30)
   const [query, setQuery] = useState('')
   const [statuses, setStatuses] = useState<ReservationStatus[]>(STATUS_FILTERS)
   const [dialog, setDialog] = useState<DialogState>(null)
+  const [importOpen, setImportOpen] = useState(false)
   const [notice, setNotice] = useState('')
 
   const today = todayAtHotel()
@@ -54,23 +48,6 @@ export default function MatrixPage() {
     void rooms.refetch()
     void reservations.refetch()
   }
-
-  // The five counts partition the active rooms, the way the summary bar reads.
-  const counts = { ready: 0, cleaning: 0, dirty: 0, outOfService: 0, occupied: 0 }
-  const inHouse = new Set(
-    (reservationList ?? [])
-      .filter((r) => r.status === 'CHECKED_IN' && r.checkIn <= today && today < r.checkOut)
-      .map((r) => r.room.id),
-  )
-  for (const room of roomList ?? []) {
-    if (!room.isActive) continue
-    if (room.operationalStatus === 'OUT_OF_SERVICE') counts.outOfService += 1
-    else if (inHouse.has(room.id)) counts.occupied += 1
-    else if (room.housekeepingStatus === 'CLEANING') counts.cleaning += 1
-    else if (room.housekeepingStatus === 'DIRTY') counts.dirty += 1
-    else counts.ready += 1
-  }
-  const total = Object.values(counts).reduce((a, b) => a + b, 0)
 
   const needle = query.trim().toLowerCase()
   const guestRoomIds = new Set(
@@ -95,7 +72,8 @@ export default function MatrixPage() {
         icon={<CalendarIcon size={20} />}
       />
 
-      <p aria-live="polite" className="mb-3 min-h-5 text-sm font-medium text-ok">
+      {/* Kept mounted so screen readers still hear it, but it takes no room while empty. */}
+      <p aria-live="polite" className={notice ? 'mb-3 min-h-5 text-sm font-medium text-ok' : 'sr-only'}>
         {notice}
       </p>
 
@@ -113,34 +91,6 @@ export default function MatrixPage() {
         </div>
       ) : (
         <>
-          <section aria-label="สรุปสถานะห้อง" className="card mb-3 p-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="text-[13px] text-ink-soft">
-                <span className="mr-1 text-lg font-semibold text-ink tabular-nums">{total}</span>
-                ห้อง · วันนี้ {formatDate(today)}
-              </p>
-              <p className="text-[11px] text-ink-mute">นับเฉพาะห้องที่เปิดใช้งาน</p>
-            </div>
-
-            <div aria-hidden="true" className="mt-3 flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-canvas">
-              {COUNT_CARDS.map(({ key, mark }) =>
-                counts[key] > 0 ? (
-                  <span key={key} className={`rounded-full ${mark}`} style={{ flexGrow: counts[key] }} />
-                ) : null,
-              )}
-            </div>
-
-            <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
-              {COUNT_CARDS.map(({ key, label, mark }) => (
-                <li key={key} className="flex items-center gap-2">
-                  <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${mark}`} />
-                  <span className="text-[13px] font-semibold tabular-nums">{counts[key]}</span>
-                  <span className="text-[11px] text-ink-soft">{label}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-
           <div className="card mb-3 flex flex-wrap items-center gap-2 p-2.5">
             <div className="relative min-w-44 flex-1 sm:max-w-60">
               <SearchIcon size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-mute" />
@@ -203,6 +153,11 @@ export default function MatrixPage() {
               })}
             </div>
 
+            <button type="button" onClick={() => setImportOpen(true)} className="btn btn-quiet h-9 text-xs">
+              <UploadIcon size={15} />
+              นำเข้า CSV
+            </button>
+
             <div role="group" aria-label="จำนวนวัน" className="ml-auto flex items-center gap-0.5 rounded-lg bg-canvas p-0.5">
               {RANGES.map((n) => (
                 <button
@@ -238,6 +193,7 @@ export default function MatrixPage() {
                 days={days}
                 today={today}
                 onSelect={(reservation) => setDialog({ reservation })}
+                compact={count > 14}
               />
             </div>
           )}
@@ -247,6 +203,17 @@ export default function MatrixPage() {
             ต้องสะอาดและเปิดให้บริการด้วย
           </p>
         </>
+      )}
+
+      {importOpen && (
+        <ImportDialog
+          onClose={() => setImportOpen(false)}
+          onImported={(message) => {
+            setNotice(message)
+            void rooms.refetch()
+            void reservations.refetch()
+          }}
+        />
       )}
 
       {dialog && roomList && (

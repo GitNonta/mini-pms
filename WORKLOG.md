@@ -83,6 +83,6 @@
 - **What changed:** `PENDING` + `hold_expires_at` (migration `20261204103000_pending_hold`), sweeper ก่อนทุกคำขอ `/api` ที่เปลี่ยน hold หมดอายุเป็น `CANCELLED`, `POST /api/reservations` รับ `status: "PENDING"` (default ยังเป็น `CONFIRMED`), แก้ไขรายละเอียดได้ทั้ง `PENDING`/`CONFIRMED`, ปฏิทินแสดงแถบเส้นประพร้อมเวลาที่เหลือและ poll ทุก 15 วินาที, dialog มีปุ่ม “ยืนยันการจอง”
 - **Contract:** `API_CONTRACT.md` r4 (เพิ่ม enum `PENDING`, field `holdExpiresAt`, กติกา hold/expiry/transition); ADR-020
 - **Docs:** `PRODUCT.md` §2.1 ข้อ 4 เพิ่มกติกา hold; ไม่เปลี่ยนกติการายงาน (hold นับเป็น inventory)
-- **Checks (รันจริงใน worktree `agent/fullstack/reservation-hold`, 2026-12-04):** backend `npx tsc -p tsconfig.json --noEmit` exit 0, `npm test` 69/69 ผ่าน (เพิ่ม 6 เคสใน `tests/pending-hold.test.ts`), `prisma migrate deploy` สำเร็จทั้งฐาน `pms` และ `pms_test`; frontend `typecheck` exit 0, `lint` exit 0, `npx vitest run` 11 ไฟล์/102 เทสต์ ผ่าน, `npm run build` สำเร็จ
+- **Checks (รันจริงใน worktree `agent/fullstack/reservation-hold`, 2026-12-04):** backend `npx tsc -p tsconfig.json --noEmit` exit 0, `npm test` 69/69 ผ่าน (เพิ่ม 6 เคสใน `tests/pending-hold.test.ts`), `prisma migrate deploy` สำเร็จทั้งฐาน `pms` และ `pms_test`; frontend `typecheck` exit 0, `lint` exit 0, `npx vitest run` 15 ไฟล์/134 เทสต์ ผ่าน, `npm run build` สำเร็จ; merge `main` (หลัง #33) เข้า branch แล้วและรันเช็คซ้ำทั้งหมด
 
 <!-- Lead appends verified handoff entries below. -->

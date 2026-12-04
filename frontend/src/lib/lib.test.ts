@@ -1,4 +1,4 @@
-import { addDays, formatDate, isValidDate, nightsBetween, todayAtHotel } from './date'
+import { addDays, calendarWeeks, formatDate, formatDateLong, isValidDate, nightsBetween, todayAtHotel } from './date'
 import { formatTHB } from './money'
 
 describe('date helpers', () => {
@@ -28,6 +28,18 @@ describe('date helpers', () => {
 
   it('formats a stay date without shifting the day', () => {
     expect(formatDate('2026-12-27')).toContain('27')
+  })
+
+  it('builds a Sunday-first month grid padded to whole weeks', () => {
+    // January 2027 starts on a Friday and has 31 days
+    const weeks = calendarWeeks(2027, 1)
+    expect(weeks[0]).toEqual([null, null, null, null, null, '2027-01-01', '2027-01-02'])
+    expect(weeks.flat().filter(Boolean)).toHaveLength(31)
+    expect(weeks.every((week) => week.length === 7)).toBe(true)
+  })
+
+  it('labels a day with a long Thai date and the Christian year', () => {
+    expect(formatDateLong('2027-01-05')).toBe('5 มกราคม 2027')
   })
 
   it('throws on an invalid date instead of guessing', () => {
