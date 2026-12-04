@@ -198,3 +198,31 @@
     }
   }
 }
+
+/* Accounting receipt: the dialog previews the paper on screen; the portal copy below is the only
+   thing a print job renders, so no app chrome reaches the printed page. */
+.receipt-print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  body > *:not(.receipt-print-only) {
+    display: none !important;
+  }
+
+  .receipt-print-only {
+    display: block;
+  }
+
+  .receipt-print-only .receipt-sheet {
+    max-width: 120mm;
+    margin: 0 auto;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}

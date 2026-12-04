@@ -1,6 +1,65 @@
 # Agent Handoff Report
 
-> Previous slices report is preserved at the bottom of this file.
+- **Agent / Role:** Frontend UI/UX Engineer (Claude) — Accounting slice, receipt print preview
+- **Task ID:** acc-03 — show the issued receipt as a print preview with one print button
+- **Status:** `REVIEW`
+- **Contract version:** `API_CONTRACT v1` revision `r5` (unchanged; reuses `PATCH /api/payments/:id/receipt`)
+
+## Scope completed (acc-03)
+
+- Pressing "ออกใบเสร็จ" in the ออกใบเสร็จใหม่ panel now opens a modal print preview of the receipt that was just issued, and closes back to the page (cross button or Esc).
+- Receipt paper: MINI PMS / ใบเสร็จรับเงิน / RECEIPT header, เลขที่ (`receiptNo`, falling back to `paymentNo`), ออกเมื่อ (Thai Buddhist date + hotel-time clock), แขก, ห้อง (`roomNumber · roomTypeCode`), ช่วงเข้าพัก + จำนวนคืน, รหัสการจอง, ค่าที่พัก N คืน, รวมทั้งสิ้น, ชำระโดย (เงินสด/โอนเงิน/บัตรเครดิต), เลขที่ชำระ, ยอดคงเหลือ, ขอบคุณที่ใช้บริการ.
+- One centred "พิมพ์ใบเสร็จ" button in its own footer strip under the paper; it calls `window.print()`.
+- Print output is the receipt alone: `ReceiptDialog` also portals a print-only copy to `document.body` (`.receipt-print-only`), and `index.css` hides everything else in `@media print`, sets `@page { margin: 12mm }`, and strips the paper's border, radius and shadow.
+- No API, contract, schema or backend change; the dialog renders from the `Payment` returned by the receipt PATCH plus the selected `DueRow`.
+
+## Files created or changed (acc-03)
+
+- Created: `frontend/src/features/accounting/ReceiptDialog.tsx`, `ReceiptDialog.test.tsx`
+- Changed: `frontend/src/features/accounting/PaymentPanel.tsx` (open the dialog on receipt success), `frontend/src/index.css` (print rules)
+- Not touched: backend/**, `API_CONTRACT.md`, `DECISIONS.md`, `WORKLOG.md`
+
+## Decisions or contract changes requested (acc-03)
+
+- None. The receipt is rendered in the browser; there is no PDF endpoint in §4.14, so the printed page comes from the app itself.
+
+## Tests executed (acc-03)
+
+| Command | Result | Notes |
+|---|---|---|
+| `npm run typecheck` (frontend/) | PASS (exit 0) | `tsc -b --noEmit`, status captured with `PIPESTATUS` |
+| `npx eslint src/features/accounting` | PASS (exit 0) | |
+| `npm test` (frontend/) | PASS — 17 files, 158/158 tests | includes the new `ReceiptDialog` suite (2 cases) |
+| `npm run build` (frontend/) | PASS | `tsc -b && vite build`, 114 modules |
+| Live browser check (Chrome via playwright-core, vite :5173 → backend :4000) | PASS | selected `RSV-20261204-64FE1` → ออกใบเสร็จ → dialog with เลขที่ `RCP-20261204-0005`, guest, 1 คืน, ฿1,200.00, ยอดคงเหลือ ฿0.00; `emulateMedia({ media: 'print' })` showed the receipt alone on an otherwise blank page |
+
+## Tests not executed (acc-03)
+
+- A real print job / print dialog (headless Chrome cannot confirm the physical page or paper size): NOT RUN — verified only through the print-media rendering.
+- `axe` accessibility audit on the dialog: NOT RUN.
+- Non-Chromium browsers (Firefox/Safari print CSS): NOT RUN.
+
+## Known limitations / risks (acc-03)
+
+- The print-only copy duplicates the paper markup twice in the DOM while the dialog is open; hidden with `display: none`, so it costs nothing visually — if the receipt grows, keep both renderings in the same `ReceiptSheet` component.
+- `body > *:not(.receipt-print-only) { display: none }` assumes the portal wrapper is a direct child of `<body>` (it is, via `createPortal(..., document.body)`); a future portal root inside `#root` would need a selector update.
+- The receipt shows `DueRow` totals for the selected stay; if the panel is reopened for another stay after issuing, the dialog is already closed and rebuilt from the new selection.
+
+## Git information (acc-03)
+
+- Branch: `agent/frontend/acc-03-receipt-preview` (from `main` `278be45`)
+- Commit(s): see the branch; PR opened by the Lead into `main`
+- Pull Request URL: (opened by the Lead into `main`)
+
+## Suggested next owner and action
+
+- Lead: review the PR, try one real print (Ctrl+P) to confirm the paper is a single clean receipt, then merge.
+
+---
+
+# Previous report — acc-02 (merged)
+
+> Older reports are preserved at the bottom of this file.
 
 - **Agent / Role:** Frontend UI/UX Engineer (Claude) — Accounting slice
 - **Model / Runtime:** OpenHands local sub-agent (orchestrated by Lead session)
