@@ -107,7 +107,7 @@ describe('MatrixPage', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: /ห้อง 205 สมชาย ใจดี จองแล้ว.*เปิดรายละเอียด/ }))
     expect(await screen.findByRole('heading', { name: 'แก้ไขการจอง' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'ปิดโดยไม่บันทึก' }))
+    await userEvent.click(screen.getByRole('button', { name: /^ปิด/ }))
     expect(screen.queryByRole('heading', { name: 'แก้ไขการจอง' })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'สร้างการจอง' }))
@@ -125,7 +125,7 @@ describe('MatrixPage', () => {
     stubApi({})
     renderMatrix()
     const table = await screen.findByRole('table')
-    expect(table.querySelectorAll('thead time')).toHaveLength(14)
+    expect(table.querySelectorAll('thead time')).toHaveLength(30)
     await userEvent.click(screen.getByRole('button', { name: '7 วัน' }))
     expect((await screen.findByRole('table')).querySelectorAll('thead time')).toHaveLength(7)
   })

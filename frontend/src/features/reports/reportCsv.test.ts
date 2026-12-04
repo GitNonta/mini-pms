@@ -1,0 +1,166 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { MonthlyReport } from '../../api/types'
+import {
+  buildMonthlyReportCsv,
+  currentMonthAtHotel,
+  downloadMonthlyReportCsv,
+  formatMonthTitle,
+  isValidMonth,
+  shiftMonth,
+} from './reportCsv'
+
+const sampleReport = (overrides: Partial<MonthlyReport> = {}): MonthlyReport => ({
+  month: '2026-12',
+  monthStart: '2026-12-01',
+  nextMonthStart: '2027-01-01',
+  daysInMonth: 31,
+  mode: 'BOOKED',
+  summary: {
+    sellableRooms: 30,
+    capacityRoomNights: 930,
+    roomNightsSold: 120,
+    occupancyPct: 12.9,
+    revenue: '216000.00',
+    adr: '1800.00',
+    revpar: '232.26',
+    reservationCount: 42,
+    cancelledCount: 3,
+  },
+  byRoomType: [
+    {
+      code: 'STANDARD',
+      name: 'Standard',
+      basePrice: '1200.00',
+      sellableRooms: 15,
+      capacityRoomNights: 465,
+      roomNightsSold: 30,
+      occupancyPct: 6.45,
+      revenue: '36000.00',
+      adr: '1200.00',
+    },
+    {
+      code: 'DELUXE',
+      name: 'Deluxe, "Garden"\nWing',
+      basePrice: '1800.00',
+      sellableRooms: 15,
+      capacityRoomNights: 465,
+      roomNightsSold: 90,
+      occupancyPct: 19.35,
+      revenue: '180000.00',
+      adr: '2000.00',
+    },
+  ],
+  daily: [
+    {
+      date: '2026-12-01',
+      occupiedRooms: 4,
+      sellableRooms: 30,
+      occupancyPct: 13.33,
+      revenue: '7200.00',
+      arrivals: 2,
+      departures: 1,
+    },
+    {
+      date: '2026-12-02',
+      occupiedRooms: 5,
+      sellableRooms: 30,
+      occupancyPct: 16.67,
+      revenue: '9000.00',
+      arrivals: 1,
+      departures: 0,
+    },
+  ],
+  ...overrides,
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('reportCsv helpers', () => {
+  it('computes currentMonthAtHotel in Asia/Bangkok timezone', () => {
+    // 2026-11-30T20:00:00Z is already 2026-12-01 03:00 in Bangkok (+07:00)
+    expect(currentMonthAtHotel(new Date('2026-11-30T20:00:00Z'))).toBe('2026-12')
+    expect(currentMonthAtHotel(new Date('2026-11-30T16:30:00Z'))).toBe('2026-11')
+  })
+
+  it('validates YYYY-MM month strings strictly', () => {
+    expect(isValidMonth('2026-01')).toBe(true)
+    expect(isValidMonth('2026-12')).toBe(true)
+    expect(isValidMonth('2026-00')).toBe(false)
+    expect(isValidMonth('2026-13')).toBe(false)
+    expect(isValidMonth('2026-1')).toBe(false)
+    expect(isValidMonth('2026-12-01')).toBe(false)
+    expect(isValidMonth('')).toBe(false)
+  })
+
+  it('shifts months across year boundaries and multi-month jumps in UTC', () => {
+    expect(shiftMonth('2026-12', 1)).toBe('2027-01')
+    expect(shiftMonth('2027-01', -1)).toBe('2026-12')
+    expect(shiftMonth('2026-12', -1)).toBe('2026-11')
+    expect(shiftMonth('2026-03', 14)).toBe('2027-05')
+    expect(shiftMonth('2026-03', -15)).toBe('2024-12')
+    expect(shiftMonth('2026-08', 0)).toBe('2026-08')
+    expect(() => shiftMonth('bad', 1)).toThrow(/Invalid month/)
+  })
+
+  it('formats Thai long month and Buddhist year in UTC', () => {
+    const title = formatMonthTitle('2026-12')
+    expect(title).toContain('ธันวาคม')
+    expect(title).toContain('2569')
+    expect(formatMonthTitle('not-a-month')).toBe('not-a-month')
+  })
+
+  it('builds CSV with UTF-8 BOM, summary metadata, room types, daily rows, and quote escaping', () => {
+    const csv = buildMonthlyReportCsv(sampleReport())
+
+    expect(csv.startsWith('\uFEFF')).toBe(true)
+    const body = csv.slice(1)
+    const lines = body.split('\n')
+
+    expect(lines).toContain('เดือน,2026-12')
+    expect(lines).toContain('โหมดรายงาน,BOOKED (ตามการจองทั้งหมดที่ไม่ยกเลิก)')
+    expect(lines).toContain('ห้องพร้อมขาย,30')
+    expect(lines).toContain('คืนห้องพร้อมขายทั้งหมด,930')
+    expect(lines).toContain('คืนห้องที่ขายได้,120')
+    expect(lines).toContain('อัตราการเข้าพัก (%),12.90')
+    expect(lines).toContain('รายได้ค่าห้องรวม (THB),216000.00')
+    expect(lines).toContain('ราคาเฉลี่ยต่อคืน ADR (THB),1800.00')
+    expect(lines).toContain('RevPAR (THB),232.26')
+    expect(lines).toContain('จำนวนการจอง,42')
+    expect(lines).toContain('การจองที่ยกเลิก,3')
+
+    // Section headers
+    expect(lines).toContain('สรุปแยกตามประเภทห้อง')
+    expect(lines).toContain(
+      'รหัสประเภท,ชื่อประเภท,ราคาตั้งต้น,ห้องพร้อมขาย,คืนห้องทั้งหมด,คืนที่ขายได้,อัตราการเข้าพัก (%),ADR (THB),รายได้รวม (THB)',
+    )
+    expect(lines).toContain('STANDARD,Standard,1200.00,15,465,30,6.45,1200.00,36000.00')
+
+    // Escaped comma, double quotes, and newline inside Deluxe name
+    expect(body).toContain('DELUXE,"Deluxe, ""Garden""\nWing",1800.00,15,465,90,19.35,2000.00,180000.00')
+
+    // Daily section
+    expect(lines).toContain('รายละเอียดรายวัน')
+    expect(lines).toContain(
+      'วันที่,ห้องที่มีผู้เข้าพัก,ห้องพร้อมขาย,อัตราการเข้าพัก (%),แขกเช็คอิน,แขกเช็คเอาท์,รายได้รายวัน (THB)',
+    )
+    expect(lines).toContain('2026-12-01,4,30,13.33,2,1,7200.00')
+    expect(lines).toContain('2026-12-02,5,30,16.67,1,0,9000.00')
+  })
+
+  it('downloads the CSV with mode-specific filename and revokes the object URL', () => {
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:report-test')
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+
+    downloadMonthlyReportCsv(sampleReport({ mode: 'STAYED' }))
+
+    expect(createObjectURL).toHaveBeenCalledTimes(1)
+    const blobArg = createObjectURL.mock.calls[0][0] as Blob
+    expect(blobArg).toBeInstanceOf(Blob)
+    expect(blobArg.type).toBe('text/csv;charset=utf-8')
+    expect(clickSpy).toHaveBeenCalledTimes(1)
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:report-test')
+  })
+})

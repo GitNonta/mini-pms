@@ -106,6 +106,11 @@ function renderToday() {
   )
 }
 
+/** The list has one tab per direction; the panel for the other tab is not mounted. */
+async function openTab(name: RegExp) {
+  await userEvent.click(await screen.findByRole('tab', { name }))
+}
+
 const baseWorld = (): World => ({
   rooms: [room(5, '205', 'CLEAN'), room(6, '206', 'DIRTY'), room(1, '101', 'CLEAN')],
   arrivals: [reservation(1, 5, '205', 'สมชาย ใจดี', 'CONFIRMED'), reservation(2, 6, '206', 'สมหญิง รักดี', 'CONFIRMED')],
@@ -172,6 +177,7 @@ describe('TodayPage', () => {
     const world = baseWorld()
     const calls = stubServer(world)
     renderToday()
+    await openTab(/เช็คเอาท์วันนี้/)
     await userEvent.click(await screen.findByRole('button', { name: 'เช็คเอาท์ห้อง 101 แขกออก ทดสอบ' }))
     expect(await screen.findByText('เช็คเอาท์ห้อง 101 (แขกออก ทดสอบ) สำเร็จ')).toBeInTheDocument()
     expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({ url: '/api/reservations/3/status', body: { status: 'CHECKED_OUT' } })
@@ -184,6 +190,7 @@ describe('TodayPage', () => {
     // for the reload: on a slow network the row was gone first and the guest saw nothing ("ขึ้นไม่สม่ำเสมอ").
     stubServer(baseWorld(), { hangReloads: true })
     renderToday()
+    await openTab(/เช็คเอาท์วันนี้/)
     await userEvent.click(await screen.findByRole('button', { name: 'เช็คเอาท์ห้อง 101 แขกออก ทดสอบ' }))
 
     expect(await screen.findByText('เช็คเอาท์ห้อง 101 (แขกออก ทดสอบ) สำเร็จ')).toBeInTheDocument()
@@ -193,7 +200,8 @@ describe('TodayPage', () => {
     stubServer({ rooms: [room(1, '101', 'CLEAN')], arrivals: [], departures: [] })
     renderToday()
     expect(await screen.findByText('ไม่มีแขกที่รอเช็คอินในวันนี้')).toBeInTheDocument()
-    expect(screen.getByText('ไม่มีแขกที่รอเช็คเอาท์ในวันนี้')).toBeInTheDocument()
+    await openTab(/เช็คเอาท์วันนี้/)
+    expect(await screen.findByText('ไม่มีแขกที่รอเช็คเอาท์ในวันนี้')).toBeInTheDocument()
   })
 
   it('shows a retryable error when the API cannot be reached', async () => {
