@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { HOLD_POLL_MS, useReservations, useRooms } from '../../api/queries'
-import type { Reservation, ReservationStatus } from '../../api/types'
+import type { Reservation, ReservationStatus, Room } from '../../api/types'
 import PageHeader from '../../components/PageHeader'
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, SearchIcon, UploadIcon } from '../../components/icons'
 import { EmptyState, ErrorState, LoadingState } from '../../components/states'
@@ -9,9 +9,11 @@ import { RESERVATION_LABEL } from '../../lib/labels'
 import { buildDays } from '../../lib/matrix'
 import ImportDialog from '../import/ImportDialog'
 import ReservationDialog from '../reservations/ReservationDialog'
+import MoveReservationDialog from './MoveReservationDialog'
 import RoomMatrix from './RoomMatrix'
 
 type DialogState = { reservation: Reservation } | null
+type MoveState = { reservation: Reservation; room: Room; day: string } | null
 
 const RANGES = [7, 14, 30]
 const STATUS_FILTERS: ReservationStatus[] = ['CHECKED_IN', 'PENDING', 'CONFIRMED', 'CHECKED_OUT']
@@ -29,6 +31,7 @@ export default function MatrixPage() {
   const [query, setQuery] = useState('')
   const [statuses, setStatuses] = useState<ReservationStatus[]>(STATUS_FILTERS)
   const [dialog, setDialog] = useState<DialogState>(null)
+  const [move, setMove] = useState<MoveState>(null)
   const [importOpen, setImportOpen] = useState(false)
   const [notice, setNotice] = useState('')
 
@@ -193,6 +196,7 @@ export default function MatrixPage() {
                 days={days}
                 today={today}
                 onSelect={(reservation) => setDialog({ reservation })}
+                onMoveRequest={(reservation, room, day) => setMove({ reservation, room, day })}
                 compact={count > 14}
               />
             </div>
@@ -222,6 +226,18 @@ export default function MatrixPage() {
           reservation={dialog.reservation}
           rooms={roomList}
           onClose={() => setDialog(null)}
+          onSaved={setNotice}
+        />
+      )}
+
+      {move && roomList && (
+        <MoveReservationDialog
+          key={`${move.reservation.id}-${move.room.id}-${move.day}`}
+          reservation={move.reservation}
+          room={move.room}
+          day={move.day}
+          rooms={roomList}
+          onClose={() => setMove(null)}
           onSaved={setNotice}
         />
       )}

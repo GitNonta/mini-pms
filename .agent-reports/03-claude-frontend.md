@@ -1,8 +1,54 @@
 ﻿# Agent Handoff Report
 
+- **Agent / Role:** Frontend UI/UX Engineer (Claude) — fe-11 ย้ายห้องด้วยการลาก + booking wizard
+- **Task ID:** fe-11 (ปัจจุบัน) — งานก่อนหน้า: fe-wizard-booking (ADR-022 / contract r6)
+- **Status:** `REVIEW` — PR #73 เปิดแล้ว รอ Lead review/merge
+
+## Task ID
+fe-11: ย้ายห้องพักด้วยการลากแถบการจอง (drag-to-move) + แก้แถบ compact ไม่แสดงรายละเอียดครบ
+
+## Scope completed (fe-11)
+- ลากแถบการจอง (เฉพาะ CONFIRMED/PENDING ตามสัญญา 4.8) ไปวางบนช่องว่างของห้องอื่นใน RoomMatrix → เด้งป็อปอัป "ยืนยันการย้ายห้อง" → PATCH `/reservations/:id` ด้วย `{ roomId }` เท่านั้น
+- `RoomMatrix.tsx`: BookedCell draggable, FreeCell เป็น drop target (ไฮไลต์ ring เมื่อ dragover, ปิดรับ drop บนห้องของตัวเอง), dragging state
+- `MoveReservationDialog.tsx` (ใหม่): แสดงแขก/ช่วงพัก/ห้องเดิม→ใหม่/reprice เมื่อข้ามประเภทห้อง (nightlyRate ใหม่ × คืน), ข้อผิดพลาดไทยในกล่อง (409 conflict → "ห้อง X มีการจองในช่วงวันนี้อยู่แล้ว", ROOM_NOT_BOOKABLE → ห้องปิดซ่อม), กล่องค้างเปิดให้เลือกห้องใหม่
+- `MatrixPage.tsx`: state move + mount MoveReservationDialog
+- `mutations.ts`: useUpdateReservation รับ Partial payload (PATCH บางส่วนตามสัญญา)
+- งานเสริมจาก feedback บัญชี: แถบ compact (มุมมอง 30 วัน, `p-0.5`) เดิมซ่อนบรรทัดสถานะ/จำนวนคืนเมื่อ span < 3 → แสดงครบทุกแถบแล้ว
+
+## Tests run (fe-11)
+- `npx vitest run` → 22 files, 188/188 passed (รวม 4 เคส DnD ใหม่: ลาก→ป็อปอัปก่อน PATCH, PATCH ส่งแค่ roomId, drop ห้องเดิมไม่เด้งกล่อง, 409 แสดงข้อความไทย)
+- `npx tsc -b` → 0 error
+- `npx eslint src/features/matrix src/api/mutations.ts` → 0 problems
+- `npx vite build` → สำเร็จ
+
+## Tests not run
+- Backend 97/97 (be-08, PR #72 merged) — ไม่ได้รันซ้ำใน session นี้
+- ยังไม่ได้ smoke test DnD บนจอสัมผัส/อุปกรณ์จริง
+
+## Files changed (fe-11)
+- frontend/src/features/matrix/RoomMatrix.tsx
+- frontend/src/features/matrix/MoveReservationDialog.tsx (ใหม่)
+- frontend/src/features/matrix/MatrixPage.tsx
+- frontend/src/features/matrix/MatrixPage.test.tsx
+- frontend/src/api/mutations.ts
+
+## Git
+- Branch: `agent/frontend/fe-11-move-room-drag` (จาก origin/main หลัง merge PR #72)
+- PR: **#73** (front) — backend แยกเป็น PR #72 (merge แล้ว) ตามข้อกำหนดแยก PR หน้า/หลัง
+
+## Risks / Blockers
+- DnD ใช้ HTML5 drag events — ควร smoke test บนจอสัมผัสอีกครั้ง
+- ไม่มี blocker
+
+## Sub-agents used
+- ไม่มี (run-time นี้ไม่มีกลไก sub-agent, ทำงานตรงตามข้อยกเว้นใน AGENTS.md ข้อ 7)
+
+---
+
+# รายงานงานก่อนหน้า (fe-wizard-booking)
+
 - **Agent / Role:** Frontend UI/UX Engineer (Claude) — Booking wizard 3 หน้า
 - **Task ID:** fe-wizard-booking (ADR-022 / contract r6)
-- **Status:** `REVIEW`
 
 ## Task ID
 fe-wizard-booking (ADR-022 / contract r6)

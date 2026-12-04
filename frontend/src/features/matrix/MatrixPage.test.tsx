@@ -1,9 +1,10 @@
 import { QueryClient } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, vi } from 'vitest'
 import App from '../../App'
+import { addDays } from '../../lib/date'
 import type { Reservation, Room } from '../../api/types'
 
 const rooms: Room[] = [
@@ -39,12 +40,13 @@ function reservation(over: Partial<Reservation>): Reservation {
   }
 }
 
-function stubApi(opts: { reservations?: Reservation[]; failRooms?: boolean }) {
+function stubApi(opts: { reservations?: Reservation[]; failRooms?: boolean; onPatch?: (url: string) => Response | Promise<Response> }) {
   const urls: string[] = []
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: string) => {
+    vi.fn(async (url: string, init?: RequestInit) => {
       urls.push(url)
+      if (init?.method === 'PATCH' && opts.onPatch) return opts.onPatch(url)
       if (url.startsWith('/api/rooms')) {
         if (opts.failRooms) throw new TypeError('Failed to fetch')
         return new Response(JSON.stringify({ data: rooms }), { status: 200 })
@@ -144,5 +146,84 @@ describe('MatrixPage', () => {
     expect(table.querySelectorAll('thead time')).toHaveLength(30)
     await userEvent.click(screen.getByRole('button', { name: '7 วัน' }))
     expect((await screen.findByRole('table')).querySelectorAll('thead time')).toHaveLength(7)
+  })
+
+  // ย้ายห้องด้วยการลาก: ลากแถบการจองไปวางบนช่องว่างของห้องอื่น ต้องเด้งป็อปอัปยืนยันก่อน แล้วจึง PATCH { roomId } เท่านั้น
+  it('drags a booking to a free room, asks for confirmation, then PATCHes only the roomId', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date())
+    const patchBodies: string[] = []
+    stubApi({
+      reservations: [reservation({ checkIn: today, checkOut: '2099-01-01' })],
+      onPatch: () => {
+        return new Response(JSON.stringify({ data: reservation({ room: { id: 1, roomNumber: '101', roomType: 'STANDARD' } }) }), { status: 200 })
+      },
+    })
+    const fetchSpy = vi.mocked(fetch)
+    renderMatrix()
+    const table = await screen.findByRole('table')
+
+    // ก่อนลาก: ช่องว่างยังไม่รับ drop (ไม่มีข้อความเชิญปล่อย)
+    const freeCell = within(table).getByTestId(new RegExp(`free-cell-101-${today}`))
+    expect(within(freeCell).getByText('ว่าง')).toBeInTheDocument()
+
+    const bar = within(table).getByRole('button', { name: /ห้อง 205 สมชาย ใจดี จองแล้ว.*เปิดรายละเอียด/ })
+    fireEvent.dragStart(bar)
+    fireEvent.drop(freeCell)
+
+    // ป็อปอัปยืนยันต้องแสดงห้องต้นทาง → ปลายทาง และยังไม่มีการเรียก PATCH
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('heading', { name: 'ยืนยันการย้ายห้อง' })).toBeInTheDocument()
+    expect(within(dialog).getByText('ห้อง 101')).toBeInTheDocument()
+    expect(fetchSpy).not.toHaveBeenCalledWith(expect.stringContaining('/api/reservations/1'), expect.objectContaining({ method: 'PATCH' }))
+
+    // กดยืนยัน → PATCH ตัวเดียว ด้วย body { roomId: 1 } เท่านั้น
+    await userEvent.click(within(dialog).getByRole('button', { name: 'ยืนยันย้ายห้อง' }))
+    const patchCall = fetchSpy.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'PATCH')
+    expect(patchCall).toBeDefined()
+    const [patchUrl, patchInit] = patchCall!
+    expect(patchUrl).toBe('/api/reservations/1')
+    patchBodies.push(String(patchInit!.body))
+    expect(JSON.parse(patchBodies[0])).toEqual({ roomId: 1 })
+
+    // กล่องปิดลงหลังสำเร็จ
+    expect(await screen.findByText('ย้าย RSV-1 จากห้อง 205 ไปห้อง 101 แล้ว')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'ยืนยันการย้ายห้อง' })).not.toBeInTheDocument()
+  })
+
+  it('does not open the confirm dialog when the booking is dropped on a cell of its own room', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date())
+    // พักแค่ 1 คืน: ห้อง 205 จึงมีช่องว่างหลังเช็คเอาท์ให้ลองวางดู
+    stubApi({ reservations: [reservation({ checkIn: today, checkOut: addDays(today, 1) })] })
+    renderMatrix()
+    const table = await screen.findByRole('table')
+
+    const bar = within(table).getByRole('button', { name: /ห้อง 205 สมชาย ใจดี จองแล้ว.*เปิดรายละเอียด/ })
+    fireEvent.dragStart(bar)
+    const freeCells = within(table).getAllByTestId(/^free-cell-205-/)
+    fireEvent.drop(freeCells[0])
+    expect(screen.queryByRole('heading', { name: 'ยืนยันการย้ายห้อง' })).not.toBeInTheDocument()
+  })
+
+  it('shows a Thai error in the dialog when the target room got booked first (409)', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date())
+    stubApi({
+      reservations: [reservation({ checkIn: today, checkOut: '2099-01-01' })],
+      onPatch: () =>
+        new Response(
+          JSON.stringify({ error: { code: 'RESERVATION_CONFLICT', message: 'Room 101 is already booked in this range.' }, requestId: 'req-1' }),
+          { status: 409 },
+        ),
+    })
+    renderMatrix()
+    const table = await screen.findByRole('table')
+
+    fireEvent.dragStart(within(table).getByRole('button', { name: /ห้อง 205 สมชาย ใจดี จองแล้ว.*เปิดรายละเอียด/ }))
+    fireEvent.drop(within(table).getByTestId(new RegExp(`free-cell-101-${today}`)))
+
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'ยืนยันย้ายห้อง' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('ห้อง 101 มีการจองในช่วงวันนี้อยู่แล้ว ลองเลือกห้องอื่น')
+    // กล่องยังเปิดให้เลือกห้องใหม่ได้ ไม่ปิดเอง
+    expect(within(dialog).getByRole('heading', { name: 'ยืนยันการย้ายห้อง' })).toBeInTheDocument()
   })
 })
