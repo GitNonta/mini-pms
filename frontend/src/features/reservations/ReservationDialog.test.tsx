@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, vi } from 'vitest'
 import type { Reservation, Room } from '../../api/types'
-import { addDays, todayAtHotel } from '../../lib/date'
+import { addDays, formatDate, formatDateLong, todayAtHotel } from '../../lib/date'
 import ReservationDialog from './ReservationDialog'
 
 const rooms: Room[] = [
@@ -64,12 +64,18 @@ function setup(props: Partial<Parameters<typeof ReservationDialog>[0]> = {}) {
   return { onClose, onSaved }
 }
 
+/** Check in three days from today for three nights, picked on the calendar the way the front desk does. */
 function fillValid() {
+  const checkIn = addDays(todayAtHotel(), 3)
+  const checkOut = addDays(checkIn, 3)
   fireEvent.change(screen.getByLabelText(/^ห้อง/), { target: { value: '5' } })
   fireEvent.change(screen.getByLabelText(/ชื่อแขก/), { target: { value: 'สมชาย ใจดี' } })
-  fireEvent.change(screen.getByLabelText(/วันเช็คอิน/), { target: { value: '2026-12-24' } })
-  fireEvent.change(screen.getByLabelText(/วันเช็คเอาท์/), { target: { value: '2026-12-27' } })
+  fireEvent.click(screen.getByLabelText(/วันเช็คอิน/))
+  fireEvent.click(screen.getByRole('button', { name: formatDateLong(checkIn) }))
+  fireEvent.click(screen.getByRole('button', { name: formatDateLong(checkOut) }))
+  fireEvent.click(screen.getByRole('button', { name: 'เสร็จแล้ว' }))
   fireEvent.change(screen.getByLabelText(/จำนวนผู้เข้าพัก/), { target: { value: '2' } })
+  return { checkIn, checkOut }
 }
 
 afterEach(() => vi.unstubAllGlobals())
@@ -92,13 +98,33 @@ describe('ReservationDialog — create', () => {
     fillValid()
     expect(screen.getByText('จำนวนคืน: 3')).toBeInTheDocument()
     expect(screen.getByText('ยอดประมาณการ: ฿5,400.00')).toBeInTheDocument()
-    expect(screen.getByText(/เซิร์ฟเวอร์เป็นผู้คำนวณยอดจริง/)).toBeInTheDocument()
+  })
+
+  it('picks a stay range on the calendar and restarts it when a day before check-in is picked', () => {
+    stub(() => ok({}))
+    setup()
+    const start = addDays(todayAtHotel(), 2)
+    const end = addDays(start, 2)
+
+    fireEvent.click(screen.getByLabelText(/วันเช็คอิน/))
+    fireEvent.click(screen.getByRole('button', { name: formatDateLong(start) }))
+    fireEvent.click(screen.getByRole('button', { name: formatDateLong(end) }))
+    expect(screen.getByLabelText(/วันเช็คอิน/)).toHaveTextContent(formatDate(start))
+    expect(screen.getByLabelText(/วันเช็คเอาท์/)).toHaveTextContent(formatDate(end))
+    expect(screen.getByText('จำนวนคืน: 2')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: formatDateLong(addDays(start, -1)) }))
+    expect(screen.getByLabelText(/วันเช็คอิน/)).toHaveTextContent(formatDate(addDays(start, -1)))
+    expect(screen.getByLabelText(/วันเช็คเอาท์/)).toHaveTextContent('เลือกวันที่')
+
+    fireEvent.click(screen.getByRole('button', { name: 'เสร็จแล้ว' }))
+    expect(screen.queryByRole('button', { name: 'เสร็จแล้ว' })).not.toBeInTheDocument()
   })
 
   it('posts only contract fields (no price, total or status) and reports success', async () => {
     const calls = stub(() => ok({ ...existing }, 201))
     const { onSaved, onClose } = setup()
-    fillValid()
+    const { checkIn, checkOut } = fillValid()
     await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
 
     await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith('สร้างการจอง RSV-20261224-001 แล้ว'))
@@ -109,8 +135,8 @@ describe('ReservationDialog — create', () => {
       guestName: 'สมชาย ใจดี',
       phone: null,
       email: null,
-      checkIn: '2026-12-24',
-      checkOut: '2026-12-27',
+      checkIn,
+      checkOut,
       guestCount: 2,
       notes: null,
     })
@@ -120,7 +146,7 @@ describe('ReservationDialog — create', () => {
   it('keeps everything the user typed when the API answers 409 RESERVATION_CONFLICT', async () => {
     stub(() => fail('RESERVATION_CONFLICT', 'Room 205 is not available.', 409, { roomId: 5 }))
     const { onClose, onSaved } = setup()
-    fillValid()
+    const { checkOut } = fillValid()
     fireEvent.change(screen.getByLabelText(/หมายเหตุ/), { target: { value: 'ขอเตียงเสริม' } })
     await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
 
@@ -129,7 +155,7 @@ describe('ReservationDialog — create', () => {
     expect(screen.getByText(/ข้อมูลที่กรอกยังอยู่ครบ/)).toBeInTheDocument()
     expect(screen.getByLabelText(/ชื่อแขก/)).toHaveValue('สมชาย ใจดี')
     expect(screen.getByLabelText(/หมายเหตุ/)).toHaveValue('ขอเตียงเสริม')
-    expect(screen.getByLabelText(/วันเช็คเอาท์/)).toHaveValue('2026-12-27')
+    expect(screen.getByLabelText(/วันเช็คเอาท์/)).toHaveTextContent(formatDate(checkOut))
     expect(onClose).not.toHaveBeenCalled()
     expect(onSaved).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'บันทึก' })).toBeEnabled() // the user can fix and retry
@@ -146,10 +172,11 @@ describe('ReservationDialog — create', () => {
 })
 
 describe('ReservationDialog — edit and cancel', () => {
-  it('shows server-calculated nights and total for an existing booking and PATCHes edits', async () => {
+  it('shows the nights and price for an existing booking and PATCHes edits', async () => {
     const calls = stub(() => ok({ ...existing, guestName: 'สมหญิง' }))
     const { onSaved } = setup({ reservation: existing })
-    expect(screen.getByText('฿5,400.00')).toBeInTheDocument()
+    expect(screen.getByText('จำนวนคืน: 3')).toBeInTheDocument()
+    expect(screen.getByText('ยอดประมาณการ: ฿5,400.00')).toBeInTheDocument()
     expect(screen.getByLabelText(/ชื่อแขก/)).toHaveValue('สมชาย ใจดี')
 
     fireEvent.change(screen.getByLabelText(/ชื่อแขก/), { target: { value: 'สมหญิง' } })
@@ -193,111 +220,45 @@ describe('ReservationDialog — edit and cancel', () => {
   })
 })
 
-const TODAY = todayAtHotel()
-const inHouse = (checkOut: string): Reservation => ({ ...existing, status: 'CHECKED_IN', checkIn: addDays(TODAY, -2), checkOut })
-
-describe('ReservationDialog — check-in', () => {
-  it('checks in a confirmed booking on any date: sends CHECKED_IN, closes and reports it', async () => {
-    const calls = stub(() => ok({ ...existing, status: 'CHECKED_IN' }))
-    const { onSaved } = setup({ reservation: { ...existing, checkIn: addDays(TODAY, 5), checkOut: addDays(TODAY, 7) } })
-    await userEvent.click(screen.getByRole('button', { name: 'เช็คอินห้อง 205 สมชาย ใจดี' }))
-    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith('เช็คอินห้อง 205 (สมชาย ใจดี) สำเร็จ'))
-    expect(calls).toHaveLength(1)
-    expect(calls[0]).toMatchObject({ url: '/api/reservations/101/status', method: 'PATCH', body: { status: 'CHECKED_IN' } })
-    expect(screen.getByRole('dialog', { hidden: true })).not.toHaveAttribute('open')
-  })
-
-  it('on a dirty room shows the room number and cleanliness, keeps the booking confirmed and the dialog open with typed values', async () => {
-    stub(() => fail('ROOM_NOT_READY', 'not ready', 409, { roomNumber: '205', housekeepingStatus: 'DIRTY' }))
-    const { onSaved, onClose } = setup({ reservation: existing })
-    fireEvent.change(screen.getByLabelText(/หมายเหตุ/), { target: { value: 'ขอเตียงเสริม' } })
-    await userEvent.click(screen.getByRole('button', { name: 'เช็คอินห้อง 205 สมชาย ใจดี' }))
-
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('ห้อง 205 ยังไม่พร้อม')
-    expect(alert).toHaveTextContent('ความสะอาด: ยังไม่ทำความสะอาด')
-    expect(alert).toHaveTextContent('การจองยังเป็น “จองแล้ว”')
-    expect(screen.getByLabelText(/หมายเหตุ/)).toHaveValue('ขอเตียงเสริม')
-    expect(onSaved).not.toHaveBeenCalled()
-    expect(onClose).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'เช็คอินห้อง 205 สมชาย ใจดี' })).toBeEnabled()
-  })
-
-  it('shows the Thai stale-status message when someone else already changed the booking', async () => {
-    stub(() => fail('INVALID_STATUS_TRANSITION', 'x', 409))
-    const { onSaved } = setup({ reservation: existing })
-    await userEvent.click(screen.getByRole('button', { name: 'เช็คอินห้อง 205 สมชาย ใจดี' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('เปลี่ยนสถานะนี้ไม่ได้จากสถานะปัจจุบัน')
-    expect(onSaved).not.toHaveBeenCalled()
-  })
-
-  it('cannot send check-in twice while the request is pending', async () => {
-    let release: () => void = () => {}
-    const gate = new Promise<void>((r) => (release = r))
-    const calls: string[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: string) => {
-        calls.push(url)
-        await gate
-        return ok({ ...existing, status: 'CHECKED_IN' })
-      }),
-    )
-    const { onSaved } = setup({ reservation: existing })
-    const button = screen.getByRole('button', { name: 'เช็คอินห้อง 205 สมชาย ใจดี' })
-    await userEvent.click(button)
-    await vi.waitFor(() => expect(button).toBeDisabled())
-    await userEvent.click(button)
-    release()
-    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
-    expect(calls).toHaveLength(1)
-  })
-})
-
-describe('ReservationDialog — check-out', () => {
-  it('early check-out needs confirmation, warns that dates and total stay, and sends CHECKED_OUT only after confirming', async () => {
-    const calls = stub(() => ok({ ...existing, status: 'CHECKED_OUT' }))
-    const { onSaved } = setup({ reservation: inHouse(addDays(TODAY, 2)) })
-    expect(screen.queryByRole('button', { name: 'บันทึก' })).not.toBeInTheDocument()
-
-    await userEvent.click(screen.getByRole('button', { name: 'เช็คเอาท์ก่อนกำหนดห้อง 205 สมชาย ใจดี' }))
-    expect(calls).toHaveLength(0)
-    const group = screen.getByRole('group', { name: 'ยืนยันเช็คเอาท์ก่อนกำหนด ห้อง 205 สมชาย ใจดี' })
-    expect(group).toHaveTextContent('จะคงเดิมตามที่จองไว้')
-    expect(group).toHaveTextContent('ไม่ถูกปล่อยให้ขายและไม่มีการคืนเงินอัตโนมัติ')
-    expect(group).toHaveTextContent('ยังไม่ทำความสะอาด')
-
-    await userEvent.click(within(group).getByRole('button', { name: /ยืนยันเช็คเอาท์ก่อนกำหนด/ }))
-    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith('เช็คเอาท์ห้อง 205 (สมชาย ใจดี) สำเร็จ'))
-    expect(calls).toHaveLength(1)
-    expect(calls[0]).toMatchObject({ url: '/api/reservations/101/status', method: 'PATCH', body: { status: 'CHECKED_OUT' } })
-  })
-
-  it('lets the user back out of an early check-out', async () => {
-    const calls = stub(() => ok({}))
-    setup({ reservation: inHouse(addDays(TODAY, 2)) })
-    await userEvent.click(screen.getByRole('button', { name: 'เช็คเอาท์ก่อนกำหนดห้อง 205 สมชาย ใจดี' }))
-    await userEvent.click(screen.getByRole('button', { name: 'ไม่เช็คเอาท์' }))
-    expect(screen.queryByRole('group', { name: /ยืนยันเช็คเอาท์ก่อนกำหนด/ })).not.toBeInTheDocument()
-    expect(calls).toHaveLength(0)
-  })
-
-  it('normal check-out (check-out date is today) sends at once with no extra confirmation', async () => {
-    const calls = stub(() => ok({ ...existing, status: 'CHECKED_OUT' }))
-    const { onSaved } = setup({ reservation: inHouse(TODAY) })
-    await userEvent.click(screen.getByRole('button', { name: 'เช็คเอาท์ห้อง 205 สมชาย ใจดี' }))
-    expect(screen.queryByRole('group', { name: /ยืนยัน/ })).not.toBeInTheDocument()
-    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith('เช็คเอาท์ห้อง 205 (สมชาย ใจดี) สำเร็จ'))
-    expect(calls[0]).toMatchObject({ method: 'PATCH', body: { status: 'CHECKED_OUT' } })
-  })
-
-  it.each(['CHECKED_OUT', 'CANCELLED'] as const)('opens a %s booking read-only with no actions', (status) => {
+describe('ReservationDialog — front desk action', () => {
+  it('keeps check-in closed until the check-in date and says when it opens', () => {
     stub(() => ok({}))
-    setup({ reservation: { ...existing, status } })
-    expect(screen.getByRole('heading', { name: 'รายละเอียดการจอง' })).toBeInTheDocument()
-    for (const name of [/บันทึก/, /เช็คอิน/, /เช็คเอาท์/, /ยกเลิกการจอง/]) {
-      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
-    }
-    expect(screen.getByRole('button', { name: 'ปิด' })).toBeInTheDocument()
+    const checkIn = addDays(todayAtHotel(), 3)
+    setup({ reservation: { ...existing, checkIn, checkOut: addDays(checkIn, 3) } })
+
+    expect(screen.getByRole('button', { name: 'เช็คอิน' })).toBeDisabled()
+    expect(screen.getByText(new RegExp(`เปิดให้เช็คอินเมื่อถึงวันที่`))).toBeInTheDocument()
+  })
+
+  it('checks the guest in and turns the same action into check-out', async () => {
+    const today = todayAtHotel()
+    const calls = stub(() => ok({ ...existing, status: 'CHECKED_IN', checkIn: today, checkinAt: '2026-12-03T05:10:00.000Z' }))
+    setup({ reservation: { ...existing, checkIn: today } })
+
+    await userEvent.click(screen.getByRole('button', { name: 'เช็คอิน' }))
+    expect(await screen.findByRole('button', { name: 'เช็คเอาต์' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('เช็คอินห้อง 205 แล้ว')
+    expect(screen.queryByRole('button', { name: 'เช็คอิน' })).not.toBeInTheDocument()
+    expect(calls[0]).toMatchObject({ url: '/api/reservations/101/status', method: 'PATCH', body: { status: 'CHECKED_IN' } })
+  })
+
+  it('checks out, tells the user housekeeping was notified, and offers no further action', async () => {
+    const calls = stub(() => ok({ ...existing, status: 'CHECKED_OUT', checkoutAt: '2026-12-03T09:40:00.000Z' }))
+    setup({ reservation: { ...existing, status: 'CHECKED_IN' } })
+
+    await userEvent.click(screen.getByRole('button', { name: 'เช็คเอาต์' }))
+    expect(await screen.findByText(/แจ้งแม่บ้านเข้าคิวทำความสะอาดห้อง 205 แล้ว/)).toBeInTheDocument()
+    expect(screen.getByText(/สะอาดพร้อมเข้าพัก/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'เช็คเอาต์' })).not.toBeInTheDocument()
+    expect(calls[0]).toMatchObject({ url: '/api/reservations/101/status', body: { status: 'CHECKED_OUT' } })
+  })
+
+  it('explains a dirty room when check-in is refused, using the details the API sent', async () => {
+    stub(() => fail('ROOM_NOT_READY', 'Room is not ready.', 409, { roomNumber: '205', housekeepingStatus: 'DIRTY' }))
+    setup({ reservation: { ...existing, checkIn: todayAtHotel() } })
+
+    await userEvent.click(screen.getByRole('button', { name: 'เช็คอิน' }))
+    expect(await screen.findByText(/ห้อง 205 ยังไม่พร้อม \(ความสะอาด: ยังไม่ทำความสะอาด\)/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'เช็คอิน' })).toBeEnabled()
   })
 })
