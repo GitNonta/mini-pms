@@ -148,4 +148,11 @@
 
 - **Status:** `REVIEW` — all suites green against the current working tree; no defect found in this run.
 - **Risks:** suites share one `pms_test` database (must keep `--test-concurrency=1`); `backend/tests/**` and `.agent-reports/04-glm-qa.md` are still untracked in git and need the Lead's branch/PR decision; new uncommitted features (reports/dashboard/import dialog) now have test coverage but no committed/merged baseline yet.
-- **Suggested next:** Lead commits/pushes QA tests + report per ownership, then runs the Step 4 acceptance audit.
+
+### Git information (glm-01)
+
+- **Branch:** `agent/qa/glm-01-backend-test-suite` (from `origin/main` `d27212f`, prepared in an isolated git worktree so no uncommitted file of another role was touched)
+- **Commits:** `b326ec8` test: add backend integration and concurrency suites (4 files, +2759); `d3d413e` docs: record qa verification run
+- **Pull Request:** https://github.com/GitNonta/mini-pms/pull/32 (into `main`, state OPEN)
+- **Scope note:** PR #32 carries the 3 suites + helper + this report only. `monthly-report.test.ts` intentionally travels with the Lead's `agent/lead/step4-monthly-report` PR (its endpoint is not on `main` yet); the `npm test` script entry in `backend/package.json` remains Lead-owned.
+- **Status:** `REVIEW` — awaiting Lead review/merge; task becomes `DONE` only after the Lead integrates and verifies.
