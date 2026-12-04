@@ -165,14 +165,11 @@ export default function BookingSearchPage() {
           เลือกวันเข้าพักเพื่อดูห้องว่างและราคาจริงจากระบบหน้าเคาน์เตอร์
         </p>
 
-        {/* จอใหญ่: รูปอยู่ซ้าย ฟอร์มค้นหาอยู่ขวา เพื่อไม่ให้แบนเนอร์สูงกินพื้นที่ทั้งจอ */}
-        <div className="grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-start lg:gap-x-5">
-          <HotelGallery />
-
+        <HotelGallery>
           <form
             onSubmit={submit}
             noValidate
-            className="card mt-5 grid gap-3 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end lg:grid-cols-1 lg:items-stretch"
+            className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
           >
             <div>
               <label htmlFor="guest-checkIn" className="block text-[12.5px] font-medium text-ink-soft">
@@ -218,7 +215,7 @@ export default function BookingSearchPage() {
               ดูห้องว่าง
             </button>
           </form>
-        </div>
+        </HotelGallery>
 
         <section aria-live="polite" className="mt-6">
           <h2 className="text-[15px] font-semibold">
