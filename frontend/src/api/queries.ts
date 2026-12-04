@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from './client'
 import type {
   AccountingSummary,
+  AvailableRoom,
   DataResponse,
   DueRow,
   HousekeepingRoom,
@@ -54,6 +55,16 @@ export const queryKeys = {
 
 export function useRooms() {
   return useQuery({ queryKey: queryKeys.rooms, queryFn: fetchRooms })
+}
+
+/** หน้าจองตรงฝั่งแขก: อ่านห้องว่างเท่านั้น ไม่มีการสร้างการจอง (P3.1) */
+export function useAvailableRooms(checkIn: string, checkOut: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['available-rooms', checkIn, checkOut] as const,
+    queryFn: async () =>
+      (await api.get<DataResponse<AvailableRoom[]>>('/rooms/available', { checkIn, checkOut })).data,
+    enabled: enabled && !!checkIn && !!checkOut,
+  })
 }
 
 /** บอร์ดแม่บ้าน poll ทุก 5 วินาที การเปลี่ยนแปลงจึงแสดงภายใน 10 วินาทีโดยไม่ต้องรีเฟรชเอง (PRODUCT.md 2.2) */
