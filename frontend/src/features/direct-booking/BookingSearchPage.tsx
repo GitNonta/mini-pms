@@ -168,7 +168,7 @@ export default function BookingSearchPage() {
               <p className="mt-1.5 text-[15px] font-medium leading-snug text-white sm:text-[17px]">
                 จองห้องพักโดยตรงกับโรงแรม
               </p>
-              <p className="mx-auto mt-1 max-w-xl text-[12px] leading-snug text-white/85 sm:text-[12.5px]">
+              <p className="mx-auto mt-1 hidden max-w-xl text-[12.5px] leading-snug text-white/85 sm:block">
                 เลือกวันเข้าพักเพื่อดูห้องว่างและราคาจริงจากระบบหน้าเคาน์เตอร์
               </p>
             </>
@@ -180,7 +180,7 @@ export default function BookingSearchPage() {
             className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
           >
             <div>
-              <label htmlFor="guest-checkIn" className="block text-[12.5px] font-medium text-ink-soft lg:text-white/90">
+              <label htmlFor="guest-checkIn" className="block text-[12.5px] font-medium text-white/90 [text-shadow:0_1px_2px_rgb(0_0_0/0.6)]">
                 วันเช็คอิน
               </label>
               <input
@@ -194,13 +194,13 @@ export default function BookingSearchPage() {
                 className={`field mt-1 ${errors.checkIn ? 'field-invalid' : ''}`}
               />
               {errors.checkIn && (
-                <p id="guest-checkIn-error" className="mt-1 text-[12px] font-medium text-danger">
+                <p id="guest-checkIn-error" className="mt-1 inline-block rounded bg-white/90 px-1.5 py-0.5 text-[12px] font-medium text-danger">
                   {errors.checkIn}
                 </p>
               )}
             </div>
             <div>
-              <label htmlFor="guest-checkOut" className="block text-[12.5px] font-medium text-ink-soft lg:text-white/90">
+              <label htmlFor="guest-checkOut" className="block text-[12.5px] font-medium text-white/90 [text-shadow:0_1px_2px_rgb(0_0_0/0.6)]">
                 วันเช็คเอาท์
               </label>
               <input
@@ -214,7 +214,7 @@ export default function BookingSearchPage() {
                 className={`field mt-1 ${errors.checkOut ? 'field-invalid' : ''}`}
               />
               {errors.checkOut && (
-                <p id="guest-checkOut-error" className="mt-1 text-[12px] font-medium text-danger">
+                <p id="guest-checkOut-error" className="mt-1 inline-block rounded bg-white/90 px-1.5 py-0.5 text-[12px] font-medium text-danger">
                   {errors.checkOut}
                 </p>
               )}
@@ -277,7 +277,7 @@ export default function BookingSearchPage() {
                     className={`field mt-1 ${guestErrors.guestName ? 'field-invalid' : ''}`}
                   />
                   {guestErrors.guestName && (
-                    <p id="guest-name-error" className="mt-1 text-[12px] font-medium text-danger">
+                    <p id="guest-name-error" className="mt-1 inline-block rounded bg-white/90 px-1.5 py-0.5 text-[12px] font-medium text-danger">
                       {guestErrors.guestName}
                     </p>
                   )}
@@ -296,7 +296,7 @@ export default function BookingSearchPage() {
                     className={`field mt-1 ${guestErrors.phone ? 'field-invalid' : ''}`}
                   />
                   {guestErrors.phone && (
-                    <p id="guest-phone-error" className="mt-1 text-[12px] font-medium text-danger">
+                    <p id="guest-phone-error" className="mt-1 inline-block rounded bg-white/90 px-1.5 py-0.5 text-[12px] font-medium text-danger">
                       {guestErrors.phone}
                     </p>
                   )}
@@ -315,7 +315,7 @@ export default function BookingSearchPage() {
                     className={`field mt-1 ${guestErrors.email ? 'field-invalid' : ''}`}
                   />
                   {guestErrors.email && (
-                    <p id="guest-email-error" className="mt-1 text-[12px] font-medium text-danger">
+                    <p id="guest-email-error" className="mt-1 inline-block rounded bg-white/90 px-1.5 py-0.5 text-[12px] font-medium text-danger">
                       {guestErrors.email}
                     </p>
                   )}
@@ -335,7 +335,7 @@ export default function BookingSearchPage() {
                     className={`field mt-1 ${guestErrors.guestCount ? 'field-invalid' : ''}`}
                   />
                   {guestErrors.guestCount && (
-                    <p id="guest-count-error" className="mt-1 text-[12px] font-medium text-danger">
+                    <p id="guest-count-error" className="mt-1 inline-block rounded bg-white/90 px-1.5 py-0.5 text-[12px] font-medium text-danger">
                       {guestErrors.guestCount}
                     </p>
                   )}

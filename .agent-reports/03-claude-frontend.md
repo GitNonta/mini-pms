@@ -163,3 +163,16 @@ fe-wizard-booking (ADR-022 / contract r6)
 - **Tests not run:** E2E/Playwright (repo ไม่มี)
 - **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`; ไฟล์ WIP ของ agent อื่น (`DateRangeField.tsx`, `CreateReservationWizard*`) ไม่ถูกแตะ/ไม่ถูก commit
 ---
+
+## 2026-12-04 — fe-book-mobile-search-hero (ฟอร์มค้นหาอยู่บนภาพสไลด์บนมือถือ)
+
+- **Status:** `REVIEW`
+- **Scope:** ตามคำสั่งผู้ใช้ — บนมือถือ ฟอร์มเลือกวันย้ายจากใต้ภาพ (แถบพื้นขาวมีเส้นคั่น) ขึ้นไป **อยู่บนภาพสไลด์** เป็นแผงโปร่งแสงเหมือนจอใหญ่ (`bg-white/15` + `backdrop-blur-md` + ขอบ `white/25` + `shadow-lift`)
+- **การปรับที่จำเป็น:** ความสูงภาพบนมือถือเปลี่ยนจาก `aspect-[4/3]` เป็น `h-[clamp(400px,80vw,470px)]` เพื่อให้หัวเรื่องด้านบน ฟอร์มกลางภาพ และแคปชันล่างอยู่ร่วมกันได้โดยไม่ทับกัน (วัดแล้ว `formOverHeading:false`, `formOverCaption:false` ที่ 360/615/768px และไม่ทับที่ 1400px); `sm` ใช้ `aspect-[16/9]`, `lg` ใช้ความสูงเดิม
+- **ตัวอักษรบนภาพ:** ป้าย “วันเช็คอิน/วันเช็คเอาท์” เป็นสีขาวทุกขนาดจอ + เงา; ข้อความ error มีพื้นขาวบาง ๆ ใต้ข้อความให้อ่านออกบนรูป; คำอธิบายใต้หัวเรื่องซ่อนบนมือถือเพื่อประหยัดที่
+- **Files:** `HotelGallery.tsx` (ความสูงภาพ + children เป็น overlay ทุกขนาด), `BookingSearchPage.tsx` (สีป้าย/error, ซ่อนคำอธิบายบนมือถือ)
+- **Tests run:** `npx vitest run src/features/direct-booking` 14/14 · `npm run typecheck` 0 · `npm run lint` 0 · `npm run build` exit 0 · Chrome 360/615/768/1400px: แผงอยู่ในภาพ (`panelInsideImage:true`), ไม่ทับหัวเรื่อง/แคปชัน, แผงโปร่งใส (`rgba(255,255,255,0.15)`, `blur(12px)`)
+- **Tests not run:** E2E/Playwright (repo ไม่มี)
+- **หมายเหตุสภาพแวดล้อม:** งานรอบแรกหายเพราะ working tree หลักถูกสลับ branch ระหว่างทาง จึงทำใหม่ใน worktree แยก `.agent_tmp/wt-mobile`
+- **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`
+---
