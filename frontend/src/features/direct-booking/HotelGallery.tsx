@@ -96,7 +96,7 @@ export default function HotelGallery({ children }: { children?: ReactNode }) {
         </button>
       </div>
 
-      <div className="flex items-center gap-1.5 px-3 py-2.5">
+      <div className="flex items-center gap-1.5 px-3 py-2.5 lg:absolute lg:inset-x-4 lg:bottom-3.5 lg:z-10 lg:justify-center lg:bg-transparent lg:px-0 lg:py-0">
         {SLIDES.map((slide, slideIndex) => (
           <button
             key={slide.src}
@@ -105,11 +105,15 @@ export default function HotelGallery({ children }: { children?: ReactNode }) {
             aria-current={slideIndex === index ? 'true' : undefined}
             onClick={() => setIndex(slideIndex)}
             className={`h-1.5 rounded-full transition-all ${
-              slideIndex === index ? 'w-6 bg-brand' : 'w-1.5 bg-line-strong hover:bg-ink-mute/50'
+              slideIndex === index
+                ? 'w-6 bg-brand'
+                : 'w-1.5 bg-line-strong hover:bg-ink-mute/50 lg:bg-white/55 lg:hover:bg-white/80'
             }`}
           />
         ))}
-        <span className="ml-auto text-[11px] text-ink-mute">Mini Hotel · 30 ห้อง</span>
+        <span className="ml-auto text-[11px] text-ink-mute lg:absolute lg:right-0 lg:ml-0 lg:text-white/85 lg:drop-shadow">
+          Mini Hotel · 30 ห้อง
+        </span>
       </div>
 
       {children && (
