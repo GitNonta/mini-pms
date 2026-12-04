@@ -30,6 +30,11 @@ interface Props {
   onSaved: (message: string) => void
   /** เติมห้อง+วันที่ไว้ก่อน (เช่น คลิกช่องว่างในตาราง) — roomId ต้องเป็นห้องจริงจาก GET /api/rooms */
   seed?: { roomId: number; checkIn: string; checkOut: string }
+  /**
+   * โหมดหน้าจองตรงฝั่งแขก (P3.2): ตัดขั้นชำระเงิน สร้างการจอง PENDING + DIRECT เท่านั้น
+   * (ยอดรวมยังโชว์เพื่อแจ้งแขก) และรายงานผลผ่าน onGuestHold แทนข้อความพนักงาน
+   */
+  guest?: { onHold: (reservation: Reservation) => void; cancel: () => void }
 }
 
 interface StayState {
@@ -128,7 +133,7 @@ function groupAvailable(available: AvailableRoom[], rooms: Room[]) {
   return [...groups.values()].sort((a, b) => a.code.localeCompare(b.code))
 }
 
-export default function CreateReservationWizard({ onClose, onSaved, seed }: Props) {
+export default function CreateReservationWizard({ onClose, onSaved, seed, guest }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const alertRef = useRef<HTMLDivElement>(null)
 
@@ -191,6 +196,13 @@ export default function CreateReservationWizard({ onClose, onSaved, seed }: Prop
     setGuestTouched(true)
   }
 
+  // ข้อกำหนดหน้าจองตรง (DIRECT_BOOKING_SPEC.md §6): เจ้าหน้าที่ต้องโทรยืนยัน จึงบังคับเบอร์โทรเฉพาะโหมดแขก
+  const validateForSubmit = (v: FormValues): FormErrors => {
+    const found = validate(v)
+    if (guest && !v.phone.trim()) found.phone = 'กรุณากรอกเบอร์โทรศัพท์'
+    return found
+  }
+
   // ยอดชำระ: ค่าที่แสดง = ค่าที่ผู้ใช้พิมพ์เอง หรือยอดรวมเต็มถ้ายังไม่ได้แก้ (derived state ไม่ต้องใช้ effect)
   const effectiveAmount = amountTouched || !total ? amount : total.split('.')[0]
 
@@ -221,9 +233,30 @@ export default function CreateReservationWizard({ onClose, onSaved, seed }: Prop
 
   const createReservation = (): Promise<Reservation> =>
     new Promise((resolve, reject) => {
-      const payload = { ...toPayload(buildFormValues()), status: confirmPending ? ('PENDING' as const) : ('CONFIRMED' as const) }
+      // โหมดแขก: P3.2 บังคับถือห้อง PENDING + เครื่องหมายที่มา DIRECT เสมอ (ไม่มีตัวเลือกยืนยัน/รับชำระ)
+      const payload = guest
+        ? { ...toPayload(buildFormValues()), status: 'PENDING' as const, source: 'DIRECT' as const }
+        : { ...toPayload(buildFormValues()), status: confirmPending ? ('PENDING' as const) : ('CONFIRMED' as const) }
       create.mutate(payload, { onSuccess: resolve, onError: reject })
     })
+
+  const holdForGuest = async () => {
+    setServerError(null)
+    const found = validateForSubmit(buildFormValues())
+    setErrors(found)
+    if (Object.keys(found).length > 0) {
+      setStep('guest')
+      return
+    }
+    try {
+      const r = await createReservation()
+      guest?.onHold(r)
+      dialogRef.current?.close()
+    } catch (err) {
+      setServerError(err)
+      setStep('guest')
+    }
+  }
 
   const saveWithoutPayment = async () => {
     setServerError(null)
@@ -312,6 +345,11 @@ export default function CreateReservationWizard({ onClose, onSaved, seed }: Prop
   }
 
   const tryClose = () => {
+    // โหมดแขก: หน้าลูกค้าจัดการการปิดเอง (มีข้อความอธิบายของตัวเอง)
+    if (guest) {
+      guest.cancel()
+      return
+    }
     // เปิดจากการคลิกช่องว่างในตาราง (seed) แล้วยังไม่กรอกอะไรเอง: ปิดเงียบ ๆ ไม่ต้องถาม เพราะไม่มีข้อมูลจะหาย
     if (seed && !guestTouched && !values.guestName && !values.phone && !values.email && !values.notes && !confirmPending) {
       dialogRef.current?.close()
@@ -337,8 +375,10 @@ export default function CreateReservationWizard({ onClose, onSaved, seed }: Prop
         onSubmit={(e) => {
           e.preventDefault()
           if (step === 'stay' && canNext) setStep('guest')
-          else if (step === 'guest') setStep('payment')
-          else if (step === 'payment') void payNow()
+          else if (step === 'guest') {
+            if (guest) void holdForGuest()
+            else setStep('payment')
+          } else if (step === 'payment') void payNow()
         }}
         noValidate
         className="relative flex max-h-[calc(100dvh_-_2rem_-_2px)] flex-col"
@@ -457,6 +497,11 @@ export default function CreateReservationWizard({ onClose, onSaved, seed }: Prop
                     ข้อมูลไม่ครบถ้วน กรุณาแก้ไขช่องที่มีข้อความสีแดง
                   </p>
                 )}
+                {guest && (
+                  <p className="text-[12px] text-ink-mute">
+                    กด “ถือห้องไว้ 15 นาที” เพื่อล็อกห้องนี้ให้คุณ แล้วชำระเงินที่โรงแรมภายในเวลาที่ระบบนัดหมาย
+                  </p>
+                )}
               </div>
             )}
 
@@ -561,19 +606,25 @@ export default function CreateReservationWizard({ onClose, onSaved, seed }: Prop
                 <button type="button" onClick={() => setStep('stay')} className="btn btn-quiet">
                   ย้อนกลับ
                 </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    const found = validate(buildFormValues())
-                    setErrors(found)
-                    if (Object.keys(found).length > 0) return
-                    setStep('payment')
-                  }}
-                  className="btn btn-primary"
-                >
-                  ถัดไป
-                </button>
+                {guest ? (
+                  <button type="button" disabled={busy} onClick={() => void holdForGuest()} className="btn btn-primary">
+                    {busy ? 'กำลังถือห้อง…' : 'ถือห้องไว้ 15 นาที'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      const found = validateForSubmit(buildFormValues())
+                      setErrors(found)
+                      if (Object.keys(found).length > 0) return
+                      setStep('payment')
+                    }}
+                    className="btn btn-primary"
+                  >
+                    ถัดไป
+                  </button>
+                )}
               </>
             )}
             {step === 'payment' && !payProblem && (
