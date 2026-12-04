@@ -37,7 +37,7 @@ fe-12: คลิกช่องว่างในตารางห้องเ�
 
 ## Git
 - Branch: `agent/frontend/fe-12-click-empty-create-v2` — **ตัดจาก `agent/frontend/fe-11-move-room-drag` (PR #73)** ไม่ใช่ main เพราะต้องต่อจาก FreeCell ที่ fe-11 สร้างไว้ (stacked PR, merge fe-11 ก่อนแล้ว fe-12 จะไม่มี conflict)
-- PR: (ใส่หลังเปิด PR)
+- PR: **#74** — https://github.com/GitNonta/mini-pms/pull/74
 
 ## Risks / Blockers
 - PR นี้ merge ต่อจาก PR #73 — ต้องรอ fe-11 เข้า main ก่อน (หรือ Lead merge พร้อมกันตามลำดับ)
