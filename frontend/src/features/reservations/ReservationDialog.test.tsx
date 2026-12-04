@@ -65,7 +65,7 @@ function setup(props: Partial<Parameters<typeof ReservationDialog>[0]> = {}) {
   return { onClose, onSaved }
 }
 
-/** เช็คอินอีกสามวันนับจากวันนี้ สามคืน เลือกจากปฏิทินแบบที่เคาน์เตอร์ทำ */
+/** Check in three days from today for three nights, picked on the calendar the way the front desk does. */
 function fillValid() {
   const checkIn = addDays(todayAtHotel(), 3)
   const checkOut = addDays(checkIn, 3)
@@ -122,13 +122,37 @@ describe('ReservationDialog — create', () => {
     expect(screen.queryByRole('button', { name: 'เสร็จแล้ว' })).not.toBeInTheDocument()
   })
 
-  it('posts contract fields plus a PENDING hold request and reports success', async () => {
+  it('posts a CONFIRMED booking by default and reports instant confirmation', async () => {
     const calls = stub(() => ok({ ...existing }, 201))
     const { onSaved, onClose } = setup()
     const { checkIn, checkOut } = fillValid()
     await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
 
-    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith('สร้างการจอง RSV-20261224-001 แล้ว · ถือห้องถึง 15 นาที'))
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith('สร้างการจอง RSV-20261224-001 แล้ว · ยืนยันการจองทันที'))
+    const post = calls.find((c) => c.method === 'POST')!
+    expect(post.url).toBe('/api/reservations')
+    expect(post.body).toEqual({
+      roomId: 5,
+      guestName: 'สมชาย ใจดี',
+      phone: null,
+      email: null,
+      checkIn,
+      checkOut,
+      guestCount: 2,
+      notes: null,
+      status: 'CONFIRMED',
+    })
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('holds the room for 15 minutes only when รอยืนยันการจอง is ticked', async () => {
+    const calls = stub(() => ok({ ...existing, status: 'PENDING', holdExpiresAt: '2026-12-24T04:00:00.000Z' }, 201))
+    const { onSaved, onClose } = setup()
+    const { checkIn, checkOut } = fillValid()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'รอยืนยันการจอง' }))
+    await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
+
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith('สร้างการจอง RSV-20261224-001 แล้ว · ถือห้องถึง 11:00 น.'))
     const post = calls.find((c) => c.method === 'POST')!
     expect(post.url).toBe('/api/reservations')
     expect(post.body).toEqual({
@@ -160,7 +184,7 @@ describe('ReservationDialog — create', () => {
     expect(screen.getByLabelText(/วันเช็คเอาท์/)).toHaveTextContent(formatDate(checkOut))
     expect(onClose).not.toHaveBeenCalled()
     expect(onSaved).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'บันทึก' })).toBeEnabled() // ผู้ใช้แก้แล้วลองใหม่ได้
+    expect(screen.getByRole('button', { name: 'บันทึก' })).toBeEnabled() // the user can fix and retry
   })
 
   it('explains a closed room (ROOM_NOT_BOOKABLE) from the API instead of blocking it in the UI', async () => {
@@ -180,6 +204,7 @@ describe('ReservationDialog — edit and cancel', () => {
     expect(screen.getByText('จำนวนคืน: 3')).toBeInTheDocument()
     expect(screen.getByText('ยอดประมาณการ: ฿5,400.00')).toBeInTheDocument()
     expect(screen.getByLabelText(/ชื่อแขก/)).toHaveValue('สมชาย ใจดี')
+    expect(screen.queryByRole('checkbox', { name: 'รอยืนยันการจอง' })).not.toBeInTheDocument() // create-only option
 
     fireEvent.change(screen.getByLabelText(/ชื่อแขก/), { target: { value: 'สมหญิง' } })
     await userEvent.click(screen.getByRole('button', { name: 'บันทึก' }))
@@ -195,7 +220,7 @@ describe('ReservationDialog — edit and cancel', () => {
     const { onSaved } = setup({ reservation: existing })
 
     await userEvent.click(screen.getByRole('button', { name: 'ยกเลิกการจอง' }))
-    expect(calls).toHaveLength(0) // ยังไม่ได้ส่งอะไรไป
+    expect(calls).toHaveLength(0) // nothing sent yet
     expect(screen.getByRole('group', { name: 'ยืนยันการยกเลิก' })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'ยืนยันยกเลิกการจอง' }))

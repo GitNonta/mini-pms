@@ -36,9 +36,13 @@ interface Props {
   errors: FormErrors
   rooms: Room[]
   onChange: (field: keyof FormValues, value: string) => void
+  /** Present only when creating: the pending-hold checkbox is never shown while editing. */
+  isCreate?: boolean
+  pendingHold?: boolean
+  onPendingHoldChange?: (checked: boolean) => void
 }
 
-export default function ReservationForm({ values, errors, rooms, onChange }: Props) {
+export default function ReservationForm({ values, errors, rooms, onChange, isCreate = false, pendingHold = false, onPendingHoldChange }: Props) {
   const text = (field: keyof FormValues, label: string, opts: { type?: string; required?: boolean; hint?: string; autoComplete?: string } = {}) => {
     const id = `rf-${field}`
     return (
@@ -108,6 +112,21 @@ export default function ReservationForm({ values, errors, rooms, onChange }: Pro
           />
         </Field>
       </div>
+      {isCreate && (
+        <div className="sm:col-span-3 md:col-span-6">
+          <label htmlFor="rf-pending-hold" className="flex cursor-pointer items-center gap-2 pt-1 text-[13px]">
+            <input
+              id="rf-pending-hold"
+              type="checkbox"
+              checked={pendingHold}
+              onChange={(e) => onPendingHoldChange?.(e.target.checked)}
+              className="accent-[#2563eb]"
+            />
+            <span className="font-medium text-ink">รอยืนยันการจอง</span>
+          </label>
+          <p className="mt-0.5 pl-6 text-[11px] text-ink-mute">ถ้าไม่ติ๊ก การจองจะถูกยืนยันทันที</p>
+        </div>
+      )}
     </div>
   )
 }
