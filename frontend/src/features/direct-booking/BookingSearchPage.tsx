@@ -359,21 +359,20 @@ export default function BookingSearchPage() {
                   const total = multiplyDecimal(group.price, nights)
                   return (
                     <li key={group.key} className="card overflow-hidden">
-                      <RoomPhotoStrip code={group.key} name={group.name} />
-                      <div className="p-4">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-mute">{group.key}</p>
-                        <p className="mt-1 text-[15px] font-semibold">{group.name}</p>
-                        <p className="mt-2 text-[13px] text-ink-soft">{formatTHB(group.price)} / คืน</p>
-                        <p className="mt-1 text-[12px] text-ink-mute">เหลือ {group.rooms} ห้อง</p>
-                        {total && (
-                          <p className="mt-3 border-t border-line pt-2 text-[13px] font-medium">
-                            รวม {nights} คืน {formatTHB(total)}
-                          </p>
-                        )}
-                        <button className="btn btn-primary mt-3 h-9 w-full text-xs" onClick={() => openHold(group)}>
+                      <RoomPhotoStrip code={group.key} name={group.name}>
+                        <div className="flex items-baseline justify-between gap-2">
+                          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/75">{group.key}</p>
+                          <p className="text-[11px] text-white/80">เหลือ {group.rooms} ห้อง</p>
+                        </div>
+                        <p className="mt-0.5 text-[15px] font-semibold leading-tight text-white">{group.name}</p>
+                        <p className="mt-1 text-[12.5px] text-white/90">
+                          {formatTHB(group.price)} / คืน
+                          {total && <span className="text-white/80"> · รวม {nights} คืน {formatTHB(total)}</span>}
+                        </p>
+                        <button className="btn btn-primary mt-2.5 h-9 w-full text-xs" onClick={() => openHold(group)}>
                           เลือกห้องนี้
                         </button>
-                      </div>
+                      </RoomPhotoStrip>
                     </li>
                   )
                 })}

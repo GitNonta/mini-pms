@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 export interface RoomPhoto {
@@ -39,8 +39,9 @@ const AUTOPLAY_MS = 4000
 /**
  * รูปห้อง 3 รูปในการ์ดห้อง: เลื่อนเองช้า ๆ หยุดเมื่อชี้/โฟกัส และคลิกรูปเพื่อเปิดดูเต็มจอ
  * (ลูกศรซ้าย/ขวา, Esc ปิด — ใช้ได้ทั้งในตัวสไลด์และในตัวดูรูปเต็ม)
+ * `children` คือเนื้อหาห้อง (ชื่อ ราคา ปุ่มเลือก) ที่วางทับบนรูปเป็นแผงกระจกโปร่งแสง
  */
-export default function RoomPhotoStrip({ code, name }: { code: string; name: string }) {
+export default function RoomPhotoStrip({ code, name, children }: { code: string; name: string; children?: ReactNode }) {
   const photos = roomPhotos(code)
   const total = photos.length
   const [index, setIndex] = useState(0)
@@ -150,7 +151,7 @@ export default function RoomPhotoStrip({ code, name }: { code: string; name: str
 
   return (
     <div
-      className="relative aspect-[4/3] overflow-hidden bg-canvas"
+      className="relative aspect-[4/3] overflow-hidden bg-canvas sm:aspect-[16/10]"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -175,16 +176,16 @@ export default function RoomPhotoStrip({ code, name }: { code: string; name: str
         onClick={() => setViewerOpen(true)}
         className="group absolute inset-0 cursor-zoom-in focus-visible:outline-offset-[-4px]"
       >
-        <span className="pointer-events-none absolute bottom-2.5 right-2.5 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm transition-colors group-hover:bg-black/65">
+        <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm transition-colors group-hover:bg-black/65">
           ดูรูปเต็ม
         </span>
       </button>
 
-      <div className="pointer-events-none absolute right-2 top-2 rounded-full bg-black/40 px-2 py-0.5 text-[11px] tabular-nums text-white backdrop-blur-sm">
+      <div className="pointer-events-none absolute right-2 top-2 z-10 rounded-full bg-black/40 px-2 py-0.5 text-[11px] tabular-nums text-white backdrop-blur-sm">
         {index + 1} / {total}
       </div>
 
-      <div className="absolute inset-x-0 bottom-2.5 z-10 flex justify-center">
+      <div className="absolute inset-x-0 top-10 z-10 flex justify-center">
         <div className="flex items-center gap-1.5 rounded-full bg-black/30 px-2 py-1 backdrop-blur-sm">
           {photos.map((photo, photoIndex) => (
             <button
@@ -200,6 +201,12 @@ export default function RoomPhotoStrip({ code, name }: { code: string; name: str
           ))}
         </div>
       </div>
+
+      {children && (
+        <div className="absolute inset-x-2 bottom-2 z-20 rounded-xl border border-white/25 bg-black/35 p-3 text-white shadow-lift backdrop-blur-md">
+          {children}
+        </div>
+      )}
 
       {viewerOpen && createPortal(viewer, document.body)}
     </div>

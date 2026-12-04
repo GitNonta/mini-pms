@@ -117,3 +117,15 @@ fe-wizard-booking (ADR-022 / contract r6)
 - **Tests not run:** E2E/Playwright (repo ยังไม่มี) — ตรวจด้วยภาพนิ่งเท่านั้น ไม่ได้ทดสอบการปัดบนมือถือ
 - **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`, `DateRangeField.tsx` (ไฟล์ WIP ของ agent อื่นที่ค้างใน working tree)
 ---
+
+## 2026-12-04 — fe-book-card-glass (ย่อรูปการ์ดห้อง + เนื้อหาทับบนรูป)
+
+- **Status:** `REVIEW`
+- **Scope:** ตามคำสั่งผู้ใช้ — รูปในการ์ดห้องเล็กลง (`aspect-[4/3]` มือถือ, `sm:aspect-[16/10]`; การ์ด 427px = 268px สูง จากเดิม ~495px) และย้ายเนื้อหาทั้งหมด (รหัสประเภท, ชื่อห้อง, ราคา/คืน, ยอดรวม, ปุ่ม “เลือกห้องนี้”) ขึ้นไปอยู่บนรูปในแผงกระจกโปร่งแสง `bg-black/35 + backdrop-blur-md + border-white/25` ที่ขอบล่างของภาพ; ตัวอักษรเป็นสีขาว, “ดูรูปเต็ม” ย้ายไปมุมซ้ายบน, จุดนำทางอยู่กลางขอบบน, ตัวนับอยู่ขวาบน เพื่อไม่ทับแผง
+- **ผลข้างเคียงที่ตั้งใจ:** การ์ดเหลือเฉพาะภาพ การ์ดจึงสั้นลงและกวาดตาได้เร็วขึ้น; ปุ่มเลือกห้องยังเข้าถึงได้ด้วยคีย์บอร์ด เพราะแผงอยู่เหนือปุ่มคลิกดูรูป (`z-20`)
+- **Files:** `RoomPhotoStrip.tsx` (prop `children` + แผงกระจก + ตำแหน่งชิป/จุด/ตัวนับ), `BookingSearchPage.tsx` (เนื้อหาการ์ดย้ายเข้า `RoomPhotoStrip`)
+- **Tests run:** `npx vitest run src/features/direct-booking` 14/14 · `npm run typecheck` 0 · `npm run lint` 0 · `npm run build` exit 0 · Chrome headless 1400×900 และ 420px: การ์ดสูง 268px (เดสก์ท็อป) / 292px (มือถือ), แถบรูปที่มองเห็นเหนือแผง 126px, รูปไม่เสีย (`broken: 0`)
+- **Tests not run:** E2E/Playwright (repo ไม่มี)
+- **หมายเหตุสภาพแวดล้อม:** งานรอบนี้ทำใน git worktree แยก (`.agent_tmp/wt-card`) เพราะ working tree หลักถูก agent อื่นสลับ branch — ไม่ได้แตะไฟล์ของ agent อื่น
+- **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`
+---
