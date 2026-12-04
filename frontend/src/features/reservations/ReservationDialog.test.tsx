@@ -1,4 +1,4 @@
-﻿import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, vi } from 'vitest'
@@ -74,7 +74,7 @@ function fillValid() {
   fireEvent.click(screen.getByLabelText(/วันเช็คอิน/))
   fireEvent.click(screen.getByRole('button', { name: formatDateLong(checkIn) }))
   fireEvent.click(screen.getByRole('button', { name: formatDateLong(checkOut) }))
-  fireEvent.click(screen.getByRole('button', { name: 'ยืนยัน' }))
+  fireEvent.click(screen.getByRole('button', { name: 'เสร็จแล้ว' }))
   fireEvent.change(screen.getByLabelText(/จำนวนผู้เข้าพัก/), { target: { value: '2' } })
   return { checkIn, checkOut }
 }
@@ -118,8 +118,8 @@ describe('ReservationDialog — create', () => {
     expect(screen.getByLabelText(/วันเช็คอิน/)).toHaveTextContent(formatDate(addDays(start, -1)))
     expect(screen.getByLabelText(/วันเช็คเอาท์/)).toHaveTextContent('เลือกวันที่')
 
-    fireEvent.click(screen.getByRole('button', { name: 'ยืนยัน' }))
-    expect(screen.queryByRole('button', { name: 'ยืนยัน' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'เสร็จแล้ว' }))
+    expect(screen.queryByRole('button', { name: 'เสร็จแล้ว' })).not.toBeInTheDocument()
   })
 
   it('posts a CONFIRMED booking by default and reports instant confirmation', async () => {
