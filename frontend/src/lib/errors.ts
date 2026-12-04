@@ -1,4 +1,6 @@
 import { ApiError } from '../api/client'
+import type { HousekeepingStatus } from '../api/types'
+import { HOUSEKEEPING_LABEL } from './labels'
 
 const MESSAGES: Record<string, string> = {
   NETWORK_ERROR: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบว่า backend ทำงานอยู่แล้วลองใหม่',
@@ -31,4 +33,23 @@ export function describeCode(code: string): string {
 
 export function isApiError(err: unknown, code: string): err is ApiError {
   return err instanceof ApiError && err.code === code
+}
+
+/** Codes that mean the booking changed under the user; the lists must reload and the message must outlive the row. */
+export function isStaleReservationError(err: unknown): boolean {
+  return err instanceof ApiError && (err.code === 'INVALID_STATUS_TRANSITION' || err.code === 'RESERVATION_NOT_FOUND')
+}
+
+/**
+ * Text for a failed status change. ROOM_NOT_READY carries the room number and cleanliness in error.details
+ * (API_CONTRACT 4.9); show them, not a generic text. Everything else goes through describeError.
+ */
+export function describeStatusError(err: unknown, fallbackRoomNumber: string): string {
+  if (err instanceof ApiError && err.code === 'ROOM_NOT_READY') {
+    const roomNumber = typeof err.details.roomNumber === 'string' ? err.details.roomNumber : fallbackRoomNumber
+    const hk = err.details.housekeepingStatus
+    const state = typeof hk === 'string' && hk in HOUSEKEEPING_LABEL ? HOUSEKEEPING_LABEL[hk as HousekeepingStatus] : 'ไม่ทราบสถานะ'
+    return `เช็คอินไม่ได้: ห้อง ${roomNumber} ยังไม่พร้อม (ความสะอาด: ${state}) การจองยังเป็น “จองแล้ว”`
+  }
+  return describeError(err)
 }

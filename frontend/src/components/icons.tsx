@@ -94,6 +94,13 @@ export const ChevronDownIcon = (p: IconProps) => (
   </Icon>
 )
 
+export const PanelIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+    <path d="M9.5 4.5v15" />
+  </Icon>
+)
+
 export const HomeIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19v-8.5Z" />
@@ -160,6 +167,48 @@ export const WalletIcon = (p: IconProps) => (
     <path d="M19 7.5H5.5a2 2 0 0 1 0-4H16v4" />
     <path d="M3.5 5.5v11a2 2 0 0 0 2 2H19a1.5 1.5 0 0 0 1.5-1.5v-10A1.5 1.5 0 0 0 19 5.5" />
     <path d="M16.5 13h.01" />
+  </Icon>
+)
+
+export const DashboardIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="3.5" y="4" width="17" height="16" rx="2.5" />
+    <path d="M8.25 16v-3.5M12 16V8.5M15.75 16v-5.25" />
+  </Icon>
+)
+
+export const RefreshIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5" />
+    <path d="M20 4.5v4h-4" />
+  </Icon>
+)
+
+export const ArrowRightIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M5 12h14m0 0-5-5m5 5-5 5" />
+  </Icon>
+)
+
+export const SunIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4" />
+  </Icon>
+)
+
+export const BellIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M18 8a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6" />
+    <path d="M10.3 18.5a2 2 0 0 0 3.4 0" />
+  </Icon>
+)
+
+export const ReportIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M6.5 3.5h8L19 8v11a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19V5A1.5 1.5 0 0 1 6.5 3.5Z" />
+    <path d="M14.5 3.5V8H19" />
+    <path d="M9 17v-3M12 17v-5.5M15 17v-2" />
   </Icon>
 )
 

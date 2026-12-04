@@ -3,7 +3,7 @@
 **Contract version:** `v1`  
 **Base path:** `/api`  
 **Status:** Lead-approved baseline for implementation  
-**Revision:** `r2` (pre-freeze, 2026-12-03) — ดู Changelog ท้ายไฟล์ และ ADR-008 ใน `DECISIONS.md`
+**Revision:** `r3` (2026-12-04 — additive monthly report endpoint, ADR-019) — ดู Changelog ท้ายไฟล์ และ `DECISIONS.md`
 
 ทุก Agent ต้องใช้ชื่อ Field, Route, Enum และ Error Code ตามเอกสารนี้ ห้ามเปลี่ยนชื่อเพื่อความสะดวกเฉพาะฝั่งตนเอง
 
@@ -49,6 +49,7 @@ Do not return stack traces, SQL messages, credentials, or private guest details 
 
 ```ts
 type ReservationStatus =
+  | "PENDING" // 15-minute hold awaiting front-desk confirmation (ADR-020)
   | "CONFIRMED"
   | "CHECKED_IN"
   | "CHECKED_OUT"
@@ -111,6 +112,7 @@ interface Reservation {
   notes: string | null;
   checkinAt: string | null;
   checkoutAt: string | null;
+  holdExpiresAt: string | null; // ISO timestamp set only while status is PENDING; null otherwise
   createdAt: string;
   updatedAt: string;
 }
@@ -232,9 +234,11 @@ Rules:
 - `guestName`, `roomId`, `checkIn`, `checkOut`, `guestCount` are required.
 - `guestCount` must be greater than zero. No upper capacity is assumed until confirmed.
 - `checkOut > checkIn`.
-- Do not accept `nightlyRate`, `totalAmount`, `nights`, or `status` from client as trusted values.
+- Do not accept `nightlyRate`, `totalAmount`, or `nights` from client. `status` is accepted only as the literal `PENDING` or `CONFIRMED` (see below).
 - Server reads current room base price, snapshots it into `nightlyRate`, derives `nights`, and calculates `totalAmount`.
 - New reservations default to `CONFIRMED`, `source=MANUAL`.
+- `status=PENDING` creates a 15-minute hold (`holdExpiresAt = now + 15 minutes`). A hold occupies the room, so it blocks other reservations and availability exactly like `CONFIRMED`.
+- A hold that is not confirmed by `holdExpiresAt` is cancelled automatically by the server (`PENDING → CANCELLED`) and releases the room; clients see the row disappear from the calendar.
 - Unknown `roomId` returns `404 ROOM_NOT_FOUND`.
 - A room with `isActive=false` or `operationalStatus=OUT_OF_SERVICE` returns `409 ROOM_NOT_BOOKABLE`.
 - Malformed dates (not a real calendar date in `YYYY-MM-DD`, e.g. `2026-13-45`) return `400 VALIDATION_ERROR`; invalid input must never produce `500`.
@@ -255,7 +259,7 @@ Used only to edit reservation details, not to change status.
 Allowed fields: `roomId`, `guestName`, `phone`, `email`, `checkIn`, `checkOut`, `guestCount`, `notes`.
 
 - Reject an empty update body.
-- Only `CONFIRMED` reservations may be edited in MVP; otherwise return `409 RESERVATION_NOT_EDITABLE`.
+- Only `CONFIRMED` and `PENDING` reservations may be edited in MVP; otherwise return `409 RESERVATION_NOT_EDITABLE`. Editing a hold never changes its `holdExpiresAt`.
 - A target room that is inactive or `OUT_OF_SERVICE` returns `409 ROOM_NOT_BOOKABLE`.
 - Success `200` returns the full updated `Reservation`.
 - Recalculate nights and total server-side.
@@ -274,6 +278,9 @@ Allowed transitions:
 
 | Current | Requested | Result |
 |---|---|---|
+| PENDING | CONFIRMED | Allow; clears `holdExpiresAt` and the booking becomes real (ADR-020) |
+| PENDING | CANCELLED | Allow; releases inventory immediately |
+| PENDING | CHECKED_IN / CHECKED_OUT | Reject `409 INVALID_STATUS_TRANSITION` (confirm first) |
 | CONFIRMED | CHECKED_IN | Allow only if room is `ACTIVE` and `CLEAN`; otherwise `409 ROOM_NOT_READY` with `details.roomNumber` and `details.housekeepingStatus` |
 | CONFIRMED | CANCELLED | Allow; no longer occupies inventory |
 | CHECKED_IN | CHECKED_OUT | Allow; set `checkoutAt`, set room `DIRTY`, create housekeeping log in one transaction |
@@ -370,6 +377,159 @@ Returns batch summary and every row's final status/error, allowing the operator 
 
 ### 4.13 `GET /api/reports/monthly?month=YYYY-MM&mode=BOOKED|STAYED`
 
+Returns monthly occupancy and revenue metrics for management reporting and CSV export (ADR-019).
+
+Query parameters:
+
+- `month`: required `YYYY-MM` with month `01`..`12` (e.g. `2026-12`); missing or malformed value returns `400 VALIDATION_ERROR`.
+- `mode`: optional `"BOOKED" | "STAYED"`, default `"BOOKED"`; any other value returns `400 VALIDATION_ERROR`.
+
+Calculation rules:
+
+- Let `monthStart` be `YYYY-MM-01` and `nextMonthStart` be the first calendar day of the next month (`daysInMonth = nextMonthStart - monthStart`).
+- Overlapping reservations for the month are those with `checkIn < nextMonthStart && checkOut > monthStart`.
+- Status inclusion by `mode`:
+  - `BOOKED`: `CONFIRMED`, `CHECKED_IN`, `CHECKED_OUT` (`status !== "CANCELLED"`).
+  - `STAYED`: `CHECKED_IN`, `CHECKED_OUT`.
+- Cross-month stays are pro-rated strictly to nights inside `[monthStart, nextMonthStart)`:
+  - `inMonthNights = min(checkOut, nextMonthStart) - max(checkIn, monthStart)`
+  - `inMonthRevenue = inMonthNights * reservation.nightlyRate` (snapshot rate on the reservation, computed in integer satang per ADR-004).
+- Capacity:
+  - `sellableRooms` counts rooms where `isActive = true` and `operationalStatus = "ACTIVE"` (current room state; scoped per room type in `byRoomType`).
+  - `capacityRoomNights = sellableRooms * daysInMonth`.
+- Formatting & zero-denominator rules:
+  - Money fields (`revenue`, `adr`, `revpar`, `basePrice`) are `"0.00"` decimal strings (2 decimal places, half-up rounding in satang):
+    - `adr = revenue / roomNightsSold` (`"0.00"` when `roomNightsSold === 0`).
+    - `revpar = revenue / capacityRoomNights` (`"0.00"` when `capacityRoomNights === 0`).
+  - `occupancyPct` is a JSON number rounded to 2 decimal places (`0` when denominator is `0`):
+    - Monthly / room-type: `round((roomNightsSold / capacityRoomNights) * 100, 2)`.
+    - Daily: `round((occupiedRooms / sellableRooms) * 100, 2)`.
+- Counts & breakdowns:
+  - `reservationCount`: count of overlapping reservations included by `mode`.
+  - `cancelledCount`: count of overlapping reservations for `[monthStart, nextMonthStart)` with `status === "CANCELLED"` (independent of `mode`).
+  - `byRoomType`: includes every room type in the catalog ordered by `room_types.id` ascending; reservations are grouped by their room's `roomType`.
+  - `daily`: one row per calendar date `d` in `[monthStart, nextMonthStart)` (`daysInMonth` items, ascending):
+    - `occupiedRooms`: count of `mode`-included reservations staying on night `d` (`checkIn <= d && d < checkOut`).
+    - `revenue`: sum of `nightlyRate` for `mode`-included reservations staying on night `d`.
+    - `arrivals`: count of `mode`-included reservations with `checkIn === d`.
+    - `departures`: count of `mode`-included reservations with `checkOut === d`.
+
+Response shape:
+
+```ts
+type ReportMode = "BOOKED" | "STAYED";
+
+interface MonthlyReport {
+  month: string; // YYYY-MM
+  monthStart: string; // YYYY-MM-DD (inclusive)
+  nextMonthStart: string; // YYYY-MM-DD (exclusive)
+  daysInMonth: number;
+  mode: ReportMode;
+  summary: {
+    sellableRooms: number;
+    capacityRoomNights: number;
+    roomNightsSold: number;
+    occupancyPct: number;
+    revenue: string; // Decimal string, "0.00"
+    adr: string; // Decimal string, "0.00"
+    revpar: string; // Decimal string, "0.00"
+    reservationCount: number;
+    cancelledCount: number;
+  };
+  byRoomType: Array<{
+    code: string;
+    name: string;
+    basePrice: string; // Decimal string, "0.00"
+    sellableRooms: number;
+    capacityRoomNights: number;
+    roomNightsSold: number;
+    occupancyPct: number;
+    revenue: string; // Decimal string, "0.00"
+    adr: string; // Decimal string, "0.00"
+  }>;
+  daily: Array<{
+    date: string; // YYYY-MM-DD
+    occupiedRooms: number;
+    sellableRooms: number;
+    occupancyPct: number;
+    revenue: string; // Decimal string, "0.00"
+    arrivals: number;
+    departures: number;
+  }>;
+}
+```
+
+Success `200`:
+
+```json
+{
+  "data": {
+    "month": "2026-12",
+    "monthStart": "2026-12-01",
+    "nextMonthStart": "2027-01-01",
+    "daysInMonth": 31,
+    "mode": "BOOKED",
+    "summary": {
+      "sellableRooms": 30,
+      "capacityRoomNights": 930,
+      "roomNightsSold": 12,
+      "occupancyPct": 1.29,
+      "revenue": "21600.00",
+      "adr": "1800.00",
+      "revpar": "23.23",
+      "reservationCount": 4,
+      "cancelledCount": 1
+    },
+    "byRoomType": [
+      {
+        "code": "STANDARD",
+        "name": "Standard",
+        "basePrice": "1200.00",
+        "sellableRooms": 15,
+        "capacityRoomNights": 465,
+        "roomNightsSold": 0,
+        "occupancyPct": 0,
+        "revenue": "0.00",
+        "adr": "0.00"
+      },
+      {
+        "code": "DELUXE",
+        "name": "Deluxe",
+        "basePrice": "1800.00",
+        "sellableRooms": 10,
+        "capacityRoomNights": 310,
+        "roomNightsSold": 12,
+        "occupancyPct": 3.87,
+        "revenue": "21600.00",
+        "adr": "1800.00"
+      },
+      {
+        "code": "SUITE",
+        "name": "Suite",
+        "basePrice": "3500.00",
+        "sellableRooms": 5,
+        "capacityRoomNights": 155,
+        "roomNightsSold": 0,
+        "occupancyPct": 0,
+        "revenue": "0.00",
+        "adr": "0.00"
+      }
+    ],
+    "daily": [
+      {
+        "date": "2026-12-01",
+        "occupiedRooms": 1,
+        "sellableRooms": 30,
+        "occupancyPct": 3.33,
+        "revenue": "1800.00",
+        "arrivals": 1,
+        "departures": 0
+      }
+    ]
+  }
+}
+```
+
 ### 4.14 Payments & Accounting endpoints
 
 Accounting records payments against reservations and issues receipt numbers. Payment methods are `CASH`, `CARD`, `TRANSFER`. Money is a decimal string (§1). Receipt numbers are issued server-side from a per-day counter (`receipt_counters`), formatted `RCP-<YYYYMMDD>-<4 digits>`; payment codes are `PAY-<YYYYMMDD>-<5 hex>` (ADR-017 pattern). Payments are allowed only for reservations in `CHECKED_IN` or `CHECKED_OUT`; otherwise `409 INVALID_STATUS_TRANSITION`. Unknown reservation or payment → `404 NOT_FOUND`.
@@ -410,4 +570,6 @@ No agent may silently invent endpoint names or payload fields.
 |---|---|---|---|
 | r1 | — | Initial baseline | — |
 | r2 (pre-freeze) | 2026-12-03 | Added `GET /api/reservations/:id`; added `checkInOn` / `checkOutOn` filters; raised `pageSize` max to 500; defined response shapes for status/edit/housekeeping endpoints; added error codes `ROOM_NOT_BOOKABLE`, `RESERVATION_NOT_EDITABLE`, `IMPORT_BATCH_NOT_FOUND`; specified `ROOM_NOT_READY` and `ROOM_NOT_FOUND` on create; documented CSV encoding/date format; clarified `guest` vs snapshot fields | Gaps found in document audit (see `AUDIT_REPORT.md`, ADR-008). Contract was not frozen yet, so the version stays `v1`. |
-| r4 | 2026-12-04 | Added §4.14 Payments & Accounting endpoints: `GET/POST /api/payments`, `PATCH /api/payments/:id/receipt`, `GET /api/accounting/summary`, `GET /api/accounting/due`; new error code `RECEIPT_NUMBER_CONFLICT` | User-requested accountant workflow (receipts + collections, PRODUCT.md story 7); see ADR-020. §4.13 is reserved by the parallel monthly-report work. |
+| r3 | 2026-12-04 | Added additive `GET /api/reports/monthly?month=YYYY-MM&mode=BOOKED\|STAYED` endpoint (§4.13) with `MonthlyReport` summary, room-type breakdown, and daily series | User-requested Monthly Occupancy & Revenue Report feature (ADR-019); additive change, contract version stays `v1`. |
+| r4 | 2026-12-04 | Added `PENDING` to `ReservationStatus` and `holdExpiresAt` to the `Reservation` shape; `POST /api/reservations` accepts `status: "PENDING"` for a 15-minute hold; documented `PENDING` transitions and automatic expiry | User-requested unconfirmed-booking hold on the calendar (ADR-020); additive change, contract version stays `v1`. |
+| r5 | 2026-12-04 | Added §4.14 Payments & Accounting endpoints: `GET/POST /api/payments`, `PATCH /api/payments/:id/receipt`, `GET /api/accounting/summary`, `GET /api/accounting/due`; new error code `RECEIPT_NUMBER_CONFLICT` | User-requested accountant workflow (receipts + collections, PRODUCT.md story 7); see ADR-021. |

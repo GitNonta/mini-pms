@@ -42,6 +42,13 @@ export type UpdateReservationInput = {
 
 type RoomRef = { id: number; roomNumber: string };
 
+/** How long an unconfirmed booking may hold its room (ADR-020). */
+export const HOLD_MINUTES = 15;
+
+function holdExpiryFor(status: string): Date | null {
+  return status === "PENDING" ? new Date(Date.now() + HOLD_MINUTES * 60_000) : null;
+}
+
 /** Opaque label for front desk; clients must not parse it (API_CONTRACT.md §3). */
 function nextReservationCode(checkIn: string): string {
   const day = checkIn.replace(/-/g, "");
@@ -142,6 +149,7 @@ export async function createReservation(
         nightlyRate,
         totalAmount,
         status: input.status ?? "CONFIRMED",
+        holdExpiresAt: holdExpiryFor(input.status ?? "CONFIRMED"),
         source: input.source ?? "MANUAL",
         notes: input.notes ?? null,
         importBatchId: input.importBatchId ?? null,
@@ -165,7 +173,7 @@ export async function updateReservation(
     include: { room: { select: { roomTypeId: true } } },
   });
   if (!existing) fail(404, "RESERVATION_NOT_FOUND", `Reservation ${id} does not exist.`, { id });
-  if (existing.status !== "CONFIRMED") {
+  if (existing.status !== "CONFIRMED" && existing.status !== "PENDING") {
     fail(
       409,
       "RESERVATION_NOT_EDITABLE",
@@ -229,6 +237,7 @@ export async function updateReservation(
 }
 
 const ALLOWED_STATUS_TRANSITIONS: Record<string, string[]> = {
+  PENDING: ["CONFIRMED", "CANCELLED"],
   CONFIRMED: ["CHECKED_IN", "CANCELLED"],
   CHECKED_IN: ["CHECKED_OUT"],
 };
@@ -261,6 +270,7 @@ export async function changeReservationStatus(
   ) {
     fail(409, "ROOM_NOT_READY", `Room ${existing.room.roomNumber} is not ready for check-in.`, {
       roomNumber: existing.room.roomNumber,
+      isActive: existing.room.isActive,
       housekeepingStatus: existing.room.housekeepingStatus,
       operationalStatus: existing.room.operationalStatus,
     });
@@ -273,6 +283,8 @@ export async function changeReservationStatus(
       updatedAt: new Date(),
       ...(next === "CHECKED_IN" ? { checkinAt: new Date() } : {}),
       ...(next === "CHECKED_OUT" ? { checkoutAt: new Date() } : {}),
+      // Confirming a hold, or cancelling one, ends the deadline (reservations_hold_expiry_check).
+      holdExpiresAt: null,
     },
     include: reservationInclude,
   });
@@ -293,4 +305,16 @@ export async function changeReservationStatus(
   }
 
   return updated;
+}
+
+/**
+ * Releases rooms whose unconfirmed hold ran out: PENDING → CANCELLED (ADR-020).
+ * Called before every API request so a stale hold never keeps a room blocked.
+ */
+export async function expirePendingHolds(tx: Tx, now = new Date()): Promise<number> {
+  const { count } = await tx.reservation.updateMany({
+    where: { status: "PENDING", holdExpiresAt: { lte: now } },
+    data: { status: "CANCELLED", holdExpiresAt: null, updatedAt: now },
+  });
+  return count;
 }

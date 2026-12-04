@@ -55,6 +55,7 @@ export type ReservationWithRelations = {
   notes: string | null;
   checkinAt: Date | null;
   checkoutAt: Date | null;
+  holdExpiresAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
   room: { id: number; roomNumber: string; roomType: { code: string } };
@@ -88,6 +89,7 @@ export function toReservation(reservation: ReservationWithRelations) {
     status: reservation.status,
     source: reservation.source,
     notes: reservation.notes,
+    holdExpiresAt: reservation.holdExpiresAt ? reservation.holdExpiresAt.toISOString() : null,
     checkinAt: reservation.checkinAt ? reservation.checkinAt.toISOString() : null,
     checkoutAt: reservation.checkoutAt ? reservation.checkoutAt.toISOString() : null,
     createdAt: reservation.createdAt.toISOString(),

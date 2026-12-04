@@ -126,10 +126,26 @@
 - **Reason:** ไฟล์ตามโจทย์ประมาณ 400 แถวคาดว่าต่ำกว่า 100 KB มาก ขีดจำกัด 2 MB จึงไม่ตัดการใช้งานจริง แต่กัน memory และการอัปโหลดผิดชนิด; de-dup ทำให้ผู้ใช้เห็นสาเหตุจริงโดยไม่เห็น code เดิมซ้ำหลายครั้ง (`message` ยังรวมข้อความของทุกสาเหตุ)
 - **Impact:** `backend/src/routes/imports.ts` (multer config) และ `backend/src/api-error.ts` (mapping `MulterError`); ทุกแถวยังมีผลลัพธ์ตาม ADR-007
 
-## ADR-020 — Payments & Accounting (tables `payments` + `receipt_counters`, receipt numbers from a per-UTC-day counter)
+## ADR-019 — Monthly Occupancy & Revenue Report endpoint and dual mode
+
+- **Status:** Accepted (user-requested feature, 2026-12-04)
+- **Decision:** Add `GET /api/reports/monthly?month=YYYY-MM&mode=BOOKED|STAYED` (default `mode=BOOKED`) and Frontend `/reports` page with UTF-8 BOM CSV export.
+- **Reason:** Solves the manager's 3-hour/month manual Excel reporting problem (`BRIEF.md` §1, `PRODUCT.md` Backlog #6 & §2.3 Stretch). Because `PRODUCT.md` §5.1 #7 noted Occupancy/Revenue definitions awaited manager confirmation, supporting both `BOOKED` (`CONFIRMED`, `CHECKED_IN`, `CHECKED_OUT`) and `STAYED` (`CHECKED_IN`, `CHECKED_OUT`) answers both definitions without guessing. Cross-month stays pro-rate strictly by nights inside `[monthStart, nextMonthStart)` (`ROADMAP_AND_DB_DESIGN.md` §4.6), using `reservation.nightlyRate` snapshot and BigInt satang math serialized as decimal strings (ADR-004).
+- **Impact:** Additive endpoint `GET /api/reports/monthly` in `API_CONTRACT.md` §4.13 (`v1` revision `r3`); no breaking changes to existing endpoints or Prisma schema.
+
+## ADR-020 — 15-minute unconfirmed hold (`PENDING`)
+
+- **Status:** Accepted (user-requested feature, 2026-12-04)
+- **Decision:** `POST /api/reservations` รับ `status: "PENDING"` ได้; เซิร์ฟเวอร์ตั้ง `hold_expires_at = now + 15 นาที` และถือว่าห้องถูกจองระหว่างที่ยังไม่ยืนยัน. การยืนยัน (`PENDING → CONFIRMED`) ล้าง `hold_expires_at`; ถ้าไม่ยืนยัน ระบบเปลี่ยนเป็น `CANCELLED` เองและคืนห้อง
+- **Reason:** ผู้ใช้ต้องการให้ปฏิทินมีสถานะ “รอยืนยัน” 15 นาทีสำหรับการจองที่ยังไม่ยืนยัน (เช่น รอโอนเงิน/ยืนยันทางโทรศัพท์) แล้วรายการหายไปเองถ้าไม่ยืนยัน
+- **How expiry works:** `EXCLUDE` constraint ของ PostgreSQL อ้าง `now()` ไม่ได้ (ไม่ IMMUTABLE) จึงไม่ทำ partial index ตามเวลา; ใช้ sweeper `UPDATE reservations SET status='CANCELLED', hold_expires_at=NULL WHERE status='PENDING' AND hold_expires_at <= now()` ผ่าน middleware ของ `/api` ก่อนทุกคำขอ ทำให้ทุก response เห็นข้อมูลจริงโดยไม่ต้องมี background job; ฝั่งปฏิทิน poll ทุก 15 วินาที
+- **Choices made:** ค่าเริ่มต้นของ API ยังเป็น `CONFIRMED` (ไม่ทำ breaking change ให้ CSV import และเทสต์เดิม); UI สร้างเป็นการถือห้องเสมอ. `PENDING` นับเป็น inventory ที่ถูกจองในรายงาน (ตัดเฉพาะ `CANCELLED`) และแก้ไขรายละเอียดได้ก่อนยืนยัน. CSV import ไม่รับ `PENDING` (`importableStatuses`)
+- **Impact:** `backend/prisma/schema.prisma` + migration `20261204103000_pending_hold` (`hold_expires_at`, CHECK สถานะใหม่, CHECK ว่า PENDING ต้องมี deadline), `backend/src/reservations.ts`, `backend/src/app.ts`, `backend/src/validation.ts`, `backend/src/routes/imports.ts`, `API_CONTRACT.md` §2/§3/§4.7/§4.8/§4.9 (r4), frontend `ReservationDialog.tsx`, `RoomMatrix.tsx`, `MatrixPage.tsx`, `api/types.ts`, `api/queries.ts`, `api/mutations.ts`, `lib/labels.ts`; เทสต์ใหม่ `backend/tests/pending-hold.test.ts`
+
+## ADR-021 — Payments & Accounting (tables `payments` + `receipt_counters`, receipt numbers from a per-UTC-day counter)
 
 - **Status:** Accepted (2026-12-04)
-- **Context:** ผู้ใช้ขอเวิร์กโฟลว์ฝ่ายบัญชีตาม mock อ้างอิง: บันทึกการชำระเงินและออกใบเสร็จ (PRODUCT.md story 7) สัญญาเพิ่ม §4.14 (revision r4) ส่วนอื่นของ MVP (§4.1–4.12, §4.13 สงวนไว้) ไม่เปลี่ยน
+- **Context:** ผู้ใช้ขอเวิร์กโฟลว์ฝ่ายบัญชีตาม mock อ้างอิง: บันทึกการชำระเงินและออกใบเสร็จ (PRODUCT.md story 7) สัญญาเพิ่ม §4.14 (revision r5) ส่วนอื่นของ MVP (§4.1–4.13) ไม่เปลี่ยน (หมายเหตุ: ร่างแรกของเอกสารนี้ใช้หมายเลข ADR-020/r4 ก่อนจะชนกับงาน hold ที่ลง main ก่อน จึงเลื่อนเป็น ADR-021/r5 เพื่อเลี่ยงหมายเลขซ้ำ)
 - **Decision:**
   - ตารางใหม่: `payments` (แถวการชำระเงิน) และ `receipt_counters` (หนึ่งแถวต่อวัน UTC, PK `day VARCHAR(10)`, counter แบบ monotonic) migration เขียนมือ (`20261204130000_payments`) เพราะ CHECK constraints (`amount > 0`, `method IN (...)`, `counter >= 0`) ไม่สามารถแสดงใน `schema.prisma` ได้ — ตาม convention ของ init migration
   - เงินคงเป็น `NUMERIC(12,2)` เปิดออกเป็น decimal string (ADR-004) การคำนวณทั้งหมดเป็น integer satang ใน application layer

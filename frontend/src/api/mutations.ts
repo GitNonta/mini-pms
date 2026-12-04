@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ReservationPayload } from '../lib/reservationForm'
+import { isStaleReservationError } from '../lib/errors'
 import { api } from './client'
 import type { DataResponse, HousekeepingStatus, Reservation, ReservationStatus, Room } from './types'
 
@@ -22,7 +23,9 @@ function useRefresh() {
 export function useCreateReservation() {
   const refresh = useRefresh()
   return useMutation({
-    mutationFn: async (payload: ReservationPayload) => (await api.post<DataResponse<Reservation>>('/reservations', payload)).data,
+    // PENDING asks for a 15-minute hold; the server stamps holdExpiresAt (API_CONTRACT 4.7).
+    mutationFn: async (payload: ReservationPayload & { status?: 'PENDING' | 'CONFIRMED' }) =>
+      (await api.post<DataResponse<Reservation>>('/reservations', payload)).data,
     onSuccess: refresh,
   })
 }
@@ -52,5 +55,9 @@ export function useSetReservationStatus() {
     mutationFn: async ({ id, status }: { id: number; status: ReservationStatus }) =>
       (await api.patch<DataResponse<Reservation>>(`/reservations/${id}/status`, { status })).data,
     onSuccess: refresh,
+    // Someone else changed or removed the booking: the screen is stale, so reload it (not awaited, as above).
+    onError: (err) => {
+      if (isStaleReservationError(err)) refresh()
+    },
   })
 }
