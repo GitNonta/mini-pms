@@ -117,6 +117,8 @@ describe('BookingSearchPage', () => {
     expect(screen.getByText(/รวม 2 คืน ฿3,600\.00/)).toBeInTheDocument()
     expect(screen.getByText(/รวม 2 คืน ฿2,400\.00/)).toBeInTheDocument()
     expect(screen.getByText('เหลือทั้งหมด 2 ห้อง')).toBeInTheDocument()
+    // รูปพรีวิวโรงแรมอยู่เหนือแบบฟอร์มจอง
+    expect(screen.getByRole('region', { name: 'ภาพโรงแรม' })).toBeInTheDocument()
   })
 
   it('creates nothing until the guest asks for a hold', async () => {

@@ -27,3 +27,14 @@ fe-wizard-booking (ADR-022 / contract r6)
 - Rate plan แสดง "Room only" อย่างเดียวตาม contract (ไม่มีฟิลด์ breakfast)
 ## Sub-agents used
 - FE sub-agent worktree e3525016 ร่างโครง wizard / Lead รีวิวทุกบรรทัด ปรับ useAvailableRooms ให้ตรง signature บน main (PR #52) แล้วเวอริฟิเคชันเอง (tsc/vitest/lint/build ผ่านทั้งหมด)
+---
+
+## 2026-12-04 — fe-hotel-gallery (สไลด์พรีวิวโรงแรมบน /book)
+
+- **Status:** `REVIEW`
+- **Scope:** การ์ดสไลด์รูปโรงแรมเหนือแบบฟอร์มค้นหาบนหน้าจองตรง — ปุ่มก่อนหน้า/ถัดไป, จุดนำทาง, ลูกศรซ้าย/ขวา, เลื่อนเองทุก 6 วิ (หยุดเมื่อชี้/โฟกัส และไม่เลื่อนเมื่อระบบขอ reduce motion), caption + ตัวนับ 1/4
+- **Files:** ใหม่ `frontend/src/features/direct-booking/HotelGallery.tsx`, `HotelGallery.test.tsx`, รูป `frontend/public/hotel/{exterior,lobby,room,pool}.jpg`; แก้ `BookingSearchPage.tsx` (วาง `<HotelGallery />` ใต้คำโปรย) และ `BookingSearchPage.test.tsx` (ยืนยันว่าแกลเลอรีอยู่บนหน้า)
+- **หมายเหตุรูป:** เป็นภาพสร้างขึ้นเพื่อเดโม เพราะ `DIRECT_BOOKING_SPEC.md` §133 ยังไม่ระบุแหล่งรูป/คำอธิบายห้องจริง — เปลี่ยนไฟล์ชื่อเดิมได้โดยไม่ต้องแก้โค้ด
+- **Tests run:** `npm run typecheck` 0 · `npm run lint` 0 · `npx vitest run src/features/direct-booking` 11/11 (2 ไฟล์) · `npm run build` 0
+- **Tests not run:** E2E/Playwright (repo ยังไม่มีชุดทดสอบ); ตรวจภาพด้วย Chrome headless ที่ 1280 และ 390 px แล้ว
+- **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`
