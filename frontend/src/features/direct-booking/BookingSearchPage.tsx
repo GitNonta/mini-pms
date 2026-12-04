@@ -5,6 +5,7 @@ import { useCreateReservation } from '../../api/mutations'
 import { useAvailableRooms, useRooms } from '../../api/queries'
 import type { Money, Reservation } from '../../api/types'
 import { EmptyState, ErrorState, LoadingState } from '../../components/states'
+import HotelGallery from './HotelGallery'
 import {
   addDays,
   formatDate,
@@ -167,6 +168,8 @@ export default function BookingSearchPage() {
         <p className="mt-1 text-[13px] leading-snug text-ink-soft">
           เลือกวันเข้าพักเพื่อดูห้องว่างและราคาจริงจากระบบหน้าเคาน์เตอร์
         </p>
+
+        <HotelGallery />
 
         <form onSubmit={submit} noValidate className="card mt-5 grid gap-3 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <div>
