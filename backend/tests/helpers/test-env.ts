@@ -124,7 +124,7 @@ export async function resetAndSeed(): Promise<void> {
   await assertActiveDatabaseIsTest(prisma);
 
   await prisma.$executeRawUnsafe(
-    "TRUNCATE TABLE import_batch_rows, reservations, import_batches, housekeeping_logs, guests, rooms, room_types RESTART IDENTITY CASCADE",
+    "TRUNCATE TABLE import_batch_rows, reservations, import_batches, housekeeping_logs, guests, rooms, room_types, payments, receipt_counters RESTART IDENTITY CASCADE",
   );
 
   for (const type of SEED_ROOM_TYPES) {

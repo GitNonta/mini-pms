@@ -141,3 +141,20 @@
 - **How expiry works:** `EXCLUDE` constraint ของ PostgreSQL อ้าง `now()` ไม่ได้ (ไม่ IMMUTABLE) จึงไม่ทำ partial index ตามเวลา; ใช้ sweeper `UPDATE reservations SET status='CANCELLED', hold_expires_at=NULL WHERE status='PENDING' AND hold_expires_at <= now()` ผ่าน middleware ของ `/api` ก่อนทุกคำขอ ทำให้ทุก response เห็นข้อมูลจริงโดยไม่ต้องมี background job; ฝั่งปฏิทิน poll ทุก 15 วินาที
 - **Choices made:** ค่าเริ่มต้นของ API ยังเป็น `CONFIRMED` (ไม่ทำ breaking change ให้ CSV import และเทสต์เดิม); UI สร้างเป็นการถือห้องเสมอ. `PENDING` นับเป็น inventory ที่ถูกจองในรายงาน (ตัดเฉพาะ `CANCELLED`) และแก้ไขรายละเอียดได้ก่อนยืนยัน. CSV import ไม่รับ `PENDING` (`importableStatuses`)
 - **Impact:** `backend/prisma/schema.prisma` + migration `20261204103000_pending_hold` (`hold_expires_at`, CHECK สถานะใหม่, CHECK ว่า PENDING ต้องมี deadline), `backend/src/reservations.ts`, `backend/src/app.ts`, `backend/src/validation.ts`, `backend/src/routes/imports.ts`, `API_CONTRACT.md` §2/§3/§4.7/§4.8/§4.9 (r4), frontend `ReservationDialog.tsx`, `RoomMatrix.tsx`, `MatrixPage.tsx`, `api/types.ts`, `api/queries.ts`, `api/mutations.ts`, `lib/labels.ts`; เทสต์ใหม่ `backend/tests/pending-hold.test.ts`
+
+## ADR-021 — Payments & Accounting (tables `payments` + `receipt_counters`, receipt numbers from a per-UTC-day counter)
+
+- **Status:** Accepted (2026-12-04)
+- **Context:** ผู้ใช้ขอเวิร์กโฟลว์ฝ่ายบัญชีตาม mock อ้างอิง: บันทึกการชำระเงินและออกใบเสร็จ (PRODUCT.md story 7) สัญญาเพิ่ม §4.14 (revision r5) ส่วนอื่นของ MVP (§4.1–4.13) ไม่เปลี่ยน (หมายเหตุ: ร่างแรกของเอกสารนี้ใช้หมายเลข ADR-020/r4 ก่อนจะชนกับงาน hold ที่ลง main ก่อน จึงเลื่อนเป็น ADR-021/r5 เพื่อเลี่ยงหมายเลขซ้ำ)
+- **Decision:**
+  - ตารางใหม่: `payments` (แถวการชำระเงิน) และ `receipt_counters` (หนึ่งแถวต่อวัน UTC, PK `day VARCHAR(10)`, counter แบบ monotonic) migration เขียนมือ (`20261204130000_payments`) เพราะ CHECK constraints (`amount > 0`, `method IN (...)`, `counter >= 0`) ไม่สามารถแสดงใน `schema.prisma` ได้ — ตาม convention ของ init migration
+  - เงินคงเป็น `NUMERIC(12,2)` เปิดออกเป็น decimal string (ADR-004) การคำนวณทั้งหมดเป็น integer satang ใน application layer
+  - เลขใบเสร็จ `RCP-<YYYYMMDD ของ paid_at (UTC)>-<counter 4 หลักต่อวัน>` ถูกจัดสรรใน transaction เดียวกับการ stamp ใบเสร็จ: lock แถว payment (`SELECT … FOR UPDATE`), `INSERT … ON CONFLICT (day) DO UPDATE … RETURNING counter` บน `receipt_counters`, แล้วอัปเดต payment unique index ของ `receipt_no` เป็นเกราะสุดท้าย ถ้าชนจะ map เป็น `409 RECEIPT_NUMBER_CONFLICT` endpoint เป็น idempotent: `PATCH …/receipt` ครั้งที่สองคืน payment เดิมไม่เปลี่ยนแปลง
+  - รหัสการชำระ `PAY-<YYYYMMDD>-<hex 5 ตัว>` ตาม pattern opaque suffix ของ ADR-017 (ไม่ใช้ counter ร่วมกัน)
+  - Read side (`/api/accounting/summary`, `/api/accounting/due`) เป็น derived query จาก `payments` + `reservations` ไม่มี materialized view และไม่ denormalize ยอดคงเหลือ "Uncollected" = Σ totalAmount ของ reservation ที่ไม่ cancel และทับช่วงเวลา − ยอดรับแล้ว ปัดขึ้นที่ 0; "occupancy" ใช้นิยาม stay-overlap เดียวกับ §4.13 เพื่อให้ทุกรายงานตรงกัน
+  - KPI ฝั่ง frontend (จำนวนคืน/occupancy) คำนวณ client-side จาก `GET /api/reservations` (ตาม brief) ส่วน `/api/accounting/summary` คำนวณ server-side สำหรับกราฟ ทั้งคู่ใช้ semantics เดียวกัน ยอมรับได้ใน MVP เพราะใช้ aggregation ของ reservation ซ้ำได้
+- **Alternatives considered:**
+  - Postgres sequence ใช้ร่วมทุกวันสำหรับเลขใบเสร็จ — ปฏิเสธ: รั่วปริมาณงานรวมทั้งระบบ และไม่ตรง format `RCP-<day>-<n>` ที่บัญชีคาดหวัง
+  - เก็บยอดคงเหลือไว้ที่ reservation — ปฏิเสธ: derived state เสี่ยงเพี้ยน balance ต้องคำนวณจาก payments เสมอ
+  - ให้ client ส่งเลขใบเสร็จเอง — ปฏิเสธเพื่อ auditability เซิร์ฟเวอร์ต้องเป็นเจ้าของการออกเลข
+- **Consequences:** เลขใบเสร็จ unique ต่อวัน UTC เพิ่มขึ้นเคร่งครัด อาจมีช่องว่าง (gap) ถ้า transaction rollback หลังกิน counter (ยอมรับ: gap ไม่มีผลกับใบเสร็จ) การออกใบเสร็จพร้อมกันของ payment ต่างรายการในวันเดียวกันจะ serialize สั้น ๆ ที่แถว counter — ยอมรับได้ในปริมาณ MVP flow เติมเงินคืน/ยกเลิกใบเสร็จในอนาคตต้องเพิ่มคอลัมน์/สถานะใหม่ที่ `payments` (additive migration)

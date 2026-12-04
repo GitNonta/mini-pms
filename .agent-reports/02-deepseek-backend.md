@@ -1,5 +1,82 @@
 # Agent Handoff Report
 
+> Previous Step 2 report (REST API §4.1–4.12) is preserved at the bottom of this file.
+
+- **Agent / Role:** Backend & Database Engineer (Payments & Accounting)
+- **Model / Runtime:** OpenHands local sub-agent (orchestrated by Lead session)
+- **Task ID:** acc-01 — Payments & Accounting API per `API_CONTRACT.md` §4.14 (ADR-020)
+- **Status:** `REVIEW`
+- **Contract version:** `API_CONTRACT v1` revision `r4` (adds §4.14, committed by the Lead on this branch)
+- **Schema version / migration:** new hand-written migration `backend/prisma/migrations/20261204130000_payments/migration.sql` (tables `payments`, `receipt_counters`; CHECK constraints hand-written per the init-migration convention)
+
+## Scope completed (acc-01)
+
+- `GET /api/payments` — filters `from`/`to` (UTC date of `paid_at`, inclusive) and `reservationId`, `page`/`pageSize` (1..500, default 50) with §4.6-style `meta`; ordered `paidAt` desc, `id` desc.
+- `POST /api/payments` — `{ reservationId, amount (decimal string > 0), method (CASH|CARD|TRANSFER, default CASH) }`; 404 `NOT_FOUND` for a missing reservation; 409 `INVALID_STATUS_TRANSITION` unless the reservation is `CHECKED_IN`/`CHECKED_OUT`; `paymentNo` = `PAY-<YYYYMMDD>-<5 hex>` (ADR-017 pattern).
+- `PATCH /api/payments/:id/receipt` — idempotent receipt issue; one transaction row-locks the payment (`SELECT … FOR UPDATE`), upserts the per-UTC-day counter (`INSERT … ON CONFLICT … RETURNING counter`), stamps `RCP-<YYYYMMDD>-<0001…>`; unique-violation maps to 409 `RECEIPT_NUMBER_CONFLICT`.
+- `GET /api/accounting/summary?from&to` — totals (collected / receiptsIssued / paymentsCount / uncollected floored at 0), deltas vs the previous equal-length window (`null` when the previous value is 0), `byMethod` (all three methods always present), `byMonth` (last 4 calendar months ending with the month of `to`; bookings/occupancy use the §4.13 stay-overlap semantics, satang integer math), `recent` (≤20 newest in range).
+- `GET /api/accounting/due?date` — non-cancelled reservations with `checkIn <= date < checkOut` (statuses CONFIRMED/CHECKED_IN/CHECKED_OUT), per-row `paidAmount`/`balance` (min 0)/`status` PAID|UNPAID/`lastPaymentId`/receipt fields, ordered `checkIn` asc, id asc.
+- Prisma models `Payment`, `ReceiptCounter` added to `backend/prisma/schema.prisma` (approved by the Lead); `Reservation.payments` relation added.
+- Zod schemas in `backend/src/validation-payments.ts`; satang helpers in `backend/src/money.ts`; routes wired in `backend/src/app.ts`; `npm test` script added (`tsx --test --test-concurrency=1 tests/*.test.ts`).
+- New `backend/tests/helpers/test-env.ts` — real-app test harness binding `DATABASE_URL` to `pms_test` (refuses to run against `pms`), truncates and re-seeds 30 rooms per suite.
+
+## Files created or changed (acc-01)
+
+- Created: `backend/prisma/migrations/20261204130000_payments/migration.sql`, `backend/src/money.ts`, `backend/src/routes/payments.ts`, `backend/src/routes/accounting.ts`, `backend/src/validation-payments.ts`, `backend/tests/accounting-payments.test.ts`, `backend/tests/helpers/test-env.ts`
+- Changed: `backend/prisma/schema.prisma`, `backend/src/app.ts`, `backend/package.json`, `API_CONTRACT.md` + `DECISIONS.md` (§4.14 / ADR-020 / changelog r4 — committed by the Lead only)
+- Not touched: frontend/**, WORKLOG.md, PRODUCT.md, other routes
+
+## Decisions or contract changes requested (acc-01)
+
+- None beyond the pre-approved ADR-020. Note: `GET /api/payments/:id` (single payment) is NOT part of §4.14 and was not implemented; the UI needs only list + receipt endpoints.
+
+## Sub-agents used (acc-01)
+
+- Backend implementation sub-agent (OpenHands child conversation 95ee2b65) — wrote all files listed under "Created" and code changes; orchestrator verified every command itself (see Tests executed).
+
+## Tests executed (acc-01)
+
+| Command | Result | Evidence / Notes |
+|---|---|---|
+| `npx tsc --noEmit` (backend/) | PASS (exit 0) | run by the orchestrator on this branch |
+| `npm test` (backend/) | PASS — 20/20 tests, 6 suites, 0 fail | node:test against real PostgreSQL `pms_test` via `tests/helpers/test-env.ts` |
+| `npm run build` (backend/) | PASS (exit 0) | emits dist |
+| `npx prisma migrate dev` | PASS — "Already in sync" | migration applied on `pms` |
+| `$env:DATABASE_URL=<pms_test>; npx prisma migrate deploy` | PASS — "No pending migrations" | `pms_test` has both migrations |
+| Live API check (browser + REST, backend on :4100) | PASS | created reservation → check-in → POST payment `PAY-20261204-CAEEF` → PATCH receipt `RCP-20261204-0001`; `summary` totals/byMethod/byMonth consistent (`collected 1200.00`, `receiptsIssued 1`) |
+
+## Tests not executed (acc-01)
+
+- `npx tsx scripts/api-smoke.ts` — not run on this branch; the smoke script predates §4.14 and its assertions target §4.1–4.12 only. New-surface coverage lives in `backend/tests/accounting-payments.test.ts`.
+- Concurrent receipt issuance race (two parallel PATCH receipts) — only the sequential idempotency case is covered by tests; the counter upsert is transaction-serialized but an explicit concurrency test was not written.
+
+## Known limitations / risks (acc-01)
+
+- `deltas.collectedPct` is computed via `Number(satang)` (safe up to ~9e15 satang) — fine for MVP volumes.
+- `uncollected` sums totalAmount of non-cancelled reservations overlapping the window regardless of payment timing; agreed definition per contract.
+- The MVP API remains unauthenticated by design; keep deployment restricted to a trusted environment.
+
+## Blockers / help needed (acc-01)
+
+- None.
+
+## Git information (acc-01)
+
+- Branch: `agent/backend/acc-01-payments-api`
+- Commit(s): `115cfba`, `0886c76`, `487aa32`, `2d2ad71` + Lead contract commit(s) on top
+- Pull Request URL: (opened by the Lead into `main`)
+- Diff / patch location: `git diff main..agent/backend/acc-01-payments-api`
+
+## Suggested next owner and action
+
+- Lead: review PR, merge, then QA frontend slice (acc-02) against the same contract.
+
+---
+
+# Previous report — Step 2 REST API (merged)
+
+# Agent Handoff Report
+
 - **Agent / Role:** Backend & Database Engineer (Step 2 REST API)
 - **Model / Runtime:** Buffy (Freebuff) / single-agent session, Windows + Git Bash
 - **Task ID:** Step 2 — Backend API according to `API_CONTRACT.md` §4.1–4.12

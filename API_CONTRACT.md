@@ -530,6 +530,30 @@ Success `200`:
 }
 ```
 
+### 4.14 Payments & Accounting endpoints
+
+Accounting records payments against reservations and issues receipt numbers. Payment methods are `CASH`, `CARD`, `TRANSFER`. Money is a decimal string (§1). Receipt numbers are issued server-side from a per-day counter (`receipt_counters`), formatted `RCP-<YYYYMMDD>-<4 digits>`; payment codes are `PAY-<YYYYMMDD>-<5 hex>` (ADR-017 pattern). Payments are allowed only for reservations in `CHECKED_IN` or `CHECKED_OUT`; otherwise `409 INVALID_STATUS_TRANSITION`. Unknown reservation or payment → `404 NOT_FOUND`.
+
+#### `GET /api/payments?from=&to=&reservationId=&page=&pageSize=`
+- `from`/`to` filter on the UTC calendar date of `paidAt`, inclusive. Ordered `paidAt` desc, `id` desc. Pagination identical to §4.6 (`meta.page/pageSize/totalItems/totalPages`).
+- Payment shape: `{ id, paymentNo, reservationId, reservationCode, guestName, roomNumber, amount, method, paidAt, receiptIssued, receiptNo, receiptIssuedAt, createdAt }` (`receiptNo`/`receiptIssuedAt` null until a receipt is issued; timestamps ISO).
+
+#### `POST /api/payments`
+- Body: `{ reservationId: number>0, amount: "1200.00" (/^\d+(\.\d{1,2})$/, > 0), method: 'CASH'|'CARD'|'TRANSFER' (default 'CASH') }`.
+- `201` with the created Payment. Validation failure `400 VALIDATION_ERROR`; missing reservation `404 NOT_FOUND`; status not `CHECKED_IN`/`CHECKED_OUT` `409 INVALID_STATUS_TRANSITION`.
+
+#### `PATCH /api/payments/:id/receipt`
+- Issues the receipt for an existing payment. Idempotent: if already issued, `200` with the unchanged payment. Otherwise one transaction upserts the daily counter and sets `receiptNo = RCP-<YYYYMMDD of paidAt>-<counter, 4 digits>`, `receiptIssued = true`, `receiptIssuedAt = now()`. Unique-violation on `receipt_no` → `409 RECEIPT_NUMBER_CONFLICT`.
+
+#### `GET /api/accounting/summary?from=YYYY-MM-DD&to=YYYY-MM-DD`
+- Both required, `from <= to`, else `400 VALIDATION_ERROR`.
+- Response `{ data: { from, to, prevFrom, prevTo, currency: 'THB', totals: { collected, receiptsIssued, paymentsCount, uncollected }, deltas: { collectedPct, receiptsPct }, byMethod: [{ method, count, total }], byMonth: [{ month, revenue, receipts, bookings, occupancyPct }], recent: Payment[] } }`.
+- `deltas` compare the previous equal-length window; `null` when the previous window value is 0. `byMethod` always contains all three methods. `byMonth` covers the last 4 calendar months ending with the month containing `to`; `occupancyPct` uses the §4.13 definition (room-nights sold ÷ (sellable rooms × days), 2 dp). `uncollected` = Σ totalAmount of non-cancelled reservations overlapping [from,to] − collected, floored at 0.
+
+#### `GET /api/accounting/due?date=YYYY-MM-DD`
+- Required date, else `400`. Ledger rows: non-cancelled reservations with `checkIn <= date < checkOut` (stay range `[checkIn, checkOut)`), statuses `CONFIRMED`, `CHECKED_IN`, `CHECKED_OUT`.
+- Row: `{ reservationId, reservationCode, guestName, roomNumber, roomTypeCode, checkIn, checkOut, checkinAt, nights, totalAmount, paidAmount, balance, status: 'PAID'|'UNPAID', lastPaymentId, receiptIssued, receiptNo }`; `balance = max(0, totalAmount − paidAmount)` computed exactly (no floats); ordered by `checkIn` asc, id asc. Response `{ data: rows }`.
+
 ## 5. Contract change procedure
 
 1. Agent discovers a missing field or endpoint.
@@ -548,3 +572,4 @@ No agent may silently invent endpoint names or payload fields.
 | r2 (pre-freeze) | 2026-12-03 | Added `GET /api/reservations/:id`; added `checkInOn` / `checkOutOn` filters; raised `pageSize` max to 500; defined response shapes for status/edit/housekeeping endpoints; added error codes `ROOM_NOT_BOOKABLE`, `RESERVATION_NOT_EDITABLE`, `IMPORT_BATCH_NOT_FOUND`; specified `ROOM_NOT_READY` and `ROOM_NOT_FOUND` on create; documented CSV encoding/date format; clarified `guest` vs snapshot fields | Gaps found in document audit (see `AUDIT_REPORT.md`, ADR-008). Contract was not frozen yet, so the version stays `v1`. |
 | r3 | 2026-12-04 | Added additive `GET /api/reports/monthly?month=YYYY-MM&mode=BOOKED\|STAYED` endpoint (§4.13) with `MonthlyReport` summary, room-type breakdown, and daily series | User-requested Monthly Occupancy & Revenue Report feature (ADR-019); additive change, contract version stays `v1`. |
 | r4 | 2026-12-04 | Added `PENDING` to `ReservationStatus` and `holdExpiresAt` to the `Reservation` shape; `POST /api/reservations` accepts `status: "PENDING"` for a 15-minute hold; documented `PENDING` transitions and automatic expiry | User-requested unconfirmed-booking hold on the calendar (ADR-020); additive change, contract version stays `v1`. |
+| r5 | 2026-12-04 | Added §4.14 Payments & Accounting endpoints: `GET/POST /api/payments`, `PATCH /api/payments/:id/receipt`, `GET /api/accounting/summary`, `GET /api/accounting/due`; new error code `RECEIPT_NUMBER_CONFLICT` | User-requested accountant workflow (receipts + collections, PRODUCT.md story 7); see ADR-021. |
