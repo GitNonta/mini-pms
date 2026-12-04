@@ -141,3 +141,13 @@ fe-wizard-booking (ADR-022 / contract r6)
 - **หมายเหตุสภาพแวดล้อม:** ทำใน worktree แยก `.agent_tmp/wt-clear` เพราะ working tree หลักมีไฟล์ WIP (`AppLayout.tsx`) ของ agent อื่น
 - **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`
 ---
+
+## 2026-12-04 — fix: การ์ดห้องล้นออกนอกภาพช่วง 640–900px
+
+- **Status:** `REVIEW`
+- **Root cause:** `sm:grid-cols-3` เริ่มที่ 640px ทำให้การ์ดกว้างเพียง ~190–347px สูง ~119–217px แต่แผงข้อความต้องการ ~150px เนื้อหาจึงล้นขึ้นไปนอกภาพ (เห็นข้อความ/ราคาลอยเหนือการ์ด)
+- **Fix:** `mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3` — 2 คอลัมน์ที่ 640–1023px, 3 คอลัมน์ที่ ≥1024px
+- **Files:** `frontend/src/features/direct-booking/BookingSearchPage.tsx`
+- **Tests run:** `npx vitest run src/features/direct-booking` 14/14 · `npm run typecheck` 0 · `npm run lint` 0 · `npm run build` exit 0 · Chrome 615/768/1400px: แผงอยู่ในกรอบการ์ดทุกความกว้าง (`fitsInside: true`), จุดอยู่ใต้ปุ่ม, พื้นหลังแผงโปร่งใส
+- **ไม่แตะ:** API, `API_CONTRACT.md`, schema, migration, `WORKLOG.md`
+---

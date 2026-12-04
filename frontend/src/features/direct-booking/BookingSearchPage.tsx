@@ -354,7 +354,7 @@ export default function BookingSearchPage() {
           {avail.isSuccess && groups.length > 0 && (
             <>
               <p className="mt-1 text-[12px] text-ink-mute">เหลือทั้งหมด {avail.data.length} ห้อง</p>
-              <ul className="mt-3 grid gap-3 sm:grid-cols-3">
+              <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {groups.map((group) => {
                   const total = multiplyDecimal(group.price, nights)
                   return (
