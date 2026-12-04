@@ -164,11 +164,11 @@ export default function BookingSearchPage() {
         <HotelGallery
           heading={
             <>
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-white/85">Mini Hotel · 30 ห้อง</p>
-              <h1 className="mt-1 text-[22px] font-semibold leading-tight tracking-[-0.015em] text-white sm:text-[26px]">
+              <h1 className="text-[30px] font-bold leading-none tracking-[-0.02em] text-white sm:text-[38px]">Mini Hotel</h1>
+              <p className="mt-1.5 text-[15px] font-medium leading-snug text-white sm:text-[17px]">
                 จองห้องพักโดยตรงกับโรงแรม
-              </h1>
-              <p className="mx-auto mt-1 max-w-xl text-[12.5px] leading-snug text-white/90">
+              </p>
+              <p className="mx-auto mt-1 max-w-xl text-[12px] leading-snug text-white/85 sm:text-[12.5px]">
                 เลือกวันเข้าพักเพื่อดูห้องว่างและราคาจริงจากระบบหน้าเคาน์เตอร์
               </p>
             </>

@@ -14,7 +14,7 @@ interface Slide {
 const SLIDES: Slide[] = [
   { src: '/hotel/exterior.jpg', alt: 'อาคาร Mini Hotel ยามเย็น มองจากถนน', caption: 'อาคารหลักยามเย็น · เดินถึงตลาดกลางคืน' },
   { src: '/hotel/lobby.jpg', alt: 'ล็อบบี้พร้อมเคาน์เตอร์ไม้เต็งและเก้าอี้หวาย', caption: 'ล็อบบี้ · เคาน์เตอร์ต้อนรับเปิด 24 ชั่วโมง' },
-  { src: '/hotel/room.jpg', alt: 'ห้องพักเตียงคู่ หน้าต่างมองสวน', caption: '30 ห้อง · Standard / Deluxe / Suite' },
+  { src: '/hotel/room.jpg', alt: 'ห้องพักเตียงคู่ หน้าต่างมองสวน', caption: 'Standard / Deluxe / Suite' },
   { src: '/hotel/pool.jpg', alt: 'สระว่ายน้ำกลางโรงแรมพร้อมเตียงอาบแดด', caption: 'สระว่ายน้ำกลางโรงแรม ใต้ร่มไม้' },
 ]
 
@@ -106,7 +106,7 @@ export default function HotelGallery({ heading, children }: { heading?: ReactNod
         </button>
       </div>
 
-      <div className="flex items-center gap-1.5 px-3 py-2.5 lg:absolute lg:inset-x-4 lg:bottom-3.5 lg:z-10 lg:justify-center lg:bg-transparent lg:px-0 lg:py-0">
+      <div className="flex items-center justify-center gap-1.5 px-3 py-2.5 lg:absolute lg:inset-x-4 lg:bottom-3.5 lg:z-10 lg:bg-transparent lg:px-0 lg:py-0">
         {SLIDES.map((slide, slideIndex) => (
           <button
             key={slide.src}
@@ -121,9 +121,6 @@ export default function HotelGallery({ heading, children }: { heading?: ReactNod
             }`}
           />
         ))}
-        <span className="ml-auto text-[11px] text-ink-mute lg:hidden">
-          Mini Hotel · 30 ห้อง
-        </span>
       </div>
 
       {children && (
