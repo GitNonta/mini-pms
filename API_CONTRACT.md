@@ -3,7 +3,7 @@
 **Contract version:** `v1`  
 **Base path:** `/api`  
 **Status:** Lead-approved baseline for implementation  
-**Revision:** `r7` (2026-12-04 — monthly report §4.13, payments/accounting §4.14, `PENDING` hold, optional `source` on create) — ดู Changelog ท้ายไฟล์ และ `DECISIONS.md`
+**Revision:** `r9` (2026-12-05 — §2/§3/§4.15 adds future-ready OTA Channel Integration for Agoda & Booking.com, ADR-027) — ดู Changelog ท้ายไฟล์ และ `DECISIONS.md`
 
 ทุก Agent ต้องใช้ชื่อ Field, Route, Enum และ Error Code ตามเอกสารนี้ ห้ามเปลี่ยนชื่อเพื่อความสะดวกเฉพาะฝั่งตนเอง
 
@@ -37,7 +37,8 @@
 | HTTP | Meaning | Typical codes |
 |---:|---|---|
 | 400 | Request/query validation failed | `VALIDATION_ERROR`, `INVALID_DATE_RANGE` |
-| 404 | Resource does not exist | `ROOM_NOT_FOUND`, `RESERVATION_NOT_FOUND`, `IMPORT_BATCH_NOT_FOUND` |
+| 401 | Webhook signature verification failed | `INVALID_WEBHOOK_SIGNATURE` |
+| 404 | Resource does not exist | `ROOM_NOT_FOUND`, `RESERVATION_NOT_FOUND`, `IMPORT_BATCH_NOT_FOUND`, `CHANNEL_NOT_FOUND` |
 | 409 | Business state or inventory conflict | `RESERVATION_CONFLICT`, `INVALID_STATUS_TRANSITION`, `ROOM_NOT_READY`, `ROOM_NOT_BOOKABLE`, `RESERVATION_NOT_EDITABLE`, `ROOM_NUMBER_TAKEN`, `IMPORT_BATCH_ALREADY_COMMITTED` |
 | 413 | Uploaded CSV is too large | `FILE_TOO_LARGE` |
 | 415 | Unsupported upload format | `UNSUPPORTED_FILE_TYPE` |
@@ -57,10 +58,15 @@ type ReservationStatus =
 
 type HousekeepingStatus = "DIRTY" | "CLEANING" | "CLEAN";
 type RoomOperationalStatus = "ACTIVE" | "OUT_OF_SERVICE";
-type ReservationSource = "MANUAL" | "EXCEL_IMPORT" | "DIRECT";
+type ReservationSource =
+  | "MANUAL"
+  | "EXCEL_IMPORT"
+  | "DIRECT"
+  | "AGODA"
+  | "BOOKING_COM";
 ```
 
-`DIRECT` marks a booking started on the guest booking page (ADR-024); `MANUAL` covers anything the front desk creates. Other sources such as `AGODA` and `BOOKING_COM` are reserved for future scope and must not imply OTA integration in MVP.
+`DIRECT` marks a booking started on the guest booking page (ADR-024); `MANUAL` covers anything the front desk creates; `AGODA` and `BOOKING_COM` mark bookings ingested via OTA Channel Integration (§4.15, ADR-027).
 
 ## 3. Resource shapes
 
@@ -109,6 +115,7 @@ interface Reservation {
   totalAmount: string; // Decimal string
   status: ReservationStatus;
   source: ReservationSource;
+  externalBookingId: string | null; // Populated for OTA bookings (ADR-027); null otherwise
   notes: string | null;
   checkinAt: string | null;
   checkoutAt: string | null;
@@ -555,6 +562,56 @@ Accounting records payments against reservations and issues receipt numbers. Pay
 - Required date, else `400`. Ledger rows: non-cancelled reservations with `checkIn <= date < checkOut` (stay range `[checkIn, checkOut)`), statuses `CONFIRMED`, `CHECKED_IN`, `CHECKED_OUT`.
 - Row: `{ reservationId, reservationCode, guestName, roomNumber, roomTypeCode, checkIn, checkOut, checkinAt, nights, totalAmount, paidAmount, balance, status: 'PAID'|'UNPAID', lastPaymentId, receiptIssued, receiptNo }`; `balance = max(0, totalAmount − paidAmount)` computed exactly (no floats); ordered by `checkIn` asc, id asc. Response `{ data: rows }`.
 
+### 4.15 OTA Channel Integration (Agoda & Booking.com — ADR-027)
+
+Future-ready channel adapter endpoints for Agoda (`AGODA`) and Booking.com (`BOOKING_COM`). Channel API keys and webhook secrets live strictly in server environment variables (`AGODA_API_KEY`, `AGODA_WEBHOOK_SECRET`, `BOOKING_COM_API_KEY`, `BOOKING_COM_WEBHOOK_SECRET`), are never persisted in the database, and are never returned in API responses or logs.
+
+Channel codes accepted by `:code` are `"AGODA"` and `"BOOKING_COM"`. Any unknown `:code` returns `404 CHANNEL_NOT_FOUND`.
+
+#### `GET /api/ota/channels`
+- Returns the channel cards for `AGODA` and `BOOKING_COM` in `{ data: OtaChannelCard[] }`.
+- Each card includes:
+  - `code`: `"AGODA" | "BOOKING_COM"`
+  - `apiKeyConfigured`: `boolean` (derived from env; never exposes secret values)
+  - `webhookSecretConfigured`: `boolean` (derived from env; never exposes secret values)
+  - `mode`: `"LIVE_READY" | "SANDBOX_SIMULATION"` (`"LIVE_READY"` when API key is configured, `"SANDBOX_SIMULATION"` otherwise)
+  - `enabled`: `boolean`
+  - `propertyId`: `string | null`
+  - `roomMappings`: `Array<{ roomTypeId: number; externalRoomTypeId: string; externalRatePlanId: string | null }>`
+  - `reservationCount`: `number` (count of reservations with `source === code`)
+  - `lastSyncAt`: `string | null` (ISO 8601)
+  - `lastSyncStatus`: `string | null`
+
+#### `PATCH /api/ota/channels/:code`
+- Updates non-secret channel configuration and room-type mappings.
+- Body: `{ enabled?: boolean, propertyId?: string | null, roomMappings?: Array<{ roomTypeId: number, externalRoomTypeId: string, externalRatePlanId?: string | null }> }`.
+- Returns `200` with the updated channel card. Unknown `:code` → `404 CHANNEL_NOT_FOUND`; invalid payload → `400 VALIDATION_ERROR`.
+
+#### `GET /api/ota/channels/:code/availability?from=YYYY-MM-DD&to=YYYY-MM-DD`
+- Returns per-room-type sellable room counts across the calendar date range `[from, to)` for outbound channel sync (respecting active/operational rooms and non-cancelled overlapping reservations).
+- Missing/invalid dates or `from >= to` → `400 INVALID_DATE_RANGE` / `400 VALIDATION_ERROR`; unknown `:code` → `404 CHANNEL_NOT_FOUND`.
+
+#### `POST /api/ota/channels/:code/sync`
+- Triggers an outbound availability sync via the channel's `OtaChannelAdapter`.
+- Runs in `SIMULATED` mode when the channel's API key is not configured, and `LIVE` mode when configured.
+- Logs an `OUTBOUND_AVAILABILITY` entry in `ota_sync_logs` and updates `lastSyncAt` / `lastSyncStatus` on the channel record.
+- Unknown `:code` → `404 CHANNEL_NOT_FOUND`.
+
+#### `POST /api/ota/channels/:code/webhook`
+- Idempotent inbound webhook for OTA reservation events: `event: "BOOKING_CREATED" | "BOOKING_CANCELLED"`.
+- When the channel's webhook secret env var is configured, verifies the HMAC-SHA256 `x-ota-signature` header; missing or invalid signature returns `401 INVALID_WEBHOOK_SIGNATURE`.
+- Deduplicates `BOOKING_CREATED` by `(source, externalBookingId)`: if a reservation already exists for that pair, returns `200 { data: { deduplicated: true, reservation } }` without creating a duplicate.
+- Uses the same PostgreSQL Exclusion Constraint (`23P01`) as front-desk and direct bookings to prevent cross-channel overbooking; a conflict returns `409 RESERVATION_CONFLICT` and logs a `CONFLICT` entry in `ota_sync_logs`.
+- Unknown `:code` → `404 CHANNEL_NOT_FOUND`.
+
+#### `GET /api/ota/logs?channel=AGODA|BOOKING_COM&limit=50`
+- Returns recent sanitized sync audit logs (`ota_sync_logs`) ordered newest first, with no secrets or raw credentials.
+- Optional `channel` filter (`"AGODA" | "BOOKING_COM"`) and `limit` (default `50`).
+
+#### `GET /api/ota/ical/:roomId.ics`
+- Returns a standard RFC 5545 `text/calendar; charset=utf-8` feed containing all non-cancelled reservations for `:roomId`, usable directly in Agoda / Booking.com Extranet iCal calendar sync.
+- Unknown room → `404 ROOM_NOT_FOUND`.
+
 ## 5. Contract change procedure
 
 1. Agent discovers a missing field or endpoint.
@@ -576,3 +633,4 @@ No agent may silently invent endpoint names or payload fields.
 | r5 | 2026-12-04 | Added §4.14 Payments & Accounting endpoints: `GET/POST /api/payments`, `PATCH /api/payments/:id/receipt`, `GET /api/accounting/summary`, `GET /api/accounting/due`; new error code `RECEIPT_NUMBER_CONFLICT` | User-requested accountant workflow (receipts + collections, PRODUCT.md story 7); see ADR-021. |
 | r6 | 2026-12-04 | §4.14: `POST /api/payments` now accepts `CONFIRMED` reservations (deposit paid at booking time); `PENDING` stays non-payable (`409 INVALID_STATUS_TRANSITION`) | User-requested 3-step booking wizard (Stay → Guest → Payment); see ADR-022. |
 | r7 | 2026-12-04 | §2 adds `DIRECT` to `ReservationSource`; §4.7 accepts an optional `source` (`MANUAL` default, `DIRECT` for the guest booking page, `EXCEL_IMPORT` rejected) | Direct-booking P3.2 guest hold needs its own source to be measurable; additive change for admin clients, see ADR-024. |
+| r9 | 2026-12-05 | §2 adds `AGODA` and `BOOKING_COM` to `ReservationSource`; §3 adds nullable `externalBookingId` to `Reservation`; §4.15 adds OTA Channel Integration endpoints (`/api/ota/channels`, `/api/ota/channels/:code`, `/api/ota/channels/:code/availability`, `/api/ota/channels/:code/sync`, `/api/ota/channels/:code/webhook`, `/api/ota/logs`, `/api/ota/ical/:roomId.ics`) and error codes `CHANNEL_NOT_FOUND`, `INVALID_WEBHOOK_SIGNATURE` | Future-ready Agoda & Booking.com OTA channel integration with env-only credentials, webhook idempotency, shared Exclusion Constraint overbooking protection, and RFC 5545 iCal export (ADR-027); additive change, contract version stays `v1`. |
