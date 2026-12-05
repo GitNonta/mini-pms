@@ -157,3 +157,11 @@
 - **ไฟล์:** `CreateReservationWizard.tsx` (+35/−2), `CreateReservationWizard.test.tsx` (+37/−2, +1 เคส: PATCH ใบเสร็จถูกเรียกหลังชำระ → พรีวิวเด้ง → ปิดใบเสร็จแล้ว wizard ปิดตาม); ไม่แตะ backend/contract (ใช้ PATCH เดิมที่มีอยู่แล้ว)
 - **Checks (Lead รันเอง):** `tsc -b` exit 0, vitest **20 ไฟล์/178 เทสต์** ผ่าน (+1), lint exit 0, build exit 0
 - **หมายเหตุ:** ยอดคงเหลือในใบเสร็จแสดง 0 สำหรับการจองใหม่ที่ชำระเต็ม (ยังไม่มี due row ของวันนั้นในหน้า wizard) — ถ้าต้องการยอดคงเหลือจริงต้องเรียก `GET /api/accounting/due` เพิ่ม (ยังไม่จำเป็นสำหรับ flow มัดจำ/ชำระเต็มตอนจอง)
+
+### เก็บกวาดเอกสารซ้ำซ้อน (doc cleanup) — 2026-12-05
+- **สถานะ:** `REVIEW` — branch `docs/doc-cleanup` รอ Lead merge (ปิดงานค้างข้อ 3 "เก็บกวาดเอกสาร" ใน backlog บางส่วน)
+- **บริบท:** ผู้ใช้ขอให้ลบไฟล์ `.md` ที่ไม่จำเป็น เหลือเฉพาะที่รีโพต้องใช้จริง ตรวจ reference graph ทั้งรีโพแล้วพบ 4 ไฟล์ที่ไม่มีใครใช้หรือเป็นสำเนาเก่า
+- **ลบ (git rm):** `PRODUCT_REFERENCE.md` (สำเนา `PRODUCT.md` เก่ากว่า 203 บรรทัด), `MINI_PMS_SKILL.md` (สำเนา `.agents/skills/mini-pms-team/SKILL.md`), `AGENT_KIT_README.md` (คู่มือติดตั้งคิตรอบเดียว ไม่มีผู้เรียกใช้), `SUBAGENT_TASKS.md` (role prompt ซ้ำ ถูกอ้างถึงจาก `AGENT_KIT_README.md` ที่ลบไปพร้อมกัน)
+- **ไม่แตะ:** `PRODUCT.md`, `API_CONTRACT.md`, `DECISIONS.md`, `AGENTS.md`, `AGENT_ORCHESTRATOR.md`, role files 4 ไฟล์, `BRIEF.md`, `ROADMAP_AND_DB_DESIGN.md`, `DIRECT_BOOKING_SPEC.md`, `AUDIT_REPORT.md`, `README.md`, `WORKLOG.md`, `.agents/skills/**`, `.agent-reports/**` (ทั้งหมดยังถูกอ้างถึงหรือเป็นสัญญา/ความจำของรีโพ)
+- **ไฟล์ที่แก้:** `AUDIT_REPORT.md` เพิ่มบันทึกการลบ 1 ประโยคใน §5 (ไม่แก้เนื้อหาเดิม); `WORKLOG.md` เพิ่มบันทึกนี้
+- **Checks (Lead รันเอง):** สแกนทั้งรีโพ (ยกเว้น `node_modules/.git/dist/.agent_tmp/.tmp-e2e`) หาชื่อ 4 ไฟล์ที่ลบ → ไม่พบอ้างอิงตกค้าง (เหลือเฉพาะบรรทัดประวัติใน `AUDIT_REPORT.md` §5); ไม่มี markdown link เสีย; เป็น docs-only ไม่ต้องรัน build/test; `git diff --stat` = 5 ไฟล์ลบ/แก้ (+1/−549) บวกบันทึกใน `WORKLOG.md`

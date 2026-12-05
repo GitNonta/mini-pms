@@ -51,7 +51,7 @@
 
 ## 5. สิ่งที่ตั้งใจไม่แก้
 
-- `PRODUCT_REFERENCE.md` และ `MINI_PMS_SKILL.md` เป็นสำเนาเหมือนเดิมของ `PRODUCT.md` และ `.agents/skills/mini-pms-team/SKILL.md` (ก่อนแก้) เก็บไว้ไม่แตะ แต่ `PRODUCT_REFERENCE.md` **ไม่ตรงกับ `PRODUCT.md` ใหม่แล้ว** ควรลบหรือถือเป็น baseline เดิมเท่านั้น
+- `PRODUCT_REFERENCE.md` และ `MINI_PMS_SKILL.md` เป็นสำเนาเหมือนเดิมของ `PRODUCT.md` และ `.agents/skills/mini-pms-team/SKILL.md` (ก่อนแก้) เก็บไว้ไม่แตะ แต่ `PRODUCT_REFERENCE.md` **ไม่ตรงกับ `PRODUCT.md` ใหม่แล้ว** ควรลบหรือถือเป็น baseline เดิมเท่านั้น ต่อมาในวันที่ 2026-12-05 สำเนาทั้งสอง พร้อม `AGENT_KIT_README.md` และ `SUBAGENT_TASKS.md` ถูกลบออกเพราะซ้ำซ้อน (เวอร์ชันที่ใช้จริงคือ `PRODUCT.md` และ `.agents/skills/mini-pms-team/SKILL.md`)
 - ADR-001 ถึง ADR-007 ไม่แก้เนื้อหา
 - ไม่เปลี่ยนเทคโนโลยีหลัก (React + Vite + Express + Prisma + PostgreSQL)
 
