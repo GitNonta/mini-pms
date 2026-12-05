@@ -52,6 +52,7 @@ export type ReservationWithRelations = {
   totalAmount: unknown;
   status: string;
   source: string;
+  externalBookingId?: string | null;
   notes: string | null;
   checkinAt: Date | null;
   checkoutAt: Date | null;
@@ -88,6 +89,7 @@ export function toReservation(reservation: ReservationWithRelations) {
     totalAmount: money(reservation.totalAmount),
     status: reservation.status,
     source: reservation.source,
+    externalBookingId: reservation.externalBookingId ?? null,
     notes: reservation.notes,
     holdExpiresAt: reservation.holdExpiresAt ? reservation.holdExpiresAt.toISOString() : null,
     checkinAt: reservation.checkinAt ? reservation.checkinAt.toISOString() : null,
