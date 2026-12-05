@@ -26,6 +26,7 @@ export type CreateReservationInput = {
   notes?: string | null;
   status?: string;
   source?: string;
+  externalBookingId?: string | null;
   importBatchId?: number | null;
 };
 
@@ -151,6 +152,7 @@ export async function createReservation(
         status: input.status ?? "CONFIRMED",
         holdExpiresAt: holdExpiryFor(input.status ?? "CONFIRMED"),
         source: input.source ?? "MANUAL",
+        externalBookingId: input.externalBookingId ?? null,
         notes: input.notes ?? null,
         importBatchId: input.importBatchId ?? null,
       },

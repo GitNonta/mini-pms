@@ -6,6 +6,7 @@ import DashboardPage from './features/dashboard/DashboardPage'
 import BookingSearchPage from './features/direct-booking/BookingSearchPage'
 import HousekeepingPage from './features/housekeeping/HousekeepingPage'
 import MatrixPage from './features/matrix/MatrixPage'
+import OtaChannelsPage from './features/ota/OtaChannelsPage'
 import ReportsPage from './features/reports/ReportsPage'
 import TodayPage from './features/today/TodayPage'
 import Placeholder from './pages/Placeholder'
@@ -29,6 +30,7 @@ export default function App({ queryClient = defaultClient }: { queryClient?: Que
           <Route path="housekeeping" element={<HousekeepingPage />} />
           <Route path="accounting" element={<AccountingPage />} />
           <Route path="reports" element={<ReportsPage />} />
+          <Route path="channels" element={<OtaChannelsPage />} />
           <Route path="*" element={<Placeholder title="ไม่พบหน้านี้" />} />
         </Route>
       </Routes>

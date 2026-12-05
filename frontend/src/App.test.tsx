@@ -46,6 +46,13 @@ describe('App shell', () => {
     expect(screen.getByRole('link', { name: 'รายงานรายเดือน' })).toHaveAttribute('aria-current', 'page')
   })
 
+  it('navigates to the OTA channels page from the sidebar link', async () => {
+    renderAt('/')
+    await userEvent.click(screen.getByRole('link', { name: 'ช่องทาง OTA' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'ช่องทาง OTA (Agoda / Booking.com)' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'ช่องทาง OTA' })).toHaveAttribute('aria-current', 'page')
+  })
+
   it('shows a not-found page for unknown routes', () => {
     renderAt('/nope')
     expect(screen.getByRole('heading', { level: 1, name: 'ไม่พบหน้านี้' })).toBeInTheDocument()

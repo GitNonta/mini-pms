@@ -11,6 +11,11 @@ const ROOM_TYPES = [
   { code: "SUITE", name: "Suite", basePrice: "3500.00", from: 301, to: 302 },
 ] as const;
 
+const OTA_CHANNELS = [
+  { code: "AGODA", name: "Agoda" },
+  { code: "BOOKING_COM", name: "Booking.com" },
+] as const;
+
 async function main() {
   for (const type of ROOM_TYPES) {
     const roomType = await prisma.roomType.upsert({
@@ -40,6 +45,15 @@ async function main() {
 
   console.log(`Seeded ${rooms.length} rooms:`, byType);
   if (rooms.length !== 30) throw new Error(`Expected 30 rooms, found ${rooms.length}`);
+
+  for (const channel of OTA_CHANNELS) {
+    await prisma.otaChannel.upsert({
+      where: { code: channel.code },
+      update: { name: channel.name },
+      create: { code: channel.code, name: channel.name },
+    });
+  }
+  console.log(`Seeded ${OTA_CHANNELS.length} OTA channels:`, OTA_CHANNELS.map((c) => c.code));
 }
 
 main()

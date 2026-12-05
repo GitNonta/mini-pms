@@ -7,6 +7,9 @@ import type {
   DueRow,
   HousekeepingRoom,
   MonthlyReport,
+  OtaChannel,
+  OtaChannelCode,
+  OtaSyncLog,
   PageMeta,
   Payment,
   ReportMode,
@@ -51,6 +54,8 @@ export const queryKeys = {
   rooms: ['rooms'] as const,
   reservations: (query: ReservationQuery) => ['reservations', query] as const,
   monthlyReport: (month: string, mode: ReportMode) => ['monthlyReport', month, mode] as const,
+  otaChannels: ['ota', 'channels'] as const,
+  otaLogs: (channel?: OtaChannelCode) => ['ota', 'logs', channel ?? 'ALL'] as const,
 }
 
 export function useRooms() {
@@ -126,4 +131,19 @@ export function useAccountingDue(date: string) {
 
 export function usePayments(query: PaymentsQuery) {
   return useQuery({ queryKey: accountingKeys.payments(query), queryFn: () => fetchPayments(query) })
+}
+
+// ช่องทาง OTA (API_CONTRACT 4.15)
+export function useOtaChannels() {
+  return useQuery({
+    queryKey: queryKeys.otaChannels,
+    queryFn: async () => (await api.get<DataResponse<OtaChannel[]>>('/ota/channels')).data,
+  })
+}
+
+export function useOtaSyncLogs(channel?: OtaChannelCode) {
+  return useQuery({
+    queryKey: queryKeys.otaLogs(channel),
+    queryFn: async () => (await api.get<DataResponse<OtaSyncLog[]>>('/ota/logs', { channel, limit: 50 })).data,
+  })
 }

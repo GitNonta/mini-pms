@@ -54,6 +54,11 @@ const SEED_ROOM_TYPES = [
   { code: "SUITE", name: "Suite", basePrice: "3500.00", from: 301, to: 302 },
 ] as const;
 
+const SEED_OTA_CHANNELS = [
+  { code: "AGODA", name: "Agoda", enabled: false },
+  { code: "BOOKING_COM", name: "Booking.com", enabled: false },
+] as const;
+
 function resolveAndAssertTestDatabaseUrl(): string {
   const rawUrl =
     process.env.TEST_DATABASE_URL?.trim() || process.env.DATABASE_URL?.trim();
@@ -124,7 +129,7 @@ export async function resetAndSeed(): Promise<void> {
   await assertActiveDatabaseIsTest(prisma);
 
   await prisma.$executeRawUnsafe(
-    "TRUNCATE TABLE import_batch_rows, reservations, import_batches, housekeeping_logs, guests, rooms, room_types, payments, receipt_counters RESTART IDENTITY CASCADE",
+    "TRUNCATE TABLE ota_sync_logs, ota_room_mappings, ota_channels, import_batch_rows, reservations, import_batches, housekeeping_logs, guests, rooms, room_types, payments, receipt_counters RESTART IDENTITY CASCADE",
   );
 
   for (const type of SEED_ROOM_TYPES) {
@@ -156,6 +161,14 @@ export async function resetAndSeed(): Promise<void> {
 
     await prisma.room.createMany({ data: rooms });
   }
+
+  await prisma.otaChannel.createMany({
+    data: SEED_OTA_CHANNELS.map((channel) => ({
+      code: channel.code,
+      name: channel.name,
+      enabled: channel.enabled,
+    })),
+  });
 }
 
 function buildUrl(baseUrl: string, path: string): string {

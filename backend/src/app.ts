@@ -5,6 +5,7 @@ import { expirePendingHolds } from "./reservations";
 import { accountingRoutes } from "./routes/accounting";
 import { housekeepingRoutes } from "./routes/housekeeping";
 import { importRoutes } from "./routes/imports";
+import { otaRoutes } from "./routes/ota";
 import { paymentRoutes } from "./routes/payments";
 import { reportRoutes } from "./routes/reports";
 import { reservationRoutes } from "./routes/reservations";
@@ -13,7 +14,14 @@ import { roomRoutes } from "./routes/rooms";
 
 export const app = express();
 
-app.use(express.json({ limit: "100kb" }));
+app.use(
+  express.json({
+    limit: "100kb",
+    verify: (req, _res, buf) => {
+      (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
+    },
+  }),
+);
 app.use(requestId);
 
 // คืนห้องที่ถือไว้ครบ 15 นาทีแล้วแต่ยังไม่ยืนยัน ก่อนประมวลผลคำขอใด ๆ เพื่อให้ทุกคำขอเห็นข้อมูลจริง (ADR-020)
@@ -33,6 +41,7 @@ app.use("/api/imports", importRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/accounting", accountingRoutes);
 app.use("/api/reports", reportRoutes);
+app.use("/api/ota", otaRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
