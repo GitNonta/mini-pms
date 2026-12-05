@@ -10,6 +10,7 @@ import { describeError } from '../../lib/errors'
 import { formatTHB, multiplyDecimal } from '../../lib/money'
 import { emptyValues, toPayload, validate, type FormErrors, type FormValues } from '../../lib/reservationForm'
 import DateRangeField from '../../components/DateRangeField'
+import { roomPhotos } from '../direct-booking/RoomPhotoStrip'
 import ReservationForm from './ReservationForm'
 import RoomTypeList from './RoomTypeList'
 
@@ -25,14 +26,16 @@ const METHOD_LABEL: Record<PaymentMethod, string> = { CASH: 'เงินสด'
 
 const DEPOSIT_HINT = 'ชำระเงินทันทีหลังสร้างการจอง (ยอดตามที่กรอก)' as const
 
+const GUEST_DEPOSIT_HINT = 'ชำระเงินเพื่อยืนยันการจองของคุณทันที (ยอดตามที่กรอก)' as const
+
 interface Props {
   onClose: () => void
   onSaved: (message: string) => void
   /** เติมห้อง+วันที่ไว้ก่อน (เช่น คลิกช่องว่างในตาราง) — roomId ต้องเป็นห้องจริงจาก GET /api/rooms */
   seed?: { roomId: number; checkIn: string; checkOut: string }
   /**
-   * โหมดหน้าจองตรงฝั่งแขก (P3.2/ADR-025): ตัดขั้นชำระเงิน สร้างการจอง PENDING + DIRECT เท่านั้น
-   * (ยอดรวมยังโชว์เพื่อแจ้งแขก พร้อมข้อผูกพันชำระภายใน 15 นาที) และรายงานผลผ่าน onGuestHold แทนข้อความพนักงาน
+   * โหมดหน้าจองตรงฝั่งแขก (ADR-024/ADR-025): “จอง” ไปขั้นชำระเงิน แล้วสร้างการจอง PENDING + DIRECT
+   * และยืนยัน-รับชำระพร้อมกันผ่าน confirm-and-pay (ข้อผูกพันชำระภายใน 15 นาที) รายงานผลผ่าน onHold แทนข้อความพนักงาน
    */
   guest?: { onHold: (reservation: Reservation) => void; cancel: () => void }
 }
@@ -149,6 +152,7 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
   const [errors, setErrors] = useState<FormErrors>({})
   const [guestTouched, setGuestTouched] = useState(false)
   const [confirmPending, setConfirmPending] = useState(false)
+  const [bookingSource, setBookingSource] = useState<'MANUAL' | 'WALK_IN'>('MANUAL')
   const [serverError, setServerError] = useState<unknown>(null)
   const [created, setCreated] = useState<Reservation | null>(null)
   const [amount, setAmount] = useState('')
@@ -167,6 +171,8 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
 
   const nights = isValidDate(stay.checkIn) && isValidDate(stay.checkOut) ? nightsBetween(stay.checkIn, stay.checkOut) : 0
   const selectedRoom = stay.roomId != null ? available.data?.find((r) => r.id === stay.roomId) : undefined
+  const selectedRoomDetail = stay.roomId != null ? (rooms.data ?? []).find((r) => r.id === stay.roomId) : undefined
+  const selectedPhoto = selectedRoomDetail ? roomPhotos(selectedRoomDetail.roomType.code)[0] : null
   const perNight = selectedRoom ? multiplyDecimal(selectedRoom.basePrice, 1) : null
   const total = selectedRoom && nights > 0 ? multiplyDecimal(selectedRoom.basePrice, nights) : null
 
@@ -236,11 +242,16 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
       // โหมดแขก: P3.2 บังคับถือห้อง PENDING + เครื่องหมายที่มา DIRECT เสมอ (ไม่มีตัวเลือกยืนยัน/รับชำระ)
       const payload = guest
         ? { ...toPayload(buildFormValues()), status: 'PENDING' as const, source: 'DIRECT' as const }
-        : { ...toPayload(buildFormValues()), status: confirmPending ? ('PENDING' as const) : ('CONFIRMED' as const) }
+        : {
+            ...toPayload(buildFormValues()),
+            status: confirmPending ? ('PENDING' as const) : ('CONFIRMED' as const),
+            ...(bookingSource === 'WALK_IN' ? { source: 'WALK_IN' as const } : {}),
+          }
       create.mutate(payload, { onSuccess: resolve, onError: reject })
     })
 
-  const holdForGuest = async () => {
+  // โหมดแขก: ขั้นตอนเดียวต่อคลิก — ปุ่ม “จอง” ไปหน้าชำระเงินก่อน สร้างการจองยังไม่เกิดขึ้นตรงนี้
+  const goToGuestPayment = () => {
     setServerError(null)
     const found = validateForSubmit(buildFormValues())
     setErrors(found)
@@ -248,13 +259,51 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
       setStep('guest')
       return
     }
+    setStep('payment')
+  }
+
+  // โหมดแขก: สร้างการจอง PENDING + DIRECT (ADR-024) แล้วยืนยัน-รับชำระพร้อมกันผ่าน confirm-and-pay (§4.14)
+  const payForGuest = async () => {
+    setServerError(null)
+    setPayProblem(null)
+    const found = validateForSubmit(buildFormValues())
+    setErrors(found)
+    if (Object.keys(found).length > 0) {
+      setStep('guest')
+      return
+    }
+    const parsed = /^\d+(\.\d{1,2})?$/.exec(effectiveAmount.trim())
+    if (!parsed || Number(effectiveAmount) <= 0) {
+      setPayProblem('กรอกยอดชำระเป็นจำนวนเงินมากกว่า 0')
+      return
+    }
+    const normalized = parsed[0].includes('.')
+      ? `${parsed[0].split('.')[0]}.${parsed[0].split('.')[1].padEnd(2, '0')}`
+      : `${parsed[0]}.00`
+    let r: Reservation | null = null
     try {
-      const r = await createReservation()
-      guest?.onHold(r)
+      r = await createReservation()
+      const confirmed = (
+        await api.post<DataResponse<{ reservation: Reservation; payment: Payment }>>(`/reservations/${r.id}/confirm-and-pay`, {
+          amount: normalized,
+          method,
+        })
+      ).data
+      let receiptPayment = confirmed.payment
+      // ออกใบเสร็จแบบ best-effort เหมือนหน้าเคาน์เตอร์ (PATCH เป็น idempotent): ออกไม่สำเร็จ = ปิดปกติ ออกใบเสร็จภายหลังได้จากหน้าบัญชี
+      try {
+        receiptPayment = (await api.patch<DataResponse<Payment>>(`/payments/${confirmed.payment.id}/receipt`, {})).data
+      } catch {
+        receiptPayment = confirmed.payment
+      }
+      // เก็บใบเสร็จนอกต้นไม้ wizard (ผ่าน context) ก่อนปิด — wizard ถูกถอดทันทีที่ปิด ใบเสร็จที่ mount ข้างในจึงยังแสดงได้
+      saveReceipt({ payment: receiptPayment, due: null })
+      guest?.onHold(confirmed.reservation)
       dialogRef.current?.close()
     } catch (err) {
       setServerError(err)
       setStep('guest')
+      if (r) setCreated(r) // การจองถูกสร้างแล้ว ห้ามลบ: ชำระล้มเหลวให้ปิดโดยการจองยังอยู่ (closeAfterProblem)
     }
   }
 
@@ -376,9 +425,12 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
           e.preventDefault()
           if (step === 'stay' && canNext) setStep('guest')
           else if (step === 'guest') {
-            if (guest) void holdForGuest()
+            if (guest) goToGuestPayment()
             else setStep('payment')
-          } else if (step === 'payment') void payNow()
+          } else if (step === 'payment') {
+            if (guest) void payForGuest()
+            else void payNow()
+          }
         }}
         noValidate
         className="relative flex max-h-[calc(100dvh_-_2rem_-_2px)] flex-col"
@@ -482,6 +534,54 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
 
             {step === 'guest' && (
               <div className="space-y-3">
+                {selectedRoomDetail && selectedPhoto && (
+                  <div className="flex items-center gap-3 rounded-lg border border-line bg-sheet p-3">
+                    <img
+                      src={selectedPhoto.src}
+                      alt={selectedPhoto.alt}
+                      className="h-16 w-24 shrink-0 rounded-md border border-line object-cover"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[14px] font-semibold text-ink">
+                        {selectedRoomDetail.roomType.name} · ห้อง {selectedRoomDetail.roomNumber}
+                      </p>
+                      <p className="text-[12px] text-ink-mute">
+                        {stay.checkIn && stay.checkOut ? `${formatDate(stay.checkIn)} – ${formatDate(stay.checkOut)} (${nights} คืน)` : '-'}
+                      </p>
+                      {total && <p className="mt-0.5 text-[13px] font-semibold tabular-nums text-brand-dark">{formatTHB(total)}</p>}
+                    </div>
+                  </div>
+                )}
+                {!guest && (
+                  <div className="space-y-1">
+                    <p className="text-[12.5px] font-medium text-ink-soft">ช่องทางการจอง</p>
+                    <div role="group" aria-label="ช่องทางการจอง" className="grid grid-cols-2 gap-2">
+                      {(
+                        [
+                          { value: 'MANUAL', label: 'จองผ่าน รร. (เคาน์เตอร์)' },
+                          { value: 'WALK_IN', label: 'วอล์กอิน (Walk-in)' },
+                        ] as const
+                      ).map((opt) => {
+                        const active = bookingSource === opt.value
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setBookingSource(opt.value)}
+                            className={`rounded-md border px-3 py-2 text-[13px] font-medium transition-colors ${
+                              active
+                                ? 'border-brand bg-brand-soft text-brand-dark'
+                                : 'border-line bg-surface text-ink-soft hover:border-line-strong hover:text-ink'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
                 <ReservationForm
                   values={buildFormValues()}
                   errors={errors}
@@ -497,9 +597,10 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
                     ข้อมูลไม่ครบถ้วน กรุณาแก้ไขช่องที่มีข้อความสีแดง
                   </p>
                 )}
+                {/* โหมดแขก: ปุ่ม "จอง" ไม่สร้างการจองทันที แต่ไปขั้นชำระเงินก่อน (ชำระภายใน 15 นาทีตาม ADR-025) */}
                 {guest && (
                   <p className="text-[12px] text-ink-mute">
-                    กด “จอง” เพื่อล็อกห้องนี้ให้คุณ แล้วชำระเงินภายใน 15 นาที มิฉะนั้นระบบจะยกเลิกการจองและคืนห้องโดยอัตโนมัติ
+                    กด “จอง” เพื่อไปขั้นชำระเงิน การจองจะถูกยืนยันเมื่อชำระเงินเรียบร้อย
                   </p>
                 )}
               </div>
@@ -507,20 +608,29 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
 
             {step === 'payment' && (
               <div className="space-y-3">
-                <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 rounded-lg border border-line bg-sheet p-3.5 text-[13px]">
-                  <dt className="text-ink-mute">ห้อง</dt>
-                  <dd>
-                    {selectedRoom ? `ห้อง ${selectedRoom.roomNumber}` : '-'} · {guestCount} ผู้เข้าพัก
-                  </dd>
-                  <dt className="text-ink-mute">เข้าพัก</dt>
-                  <dd>
-                    {stay.checkIn && stay.checkOut ? `${formatDate(stay.checkIn)} – ${formatDate(stay.checkOut)} (${nights} คืน)` : '-'}
-                  </dd>
-                  <dt className="text-ink-mute">ราคาต่อคืน</dt>
-                  <dd>{perNight ? formatTHB(perNight) : '-'}</dd>
-                  <dt className="text-ink-mute">ยอดรวม</dt>
-                  <dd className="text-[15px] font-bold text-brand-dark tabular-nums">{total ? formatTHB(total) : '-'}</dd>
-                </dl>
+                <div className="flex items-start gap-3.5 rounded-lg border border-line bg-sheet p-3.5">
+                  {selectedPhoto && (
+                    <img
+                      src={selectedPhoto.src}
+                      alt={selectedPhoto.alt}
+                      className="h-16 w-24 shrink-0 rounded-md border border-line object-cover"
+                    />
+                  )}
+                  <dl className="grid min-w-0 flex-1 grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 text-[13px]">
+                    <dt className="text-ink-mute">ห้อง</dt>
+                    <dd>
+                      {selectedRoom ? `ห้อง ${selectedRoom.roomNumber}` : '-'} · {guestCount} ผู้เข้าพัก
+                    </dd>
+                    <dt className="text-ink-mute">เข้าพัก</dt>
+                    <dd>
+                      {stay.checkIn && stay.checkOut ? `${formatDate(stay.checkIn)} – ${formatDate(stay.checkOut)} (${nights} คืน)` : '-'}
+                    </dd>
+                    <dt className="text-ink-mute">ราคาต่อคืน</dt>
+                    <dd>{perNight ? formatTHB(perNight) : '-'}</dd>
+                    <dt className="text-ink-mute">ยอดรวม</dt>
+                    <dd className="text-[15px] font-bold text-brand-dark tabular-nums">{total ? formatTHB(total) : '-'}</dd>
+                  </dl>
+                </div>
 
                 <div>
                   <label htmlFor="cw-amount" className="block text-[12.5px] font-medium text-ink-soft">
@@ -557,7 +667,7 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
                   </div>
                 </fieldset>
 
-                <p className="text-[11px] text-ink-mute">{DEPOSIT_HINT}</p>
+                <p className="text-[11px] text-ink-mute">{guest ? GUEST_DEPOSIT_HINT : DEPOSIT_HINT}</p>
 
                 {payProblem && (
                   <div role="alert" className="rounded-lg border border-warn/30 bg-warn-soft p-3.5 text-sm">
@@ -607,7 +717,7 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
                   ย้อนกลับ
                 </button>
                 {guest ? (
-                  <button type="button" disabled={busy} onClick={() => void holdForGuest()} className="btn btn-primary">
+                  <button type="button" disabled={busy} onClick={goToGuestPayment} className="btn btn-primary">
                     {busy ? 'กำลังจอง…' : 'จอง'}
                   </button>
                 ) : (
@@ -632,12 +742,21 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
                 <button type="button" disabled={busy} onClick={() => setStep('guest')} className="btn btn-quiet">
                   ย้อนกลับ
                 </button>
-                <button type="button" disabled={busy} onClick={saveWithoutPayment} className="btn btn-quiet">
-                  เก็บเงินภายหลัง
-                </button>
-                <button type="button" disabled={busy} onClick={payNow} className="btn btn-primary">
-                  {busy ? 'กำลังบันทึก…' : 'ชำระเงิน & สร้างการจอง'}
-                </button>
+                {/* โหมดแขก: การจองยังไม่ถูกสร้างจนกว่าจะชำระเงิน จึงไม่มีทางเลือก "เก็บเงินภายหลัง" (เฉพาะหน้าเคาน์เตอร์) */}
+                {!guest && (
+                  <button type="button" disabled={busy} onClick={saveWithoutPayment} className="btn btn-quiet">
+                    เก็บเงินภายหลัง
+                  </button>
+                )}
+                {guest ? (
+                  <button type="button" disabled={busy} onClick={() => void payForGuest()} className="btn btn-primary">
+                    {busy ? 'กำลังชำระเงิน…' : 'ชำระเงิน & ยืนยันการจอง'}
+                  </button>
+                ) : (
+                  <button type="button" disabled={busy} onClick={payNow} className="btn btn-primary">
+                    {busy ? 'กำลังบันทึก…' : 'ชำระเงิน & สร้างการจอง'}
+                  </button>
+                )}
               </>
             )}
           </div>

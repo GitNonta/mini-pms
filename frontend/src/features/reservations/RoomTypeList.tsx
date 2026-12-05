@@ -1,4 +1,5 @@
 import { formatTHB, multiplyDecimal } from '../../lib/money'
+import { roomPhotos } from '../direct-booking/RoomPhotoStrip'
 
 export interface RoomTypeGroupView {
   code: string
@@ -25,6 +26,7 @@ export default function RoomTypeList({ groups, nights, selectedRoomId, onSelectR
       {groups.map((group) => {
         const selected = selectedRoomId != null && group.rooms.some((r) => r.id === selectedRoomId)
         const lineTotal = nights > 0 ? multiplyDecimal(group.basePrice, nights) : null
+        const lead = roomPhotos(group.code)[0]
         return (
           <li key={group.code}>
             <div
@@ -38,14 +40,7 @@ export default function RoomTypeList({ groups, nights, selectedRoomId, onSelectR
                 aria-pressed={selected}
                 className="flex w-full items-center gap-3 p-2.5 text-left"
               >
-                <span
-                  aria-hidden="true"
-                  className={`grid size-14 shrink-0 place-items-center rounded-md border text-lg ${
-                    selected ? 'border-brand/30 bg-brand-soft text-brand-dark' : 'border-line bg-sheet text-ink-mute'
-                  }`}
-                >
-                  🛏
-                </span>
+                <img src={lead.src} alt={lead.alt} className="size-16 shrink-0 rounded-md border border-line object-cover" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px] font-semibold text-ink">{group.name}</span>
                   <span className="block text-[12px] text-ink-mute">

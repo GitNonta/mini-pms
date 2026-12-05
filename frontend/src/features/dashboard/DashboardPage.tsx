@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useReservations, useRooms } from '../../api/queries'
 import { useCreateBooking } from '../../components/CreateBooking'
+import ChannelMixCard from '../../components/ChannelMixCard'
 import PageHeader from '../../components/PageHeader'
 import { DashboardIcon, RefreshIcon, RoomsIcon } from '../../components/icons'
 import { EmptyState, ErrorState, LoadingState } from '../../components/states'
@@ -76,6 +77,23 @@ export default function DashboardPage() {
     return (
       <>
         <KpiCardsRow summary={summary} />
+
+        <ChannelMixCard
+          id="dashboard-channel-mix-heading"
+          title="สัดส่วนรายได้แยกตามช่องทาง"
+          subtitle={`${summary.monthly.monthLabel} · แสดงสัดส่วนรายได้ค่าห้องจากทุกช่องทางการจอง (ตัดแบ่งคืนข้ามเดือนอัตโนมัติ)`}
+          primaryColumnLabel="รายได้ในเดือนนี้"
+          totalAmount={summary.monthly.revenue}
+          emptyMessage="ยังไม่มีรายการจองในเดือนนี้"
+          items={summary.bySource.map((row) => ({
+            source: row.source,
+            count: row.reservationCount,
+            countLabel: 'รายการ',
+            primaryAmount: row.revenue,
+            sharePct: row.sharePct,
+            secondaryText: `${row.nightsSold.toLocaleString()} คืน`,
+          }))}
+        />
 
         <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-12">
           <HousekeepingReadinessCard summary={summary} />

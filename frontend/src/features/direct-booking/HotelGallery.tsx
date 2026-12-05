@@ -125,7 +125,7 @@ export default function HotelGallery({ heading, children }: { heading?: ReactNod
       </div>
 
       {children && (
-        <div className="absolute inset-x-3 top-1/2 z-10 -translate-y-1/2 rounded-card border border-white/25 bg-white/15 p-3 shadow-lift backdrop-blur-md sm:inset-x-5 lg:left-1/2 lg:w-[min(92%,46rem)] lg:-translate-x-1/2 lg:p-3.5">
+        <div className="absolute inset-x-3 top-1/2 z-10 -translate-y-1/2 rounded-card border border-white/25 bg-transparent p-3 backdrop-blur-[2px] sm:inset-x-5 sm:bg-white/15 sm:shadow-lift sm:backdrop-blur-md lg:left-1/2 lg:w-[min(92%,46rem)] lg:-translate-x-1/2 lg:p-3.5">
           {children}
         </div>
       )}
