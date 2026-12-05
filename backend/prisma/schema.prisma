@@ -19,11 +19,12 @@ datasource db {
 }
 
 model RoomType {
-  id        Int      @id @default(autoincrement())
-  code      String   @unique @db.VarChar(20)
-  name      String   @db.VarChar(50)
-  basePrice Decimal  @map("base_price") @db.Decimal(10, 2)
-  rooms     Room[]
+  id          Int              @id @default(autoincrement())
+  code        String           @unique @db.VarChar(20)
+  name        String           @db.VarChar(50)
+  basePrice   Decimal          @map("base_price") @db.Decimal(10, 2)
+  rooms       Room[]
+  otaMappings OtaRoomMapping[]
 
   @@map("room_types")
 }
@@ -71,6 +72,7 @@ model Reservation {
   totalAmount       Decimal  @map("total_amount") @db.Decimal(12, 2)
   status            String   @default("CONFIRMED") @db.VarChar(20)
   source            String   @default("MANUAL") @db.VarChar(20)
+  externalBookingId String?  @map("external_booking_id") @db.VarChar(100)
   notes             String?
   // การถือห้องชั่วคราว (PENDING) ต้องมีเวลาหมดอายุ; ระบบจะเปลี่ยนเป็น CANCELLED เมื่อหมดเวลา (ADR-020)
   holdExpiresAt     DateTime? @map("hold_expires_at") @db.Timestamptz(6)
@@ -85,6 +87,7 @@ model Reservation {
   importBatch ImportBatch?    @relation(fields: [importBatchId], references: [id])
   importRows  ImportBatchRow[]
   payments    Payment[]
+  otaSyncLogs OtaSyncLog[]
 
   @@index([roomId, checkIn, checkOut])
   @@index([checkIn])
@@ -168,4 +171,56 @@ model ImportBatchRow {
 
   @@unique([batchId, rowNumber])
   @@map("import_batch_rows")
+}
+
+// OTA channel integration (Agoda, Booking.com; ADR-027). CHECK constraints and
+// partial unique index on reservations(source, external_booking_id) live in the
+// hand-written ota_channels migration.
+model OtaChannel {
+  id             Int       @id @default(autoincrement())
+  code           String    @unique @db.VarChar(20)
+  name           String    @db.VarChar(50)
+  enabled        Boolean   @default(false)
+  propertyId     String?   @map("property_id") @db.VarChar(100)
+  lastSyncAt     DateTime? @map("last_sync_at") @db.Timestamptz(6)
+  lastSyncStatus String    @default("NEVER") @map("last_sync_status") @db.VarChar(20)
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  mappings OtaRoomMapping[]
+  syncLogs OtaSyncLog[]
+
+  @@map("ota_channels")
+}
+
+model OtaRoomMapping {
+  id                 Int     @id @default(autoincrement())
+  channelId          Int     @map("channel_id")
+  roomTypeId         Int     @map("room_type_id")
+  externalRoomTypeId String  @map("external_room_type_id") @db.VarChar(100)
+  externalRatePlanId String? @map("external_rate_plan_id") @db.VarChar(100)
+
+  channel  OtaChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  roomType RoomType   @relation(fields: [roomTypeId], references: [id], onDelete: Cascade)
+
+  @@unique([channelId, roomTypeId])
+  @@map("ota_room_mappings")
+}
+
+model OtaSyncLog {
+  id                Int      @id @default(autoincrement())
+  channelId         Int      @map("channel_id")
+  direction         String   @db.VarChar(30)
+  status            String   @db.VarChar(20)
+  externalBookingId String?  @map("external_booking_id") @db.VarChar(100)
+  reservationId     Int?     @map("reservation_id")
+  summary           String
+  errorCode         String?  @map("error_code") @db.VarChar(50)
+  payload           Json?    @db.JsonB
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  channel     OtaChannel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  reservation Reservation? @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+
+  @@index([channelId, createdAt(sort: Desc)])
+  @@map("ota_sync_logs")
 }
