@@ -3,7 +3,7 @@
 **Contract version:** `v1`  
 **Base path:** `/api`  
 **Status:** Lead-approved baseline for implementation  
-**Revision:** `r9` (2026-12-05 — §2/§3/§4.15 adds future-ready OTA Channel Integration for Agoda & Booking.com, ADR-027) — ดู Changelog ท้ายไฟล์ และ `DECISIONS.md`
+**Revision:** `r10` (2026-12-05 — §2/§4.7/§4.13/§4.14 adds `WALK_IN` source and `bySource` channel revenue attribution summaries, ADR-028) — ดู Changelog ท้ายไฟล์ และ `DECISIONS.md`
 
 ทุก Agent ต้องใช้ชื่อ Field, Route, Enum และ Error Code ตามเอกสารนี้ ห้ามเปลี่ยนชื่อเพื่อความสะดวกเฉพาะฝั่งตนเอง
 
@@ -60,13 +60,14 @@ type HousekeepingStatus = "DIRTY" | "CLEANING" | "CLEAN";
 type RoomOperationalStatus = "ACTIVE" | "OUT_OF_SERVICE";
 type ReservationSource =
   | "MANUAL"
-  | "EXCEL_IMPORT"
+  | "WALK_IN"
   | "DIRECT"
   | "AGODA"
-  | "BOOKING_COM";
+  | "BOOKING_COM"
+  | "EXCEL_IMPORT";
 ```
 
-`DIRECT` marks a booking started on the guest booking page (ADR-024); `MANUAL` covers anything the front desk creates; `AGODA` and `BOOKING_COM` mark bookings ingested via OTA Channel Integration (§4.15, ADR-027).
+`DIRECT` marks a booking started on the guest booking page (ADR-024); `MANUAL` covers phone/LINE/counter reservations created by the front desk; `WALK_IN` marks walk-in guests arriving at the property without a prior reservation (ADR-028); `AGODA` and `BOOKING_COM` mark bookings ingested via OTA Channel Integration (§4.15, ADR-027); `EXCEL_IMPORT` marks legacy reservations imported via CSV (§4.12).
 
 ## 3. Resource shapes
 
@@ -244,7 +245,7 @@ Rules:
 - Do not accept `nightlyRate`, `totalAmount`, or `nights` from client. `status` is accepted only as the literal `PENDING` or `CONFIRMED` (see below).
 - Server reads current room base price, snapshots it into `nightlyRate`, derives `nights`, and calculates `totalAmount`.
 - New reservations default to `CONFIRMED`, `source=MANUAL`.
-- `source` is optional on create and accepts only `MANUAL` or `DIRECT`; any other value returns `400 VALIDATION_ERROR`. `DIRECT` is what the guest booking page sends. `EXCEL_IMPORT` is never accepted here — only the CSV import sets it.
+- `source` is optional on create and accepts `"MANUAL"` (default), `"WALK_IN"`, or `"DIRECT"`; any other value returns `400 VALIDATION_ERROR`. `DIRECT` is what the guest booking page sends; `WALK_IN` is selected at the front desk for walk-in guests (ADR-028). `EXCEL_IMPORT`, `AGODA`, and `BOOKING_COM` are never accepted here — they are set only by CSV import or OTA webhooks.
 - `status=PENDING` creates a 15-minute hold (`holdExpiresAt = now + 15 minutes`). A hold occupies the room, so it blocks other reservations and availability exactly like `CONFIRMED`.
 - A hold that is not confirmed by `holdExpiresAt` is cancelled automatically by the server (`PENDING → CANCELLED`) and releases the room; clients see the row disappear from the calendar.
 - Unknown `roomId` returns `404 ROOM_NOT_FOUND`.
@@ -416,6 +417,7 @@ Calculation rules:
   - `reservationCount`: count of overlapping reservations included by `mode`.
   - `cancelledCount`: count of overlapping reservations for `[monthStart, nextMonthStart)` with `status === "CANCELLED"` (independent of `mode`).
   - `byRoomType`: includes every room type in the catalog ordered by `room_types.id` ascending; reservations are grouped by their room's `roomType`.
+  - `bySource`: breakdown of `mode`-included reservations grouped by `ReservationSource` (ADR-028), using the same `inMonthNights` and `inMonthRevenue` pro-rating rules. `adr` is `"0.00"` when `roomNightsSold === 0`; `revenueSharePct` is `round((sourceRevenue / summary.revenue) * 100, 2)` (`0` when `summary.revenue === "0.00"`).
   - `daily`: one row per calendar date `d` in `[monthStart, nextMonthStart)` (`daysInMonth` items, ascending):
     - `occupiedRooms`: count of `mode`-included reservations staying on night `d` (`checkIn <= d && d < checkOut`).
     - `revenue`: sum of `nightlyRate` for `mode`-included reservations staying on night `d`.
@@ -454,6 +456,14 @@ interface MonthlyReport {
     occupancyPct: number;
     revenue: string; // Decimal string, "0.00"
     adr: string; // Decimal string, "0.00"
+  }>;
+  bySource: Array<{
+    source: ReservationSource;
+    reservationCount: number;
+    roomNightsSold: number;
+    revenue: string; // Decimal string, "0.00"
+    adr: string; // Decimal string, "0.00"
+    revenueSharePct: number;
   }>;
   daily: Array<{
     date: string; // YYYY-MM-DD
@@ -555,8 +565,8 @@ Accounting records payments against reservations and issues receipt numbers. Pay
 
 #### `GET /api/accounting/summary?from=YYYY-MM-DD&to=YYYY-MM-DD`
 - Both required, `from <= to`, else `400 VALIDATION_ERROR`.
-- Response `{ data: { from, to, prevFrom, prevTo, currency: 'THB', totals: { collected, receiptsIssued, paymentsCount, uncollected }, deltas: { collectedPct, receiptsPct }, byMethod: [{ method, count, total }], byMonth: [{ month, revenue, receipts, bookings, occupancyPct }], recent: Payment[] } }`.
-- `deltas` compare the previous equal-length window; `null` when the previous window value is 0. `byMethod` always contains all three methods. `byMonth` covers the last 4 calendar months ending with the month containing `to`; `occupancyPct` uses the §4.13 definition (room-nights sold ÷ (sellable rooms × days), 2 dp). `uncollected` = Σ totalAmount of non-cancelled reservations overlapping [from,to] − collected, floored at 0.
+- Response `{ data: { from, to, prevFrom, prevTo, currency: 'THB', totals: { collected, receiptsIssued, paymentsCount, uncollected }, deltas: { collectedPct, receiptsPct }, byMethod: [{ method, count, total }], bySource: Array<{ source: ReservationSource; bookingCount: number; bookedTotal: string; paymentCount: number; collected: string; uncollected: string; sharePct: number }>, byMonth: [{ month, revenue, receipts, bookings, occupancyPct }], recent: Payment[] } }`.
+- `deltas` compare the previous equal-length window; `null` when the previous window value is 0. `byMethod` always contains all three methods. `bySource` attributes booked totals (non-cancelled reservations overlapping `[from, to]`), collected payments (payments with `paidAt` in `[from, to]` joined to their reservation's `source`), `uncollected = max(0, bookedTotal − collected)`, and `sharePct` (share of total collected revenue, rounded to 2 dp; `0` when total collected is `0`) across `ReservationSource` values (ADR-028). `byMonth` covers the last 4 calendar months ending with the month containing `to`; `occupancyPct` uses the §4.13 definition (room-nights sold ÷ (sellable rooms × days), 2 dp). `uncollected` = Σ totalAmount of non-cancelled reservations overlapping [from,to] − collected, floored at 0.
 
 #### `GET /api/accounting/due?date=YYYY-MM-DD`
 - Required date, else `400`. Ledger rows: non-cancelled reservations with `checkIn <= date < checkOut` (stay range `[checkIn, checkOut)`), statuses `CONFIRMED`, `CHECKED_IN`, `CHECKED_OUT`.
@@ -634,3 +644,4 @@ No agent may silently invent endpoint names or payload fields.
 | r6 | 2026-12-04 | §4.14: `POST /api/payments` now accepts `CONFIRMED` reservations (deposit paid at booking time); `PENDING` stays non-payable (`409 INVALID_STATUS_TRANSITION`) | User-requested 3-step booking wizard (Stay → Guest → Payment); see ADR-022. |
 | r7 | 2026-12-04 | §2 adds `DIRECT` to `ReservationSource`; §4.7 accepts an optional `source` (`MANUAL` default, `DIRECT` for the guest booking page, `EXCEL_IMPORT` rejected) | Direct-booking P3.2 guest hold needs its own source to be measurable; additive change for admin clients, see ADR-024. |
 | r9 | 2026-12-05 | §2 adds `AGODA` and `BOOKING_COM` to `ReservationSource`; §3 adds nullable `externalBookingId` to `Reservation`; §4.15 adds OTA Channel Integration endpoints (`/api/ota/channels`, `/api/ota/channels/:code`, `/api/ota/channels/:code/availability`, `/api/ota/channels/:code/sync`, `/api/ota/channels/:code/webhook`, `/api/ota/logs`, `/api/ota/ical/:roomId.ics`) and error codes `CHANNEL_NOT_FOUND`, `INVALID_WEBHOOK_SIGNATURE` | Future-ready Agoda & Booking.com OTA channel integration with env-only credentials, webhook idempotency, shared Exclusion Constraint overbooking protection, and RFC 5545 iCal export (ADR-027); additive change, contract version stays `v1`. |
+| r10 | 2026-12-05 | §2 adds `WALK_IN` to `ReservationSource`; §4.7 accepts optional `source` of `"MANUAL"` (default), `"WALK_IN"`, or `"DIRECT"`; §4.13 (`GET /api/reports/monthly`) adds `bySource` channel revenue breakdown; §4.14 (`GET /api/accounting/summary`) adds `bySource` channel collection breakdown | Channel revenue attribution across Hotel Web (`DIRECT`), OTAs (`AGODA`, `BOOKING_COM`), Counter/Phone (`MANUAL`), Walk-in (`WALK_IN`), and Excel Import (`EXCEL_IMPORT`) consistently across Dashboard, Accounting, and Monthly Reports (ADR-028); additive change, contract version stays `v1`. |
