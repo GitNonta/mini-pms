@@ -8,6 +8,7 @@ import {
   CalendarIcon,
   ChevronDownIcon,
   DashboardIcon,
+  GlobeIcon,
   HomeIcon,
   PanelIcon,
   PlusIcon,
@@ -24,6 +25,7 @@ const LINKS = [
   { to: '/housekeeping', label: 'แม่บ้าน', short: 'แม่บ้าน', end: false, Icon: SparkleIcon },
   { to: '/accounting', label: 'บัญชี (Accounting)', short: 'บัญชี', end: false, Icon: WalletIcon },
   { to: '/reports', label: 'รายงานรายเดือน', short: 'รายงาน', end: false, Icon: ReportIcon },
+  { to: '/channels', label: 'ช่องทาง OTA', short: 'OTA', end: false, Icon: GlobeIcon },
 ]
 
 /** ข้อความต่อท้าย breadcrumb บนแถบด้านบน ลิงก์ในไซด์บาร์ยังใช้ชื่อเต็ม */
@@ -34,6 +36,7 @@ const PAGE_NAME: Record<string, string> = {
   '/housekeeping': 'งานแม่บ้าน',
   '/accounting': 'บัญชี (Accounting)',
   '/reports': 'รายงานรายเดือน',
+  '/channels': 'ช่องทาง OTA',
 }
 
 /** เมทริกซ์เป็นหน้าที่กินความกว้าง จึงเปิดมาแบบรางข้าง ส่วนหน้าอื่นเปิดด้วยไซด์บาร์เต็ม */

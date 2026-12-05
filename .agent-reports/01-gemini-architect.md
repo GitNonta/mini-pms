@@ -68,3 +68,72 @@
 ## Suggested next owner and action
 
 - Backend: implement `API_CONTRACT.md` §4.1–4.12 on this schema, mapping `23P01` to `409 RESERVATION_CONFLICT`, with server-side price calculation inside a transaction.
+
+---
+
+## OTA Channel Integration (Agoda & Booking.com — ADR-027)
+
+- **Agent / Role:** Lead Architect & Full-Stack Orchestrator
+- **Model / Runtime:** Antigravity / multi-subagent orchestration on Windows (PowerShell 5.1)
+- **Task ID:** `ota-channels` — Future-ready Agoda & Booking.com OTA Channel Integration (ADR-027)
+- **Status:** `REVIEW`
+- **Contract version:** `API_CONTRACT v1` revision `r9` (§1, §2, §3, §4.15)
+- **Schema version / migration:** `backend/prisma/migrations/20261205120000_ota_channels/migration.sql`
+
+### Scope completed
+- Documented `API_CONTRACT.md` §4.15 (OTA Channel Integration endpoints, `AGODA` / `BOOKING_COM` sources, nullable `externalBookingId`, `CHANNEL_NOT_FOUND` and `INVALID_WEBHOOK_SIGNATURE` error codes) and recorded `ADR-027` in `DECISIONS.md`.
+- Added Prisma schema models (`OtaChannel`, `OtaRoomMapping`, `OtaSyncLog`), nullable `Reservation.externalBookingId`, hand-written `20261205120000_ota_channels` migration (with CHECK constraints and partial unique index on `(source, external_booking_id) WHERE external_booking_id IS NOT NULL`), seed upserts for `AGODA` and `BOOKING_COM`, and env-only credential placeholders in `backend/.env.example`.
+- Implemented `OtaChannelAdapter` abstraction (`backend/src/ota/adapter.ts`), RFC 5545 iCal feed builder (`backend/src/ota/ical.ts`), `/api/ota` Express routes (`backend/src/routes/ota.ts`), raw body capture for HMAC-SHA256 webhook verification in `backend/src/app.ts`, and `externalBookingId` support in `backend/src/reservations.ts` and `backend/src/serialize.ts`.
+- Built the `/channels` OTA management page (`frontend/src/features/ota/OtaChannelsPage.tsx`) with honest readiness badges (`LIVE_READY` / `SANDBOX_SIMULATION`), room-type mapping configuration, outbound availability sync trigger, inbound webhook simulator, sanitized sync logs, and iCal feed links; wired sidebar navigation (`AppLayout.tsx`, `App.tsx`, `icons.tsx`, `labels.ts`, `types.ts`, `queries.ts`).
+- Added backend integration tests (`backend/tests/ota-channels.test.ts`, 8 tests) and frontend unit/integration tests (`frontend/src/features/ota/OtaChannelsPage.test.tsx`, 6 tests; `frontend/src/App.test.tsx`, +1 navigation test).
+
+### Files created or changed
+- **Docs & env:** `API_CONTRACT.md`, `DECISIONS.md`, `backend/.env.example`
+- **Schema & seed:** `backend/prisma/schema.prisma`, `backend/prisma/seed.ts`, `backend/prisma/migrations/20261205120000_ota_channels/migration.sql`
+- **Backend & QA:** `backend/src/ota/adapter.ts`, `backend/src/ota/ical.ts`, `backend/src/routes/ota.ts`, `backend/src/app.ts`, `backend/src/reservations.ts`, `backend/src/serialize.ts`, `backend/tests/helpers/test-env.ts`, `backend/tests/ota-channels.test.ts`
+- **Frontend:** `frontend/src/api/types.ts`, `frontend/src/api/queries.ts`, `frontend/src/lib/labels.ts`, `frontend/src/components/icons.tsx`, `frontend/src/features/ota/OtaChannelsPage.tsx`, `frontend/src/features/ota/OtaChannelsPage.test.tsx`, `frontend/src/App.tsx`, `frontend/src/components/AppLayout.tsx`, `frontend/src/App.test.tsx`
+- **Report:** `.agent-reports/01-gemini-architect.md`
+
+### Decisions or contract changes requested
+- `ADR-027` recorded in `DECISIONS.md` and `API_CONTRACT.md` bumped to `v1` revision `r9` (additive only; no breaking changes to existing front-desk, guest `/book`, or accounting endpoints).
+
+### Sub-agents used
+- **Docs subagent** — `API_CONTRACT.md` (§4.15, r9), `DECISIONS.md` (ADR-027) — verified by diff inspection in isolated worktree.
+- **Schema/Migration subagent** — `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261205120000_ota_channels/migration.sql`, `backend/prisma/seed.ts`, `backend/.env.example` — verified via `prisma migrate deploy` on `pms` and `pms_test` and Prisma client generation.
+- **Backend subagent** — `backend/src/ota/adapter.ts`, `backend/src/ota/ical.ts`, `backend/src/routes/ota.ts`, `backend/src/app.ts`, `backend/src/reservations.ts`, `backend/src/serialize.ts` — verified via `npx tsc --noEmit`, `npm run build`, and 8/8 backend integration tests.
+- **QA subagent** — `backend/tests/helpers/test-env.ts`, `backend/tests/ota-channels.test.ts` — verified via `ota-channels.test.ts` against `pms_test` (8/8 PASS).
+- **Frontend subagent** — `frontend/src/features/ota/OtaChannelsPage.tsx`, `OtaChannelsPage.test.tsx`, `types.ts`, `queries.ts`, `labels.ts`, `icons.tsx`, `App.tsx`, `AppLayout.tsx`, `App.test.tsx` — verified via `typecheck`, `lint`, `vitest run`, and `vite build`.
+- **Worktree Assembly subagent** — assembled clean branch `agent/fullstack/ota-channels` from `origin/main` (`5dba9ae`), verified backend and frontend builds/tests in the isolated worktree, committed in 4 Conventional Commits, and removed the worktree cleanly.
+
+### Tests executed
+| Command | Result | Evidence / Notes |
+|---|---|---|
+| `npx tsc --noEmit` (`backend/`, worktree) | PASS | Exit 0, zero TypeScript errors |
+| `npm run build` (`backend/`, worktree) | PASS | Exit 0 (`tsc -p tsconfig.json`) |
+| `npm run typecheck` (`frontend/`, worktree) | PASS | Exit 0 (`tsc -b --noEmit`) |
+| `npm run lint` (`frontend/`, worktree) | PASS | Exit 0 (`eslint .`) |
+| `npm test -- --run` (`frontend/`, worktree) | PASS | 23 test files passed (23), 197 tests passed (197), including `OtaChannelsPage.test.tsx` (6/6) and `App.test.tsx` (6/6) |
+| `npm run build` (`frontend/`, worktree) | PASS | Exit 0 (`vite build`, 121 modules transformed in 587ms) |
+| `ota-channels.test.ts` against `pms_test` (orchestrator run) | PASS | 8/8 integration tests passed (channels list, config patch, availability, outbound sync, inbound webhook create/idempotency/conflict/cancel, logs, iCal `.ics` export) |
+| Live Agoda/Booking.com app-booking smoke test against dev `pms` via Vite proxy (orchestrator run) | PASS | 9/9 scenarios passed (Agoda & Booking.com webhook bookings, idempotent retry deduplication, cross-channel 409 conflict protection, cancellation, sync logs, iCal export) |
+
+### Tests not executed
+- Live HTTP calls to external Agoda / Booking.com Partner APIs: no live partner API keys provisioned in this environment; outbound sync verified in `SANDBOX_SIMULATION` mode.
+- Full backend test suite (`npm test` across all legacy backend tests) inside the temporary worktree: `ota-channels.test.ts` (8/8) was executed by the orchestrator against `pms_test`; backend `tsc --noEmit` and `npm run build` were executed in the isolated worktree.
+
+### Known limitations / risks
+- Without `AGODA_WEBHOOK_SECRET` / `BOOKING_COM_WEBHOOK_SECRET` configured in server env, `/api/ota/channels/:code/webhook` accepts unsigned requests for local simulation; production deployments MUST set webhook secrets and place the unauthenticated MVP API behind an approved access layer.
+- Live partner API payloads (`LIVE` mode) are structured behind `OtaChannelAdapter` and ready for credentials, but live certification against Agoda/Booking.com partner sandboxes requires real partner credentials.
+
+### Blockers / help needed
+- None.
+
+### Git information
+- Branch: `agent/fullstack/ota-channels` (branched from `origin/main` at `5dba9ae`)
+- Commit(s): see PR commit list (4 Conventional Commits: docs, schema/migration/seed, backend/QA, frontend/report)
+- Pull Request URL (PR into `main` is required before review): pending orchestrator push & PR creation
+- Diff / patch location: `origin/main..agent/fullstack/ota-channels`
+
+### Suggested next owner and action
+- Lead / Orchestrator: inspect `git diff origin/main..agent/fullstack/ota-channels`, push `agent/fullstack/ota-channels`, open PR into `main`, and review/merge.
+

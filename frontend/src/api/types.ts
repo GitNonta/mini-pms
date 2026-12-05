@@ -3,7 +3,7 @@
 export type ReservationStatus = 'PENDING' | 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED'
 export type HousekeepingStatus = 'DIRTY' | 'CLEANING' | 'CLEAN'
 export type RoomOperationalStatus = 'ACTIVE' | 'OUT_OF_SERVICE'
-export type ReservationSource = 'MANUAL' | 'EXCEL_IMPORT' | 'DIRECT'
+export type ReservationSource = 'MANUAL' | 'EXCEL_IMPORT' | 'DIRECT' | 'AGODA' | 'BOOKING_COM'
 export type RoomTypeCode = 'STANDARD' | 'DELUXE' | 'SUITE'
 
 /** สตริงทศนิยม เช่น "1800.00" ห้ามคำนวณเลขทศนิยมลอยตัวบนค่านี้เด็ดขาด */
@@ -50,6 +50,7 @@ export interface Reservation {
   totalAmount: Money
   status: ReservationStatus
   source: ReservationSource
+  externalBookingId?: string | null
   notes: string | null
   checkinAt: string | null
   /** กำหนดเฉพาะตอนสถานะเป็น PENDING: เวลาที่การถือห้องที่ยังไม่ยืนยันจะคืนห้อง */
@@ -254,4 +255,63 @@ export interface MonthlyReport {
   summary: MonthlyReportSummary
   byRoomType: MonthlyReportRoomType[]
   daily: MonthlyReportDay[]
+}
+
+// ช่องทาง OTA — Agoda / Booking.com (API_CONTRACT 4.15, ADR-027)
+export type OtaChannelCode = 'AGODA' | 'BOOKING_COM'
+export type OtaChannelMode = 'LIVE_READY' | 'SANDBOX_SIMULATION'
+export type OtaSyncDirection = 'INBOUND_BOOKING' | 'INBOUND_CANCEL' | 'OUTBOUND_AVAILABILITY'
+export type OtaSyncStatus = 'SUCCESS' | 'CONFLICT' | 'FAILED' | 'SKIPPED'
+
+export interface OtaRoomMapping {
+  roomTypeId: number
+  roomTypeCode?: RoomTypeCode
+  roomTypeName?: string
+  externalRoomTypeId: string
+  externalRatePlanId: string | null
+}
+
+export interface OtaChannel {
+  id?: number
+  code: OtaChannelCode
+  name?: string
+  apiKeyConfigured: boolean
+  webhookSecretConfigured: boolean
+  mode: OtaChannelMode
+  enabled: boolean
+  propertyId: string | null
+  roomMappings: OtaRoomMapping[]
+  reservationCount: number
+  lastSyncAt: string | null
+  lastSyncStatus: string | null
+  updatedAt?: string
+}
+
+export interface OtaSyncLog {
+  id: number
+  channelCode: OtaChannelCode
+  channelName?: string
+  direction: OtaSyncDirection
+  status: OtaSyncStatus
+  externalBookingId: string | null
+  reservationId: number | null
+  summary: string
+  errorCode: string | null
+  createdAt: string
+}
+
+export interface OtaSyncResult {
+  channel: OtaChannelCode
+  mode: 'LIVE' | 'SIMULATED'
+  status: OtaSyncStatus
+  daysSynced?: number
+  summary: string
+  syncedAt: string
+}
+
+export interface OtaWebhookResult {
+  event?: 'BOOKING_CREATED' | 'BOOKING_CANCELLED'
+  deduplicated?: boolean
+  reservation?: Reservation
+  message?: string
 }
