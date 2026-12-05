@@ -183,6 +183,22 @@ npm test -- --run
 - transaction/row lock ช่วยลดหน้าต่างการแข่งกัน แต่หลักประกันจริงอยู่ที่ Exclusion Constraint ของ PostgreSQL
 - มี concurrency integration test ยิงสองคำขอที่ชนกันจริงบน PostgreSQL: ผลลัพธ์ต้องได้ `201` หนึ่งรายการและ `409` หนึ่งรายการ (`backend/tests/availability-concurrency.test.ts`)
 
+### 2.3 แผนผังโค้ด — หาไฟล์และอธิบายได้ไว
+
+| อยากแก้ / อธิบายเรื่องอะไร | เปิดไฟล์ไหน |
+|---|---|
+| โครงสร้างตารางฐานข้อมูล / migration / seed 30 ห้อง | `backend/prisma/schema.prisma`, `backend/prisma/migrations/`, `backend/prisma/seed.ts` |
+| กฎการจอง, สูตรคิดราคา snapshot, ตรวจวันทับซ้อน, Hold 15 นาที | `backend/src/reservations.ts`, `backend/src/routes/reservations.ts` |
+| จัดการห้องพัก, ราคาประเภทห้อง, สถานะแม่บ้าน | `backend/src/routes/rooms.ts`, `backend/src/routes/room-types.ts` |
+| รับชำระเงิน, ออกใบเสร็จ (`RCP-YYYYMMDD-NNNN`), สรุปบัญชี | `backend/src/routes/payments.ts`, `backend/src/routes/accounting.ts` |
+| รายงานรายเดือน + สัดส่วนรายได้แยกช่องทาง (`bySource`) | `backend/src/routes/reports.ts`, `frontend/src/components/ChannelMixCard.tsx`, `frontend/src/features/reports/ReportsPage.tsx` |
+| นำเข้า CSV 400 รายการ (Preview/Commit) | `backend/src/routes/imports.ts`, `frontend/src/features/import/` |
+| เชื่อมต่อ OTA (Agoda & Booking.com, Webhook, iCal) | `backend/src/routes/ota.ts` + `backend/src/ota/` (`schemas.ts`, `channels.ts`, `availability.ts`, `webhook.ts`, `adapter.ts`, `ical.ts`) และ `frontend/src/features/ota/` (`OtaChannelsPage.tsx`, `OtaChannelCard.tsx`, `OtaWebhookSimulator.tsx`, `OtaIcalExportCard.tsx`, `OtaSyncLogsTable.tsx`) |
+| ฟอร์มสร้างการจอง 3 ขั้น (ใช้ร่วมกันทั้งเคาน์เตอร์และแขก) | `frontend/src/features/reservations/` (`CreateReservationWizard.tsx`, `WizardStayStep.tsx`, `WizardGuestStep.tsx`, `WizardPaymentStep.tsx`, `SelectedRoomSummary.tsx`, `RoomTypeList.tsx`) |
+| หน้าจองตรงฝั่งแขก (`/book`) | `frontend/src/features/direct-booking/` (`BookingSearchPage.tsx`, `HotelGallery.tsx`, `RoomPhotoStrip.tsx`) |
+| ตารางห้อง (Matrix ลากย้ายห้อง/คลิกช่องว่าง) | `frontend/src/features/matrix/RoomMatrix.tsx` |
+| แผนที่ Route และ API client ฝั่งหน้าเว็บ | `frontend/src/App.tsx`, `frontend/src/api/` (`client.ts`, `queries.ts`, `mutations.ts`, `types.ts`) |
+
 ---
 
 ## 3. สิ่งที่ยังไม่เสร็จ และงานต่อไป
