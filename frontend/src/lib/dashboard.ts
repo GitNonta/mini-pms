@@ -1,5 +1,6 @@
-import type { HousekeepingStatus, Reservation, Room, RoomTypeCode } from '../api/types'
+import type { HousekeepingStatus, Reservation, ReservationSource, Room, RoomTypeCode } from '../api/types'
 import { addDays, isValidDate, nightsBetween } from './date'
+import { SOURCE_ORDER } from './labels'
 import { multiplyDecimal } from './money'
 
 const DECIMAL_RE = /^(-?)(\d+)(?:\.(\d{1,2}))?$/
@@ -54,6 +55,14 @@ export interface DashboardForecastDay {
   departures: number
 }
 
+export interface DashboardSourceSummary {
+  source: ReservationSource
+  reservationCount: number
+  nightsSold: number
+  revenue: string
+  sharePct: number
+}
+
 export interface DashboardSummary {
   activeRooms: number
   totalRooms: number
@@ -69,6 +78,7 @@ export interface DashboardSummary {
   arrivalsBlockedCount: number
   departuresToday: Reservation[]
   monthly: DashboardMonthlySummary
+  bySource: DashboardSourceSummary[]
   byRoomType: DashboardRoomTypeSummary[]
   forecast7Days: DashboardForecastDay[]
   roomsNeedingCleaning: Room[]
@@ -121,6 +131,14 @@ export function monthBounds(day: string): MonthBounds {
   }
 }
 
+function decimalToCents(raw: string): bigint {
+  const match = DECIMAL_RE.exec(raw)
+  if (!match) return 0n
+  const [, sign, whole, frac = ''] = match
+  const cents = BigInt(whole + frac.padEnd(2, '0'))
+  return sign === '-' ? -cents : cents
+}
+
 /**
  * การบวกสตริงทศนิยมแบบแม่นยำด้วย BigInt หน่วยสตางค์ (ADR-004)
  * ข้ามสตริงที่ไม่ถูกต้องอย่างปลอดภัย และคืน "0.00" เมื่อไม่มีข้อมูล
@@ -129,11 +147,7 @@ export function addDecimalStrings(amounts: string[]): string {
   let totalCents = 0n
 
   for (const raw of amounts) {
-    const match = DECIMAL_RE.exec(raw)
-    if (!match) continue
-    const [, sign, whole, frac = ''] = match
-    const cents = BigInt(whole + frac.padEnd(2, '0'))
-    totalCents += sign === '-' ? -cents : cents
+    totalCents += decimalToCents(raw)
   }
 
   const isNegative = totalCents < 0n
@@ -250,6 +264,13 @@ export function summarizeDashboard({ rooms, reservations, today }: SummarizeDash
   let nightsSold = 0
   let reservationCount = 0
   const monthlyRevenueParts: string[] = []
+  const sourceBuckets = new Map<
+    ReservationSource,
+    { reservationCount: number; nightsSold: number; revenueParts: string[] }
+  >()
+  for (const source of SOURCE_ORDER) {
+    sourceBuckets.set(source, { reservationCount: 0, nightsSold: 0, revenueParts: [] })
+  }
 
   for (const r of nonCancelled) {
     const nightsInMonth = overlappingNights(r.checkIn, r.checkOut, monthStart, nextMonthStart)
@@ -260,19 +281,46 @@ export function summarizeDashboard({ rooms, reservations, today }: SummarizeDash
       if (part !== null) {
         monthlyRevenueParts.push(part)
       }
+      const bucket = sourceBuckets.get(r.source)
+      if (bucket) {
+        bucket.reservationCount += 1
+        bucket.nightsSold += nightsInMonth
+        if (part !== null) {
+          bucket.revenueParts.push(part)
+        }
+      }
     }
   }
 
   const capacityNights = activeRooms * daysInMonth
+  const monthlyRevenue = addDecimalStrings(monthlyRevenueParts)
   const monthly: DashboardMonthlySummary = {
     monthLabel,
     daysInMonth,
     nightsSold,
     capacityNights,
     occupancyPct: calcPct(nightsSold, capacityNights),
-    revenue: addDecimalStrings(monthlyRevenueParts),
+    revenue: monthlyRevenue,
     reservationCount,
   }
+
+  const totalRevenueCents = decimalToCents(monthlyRevenue)
+  const bySource: DashboardSourceSummary[] = SOURCE_ORDER.map((source) => {
+    const bucket = sourceBuckets.get(source)!
+    const revenue = addDecimalStrings(bucket.revenueParts)
+    const sourceCents = decimalToCents(revenue)
+    const sharePct =
+      totalRevenueCents > 0n
+        ? round1((Number(sourceCents) / Number(totalRevenueCents)) * 100)
+        : 0
+    return {
+      source,
+      reservationCount: bucket.reservationCount,
+      nightsSold: bucket.nightsSold,
+      revenue,
+      sharePct,
+    }
+  })
 
   const byRoomType: DashboardRoomTypeSummary[] = []
   for (const code of ROOM_TYPE_ORDER) {
@@ -345,6 +393,7 @@ export function summarizeDashboard({ rooms, reservations, today }: SummarizeDash
     arrivalsBlockedCount,
     departuresToday,
     monthly,
+    bySource,
     byRoomType,
     forecast7Days,
     roomsNeedingCleaning,

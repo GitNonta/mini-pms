@@ -56,6 +56,22 @@ const HOLD: Reservation = {
   updatedAt: '2026-12-04T10:00:00.000Z',
 }
 
+const PAYMENT = {
+  id: 500,
+  paymentNo: 'PAY-20261205-DE1A2',
+  reservationId: 400,
+  reservationCode: 'RSV-20261206-AB123',
+  guestName: 'Nok Somsri',
+  roomNumber: '205',
+  amount: '3600.00',
+  method: 'CASH',
+  paidAt: '2026-12-04T10:00:00.000Z',
+  receiptIssued: false,
+  receiptNo: null,
+  receiptIssuedAt: null,
+  createdAt: '2026-12-04T10:00:00.000Z',
+}
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
@@ -78,7 +94,20 @@ function mockFetch(available: AvailableRoom[] = AVAILABLE, onPost: () => Respons
   const fetchMock = vi.fn(async (...args: Parameters<typeof fetch>) => {
     const url = String(args[0])
     const method = (args[1] as RequestInit | undefined)?.method ?? 'GET'
+    // ยืนยันการจอง + รับชำระพร้อมกัน (confirm-and-pay): ต้องแยกจาก POST /api/reservations ธรรมดา
+    if (method === 'POST' && /\/api\/reservations\/\d+\/confirm-and-pay$/.test(url))
+      return json({ data: { reservation: { ...HOLD, status: 'CONFIRMED', holdExpiresAt: null }, payment: PAYMENT } }, 200)
     if (method === 'POST' && url.includes('/api/reservations')) return onPost()
+    if (method === 'PATCH' && url.includes('/api/reservations/') && url.includes('/status')) return json({ data: { ...HOLD, status: 'CONFIRMED' } })
+    if (method === 'PATCH' && /\/api\/payments\/\d+\/receipt$/.test(url))
+      return json({
+        data: {
+          ...PAYMENT,
+          receiptIssued: true,
+          receiptNo: 'RCP-20261205-0001',
+          receiptIssuedAt: '2026-12-04T10:00:01.000Z',
+        },
+      })
     if (url.includes('/rooms/available')) return json({ data: available })
     if (url.includes('/api/rooms')) return json({ data: ROOMS })
     return json({ data: [] })
@@ -155,19 +184,23 @@ describe('BookingSearchPage', () => {
     await user.type(screen.getByLabelText(/เบอร์โทร/), '0812345678')
     await user.click(screen.getByRole('button', { name: 'จอง' }))
 
-    expect(await screen.findByText(/RSV-20261206-AB123/)).toBeInTheDocument()
-    // 10:15Z = 17:15 ที่โรงแรม (Asia/Bangkok)
-    expect(screen.getByText(/ถึงเวลา 17:15 น\./)).toBeInTheDocument()
-    // ข้อผูกพัน "ชำระเงินภายใน 15 นาที" ต้องยังอยู่บนหน้า (แถบสรุป + แถบหมายเหตุท้ายหน้า)
-    expect(screen.getAllByText(/ชำระเงินภายใน 15 นาที/).length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText(/รวม ฿3,600\.00/)).toBeInTheDocument()
-    // ป็อปอัปปิดตัวเองหลังจองสำเร็จ
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    // ปุ่ม "จอง" ยังไม่สร้างการจองเลย แต่เปิดขั้นชำระเงินภายในป็อปอัปเดิม
+    expect(posts(fetchMock)).toHaveLength(0)
+    expect(await screen.findByText('ชำระเงิน & ยืนยันการจอง')).toBeInTheDocument()
+    expect(screen.getByLabelText('ยอดชำระ')).toHaveValue('3600') // เติมยอดรวม (1800 x 2 คืน) ให้อัตโนมัติ
+    expect(screen.getByRole('radio', { name: 'เงินสด' })).toBeChecked()
 
-    const holdCalls = posts(fetchMock)
-    expect(holdCalls).toHaveLength(1)
-    expect(String(holdCalls[0][0])).toContain('/api/reservations')
-    expect(JSON.parse(String((holdCalls[0][1] as RequestInit).body))).toEqual({
+    await user.click(screen.getByRole('button', { name: 'ชำระเงิน & ยืนยันการจอง' }))
+
+    // ลำดับการยิง API: สร้างการจอง PENDING+DIRECT → ยืนยัน-รับชำระ (confirm-and-pay) → ออกใบเสร็จ
+    await waitFor(() => expect(String(fetchMock.mock.calls.at(-1)?.[0])).toContain('/receipt'))
+    const writes = fetchMock.mock.calls.filter((call) => ((call[1] as RequestInit | undefined)?.method ?? 'GET') !== 'GET')
+    expect(writes.map((call) => `${(call[1] as RequestInit).method} ${String(call[0])}`)).toEqual([
+      expect.stringMatching(/^POST \/api\/reservations$/),
+      expect.stringMatching(/^POST \/api\/reservations\/\d+\/confirm-and-pay$/),
+      expect.stringMatching(/^PATCH \/api\/payments\/\d+\/receipt$/),
+    ])
+    expect(JSON.parse(String((writes[0][1] as RequestInit).body))).toEqual({
       roomId: 5,
       guestName: 'Nok Somsri',
       phone: '0812345678',
@@ -179,6 +212,19 @@ describe('BookingSearchPage', () => {
       status: 'PENDING',
       source: 'DIRECT',
     })
+    expect(JSON.parse(String((writes[1][1] as RequestInit).body))).toEqual({ amount: '3600.00', method: 'CASH' })
+    expect(JSON.parse(String((writes[2][1] as RequestInit).body))).toEqual({})
+
+    // แถบสรุปบนหน้า: ชำระแล้ว การจองยืนยันแล้ว จึงต้องไม่เหลือคำเตือนให้ชำระภายใน 15 นาที
+    // รหัสปรากฏทั้งแถบสรุปและใบเสร็จที่เด้งพรีวิวพิมพ์ทันที
+    expect(await screen.findAllByText(/RSV-20261206-AB123/).then((all) => all.length)).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('ชำระเงินเรียบร้อย การจองได้รับการยืนยันแล้ว')).toBeInTheDocument()
+    expect(screen.queryByText(/ชำระเงินภายใน 15 นาที/)).not.toBeInTheDocument()
+    expect(screen.getByText(/รวม ฿3,600\.00/)).toBeInTheDocument()
+    // ใบเสร็จรอดจากการปิด wizard (อยู่นอกต้นไม้ wizard ผ่าน context)
+    expect(screen.getByRole('button', { name: 'พิมพ์ใบเสร็จ' })).toBeInTheDocument()
+    // ป็อปอัป wizard ปิดตัวเองหลังชำระเงินสำเร็จ (ใบเสร็จยังเปิดอยู่ต่างหาก)
+    await waitFor(() => expect(screen.queryByText('สร้างการจอง')).not.toBeInTheDocument())
   })
 
   it('validates the guest form inside the popup before sending anything', async () => {
@@ -203,6 +249,10 @@ describe('BookingSearchPage', () => {
     await user.type(screen.getByLabelText(/ชื่อแขก/), 'Nok Somsri')
     await user.type(screen.getByLabelText(/เบอร์โทร/), '0812345678')
     await user.click(screen.getByRole('button', { name: 'จอง' }))
+    // "จอง" ยังไม่สร้างการจอง จึงยังไม่เจอความขัดแย้ง — การชำระเงินคือจุดที่สร้างจริง
+    await screen.findByText('ชำระเงิน & ยืนยันการจอง')
+
+    await user.click(screen.getByRole('button', { name: 'ชำระเงิน & ยืนยันการจอง' }))
 
     expect(
       await screen.findByText('ห้องนี้ไม่ว่างในช่วงวันที่เลือก กรุณาเลือกห้องหรือวันใหม่'),
@@ -230,5 +280,32 @@ describe('BookingSearchPage', () => {
 
     expect(await screen.findByText('ไม่มีห้องว่างในช่วงวันที่เลือก')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText('Deluxe')).not.toBeInTheDocument())
+  })
+
+  it('scrolls to the available rooms section when submitted with valid dates and skips scrolling on invalid dates', async () => {
+    const scrollIntoView = vi.fn()
+    const originalScrollIntoView = HTMLElement.prototype.scrollIntoView
+    HTMLElement.prototype.scrollIntoView = scrollIntoView
+
+    try {
+      mockFetch()
+      renderPage()
+      await screen.findByText('Deluxe')
+
+      fireEvent.change(screen.getByLabelText('วันเช็คอิน'), { target: { value: '2027-01-10' } })
+      fireEvent.change(screen.getByLabelText('วันเช็คเอาท์'), { target: { value: '2027-01-10' } })
+      fireEvent.click(screen.getByRole('button', { name: 'ดูห้องว่าง' }))
+
+      expect(await screen.findByText('วันเช็คเอาท์ต้องหลังวันเช็คอิน')).toBeInTheDocument()
+      expect(scrollIntoView).not.toHaveBeenCalled()
+
+      fireEvent.change(screen.getByLabelText('วันเช็คเอาท์'), { target: { value: '2027-01-12' } })
+      fireEvent.click(screen.getByRole('button', { name: 'ดูห้องว่าง' }))
+
+      expect(scrollIntoView).toHaveBeenCalledTimes(1)
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
+    } finally {
+      HTMLElement.prototype.scrollIntoView = originalScrollIntoView
+    }
   })
 })

@@ -10,6 +10,14 @@ export const accountingRoutes = Router();
 
 const DAY_MS = 86_400_000;
 const ROOM_COUNT = 30;
+const ALL_SOURCES = [
+  "DIRECT",
+  "AGODA",
+  "BOOKING_COM",
+  "MANUAL",
+  "WALK_IN",
+  "EXCEL_IMPORT",
+] as const;
 
 /** หารจำนวนสตางค์ที่ไม่ติดลบด้วยจำนวนเต็มแบบปัดครึ่งขึ้น แล้วจัดเป็น "X.XX" */
 function divideSatangRounded(totalSatang: bigint, divisor: number): string {
@@ -80,7 +88,12 @@ accountingRoutes.get("/summary", async (req, res) => {
       orderBy: [{ paidAt: "desc" }, { id: "desc" }],
       include: {
         reservation: {
-          select: { reservationCode: true, guestNameSnapshot: true, room: { select: { roomNumber: true } } },
+          select: {
+            reservationCode: true,
+            guestNameSnapshot: true,
+            source: true,
+            room: { select: { roomNumber: true } },
+          },
         },
       },
     }),
@@ -92,6 +105,7 @@ accountingRoutes.get("/summary", async (req, res) => {
       },
       select: {
         status: true,
+        source: true,
         checkIn: true,
         checkOut: true,
         totalAmount: true,
@@ -107,6 +121,19 @@ accountingRoutes.get("/summary", async (req, res) => {
     byMethod.set(method, { count: 0, total: 0n });
   }
 
+  const sourceBuckets = new Map<
+    string,
+    { bookingCount: number; bookedSatang: bigint; paymentCount: number; collectedSatang: bigint }
+  >();
+  for (const source of ALL_SOURCES) {
+    sourceBuckets.set(source, {
+      bookingCount: 0,
+      bookedSatang: 0n,
+      paymentCount: 0,
+      collectedSatang: 0n,
+    });
+  }
+
   for (const payment of payments) {
     const satang = toSatang(payment.amount);
     collectedSatang += satang;
@@ -116,13 +143,48 @@ accountingRoutes.get("/summary", async (req, res) => {
       bucket.count += 1;
       bucket.total += satang;
     }
+    const srcBucket = sourceBuckets.get(payment.reservation.source);
+    if (srcBucket) {
+      srcBucket.paymentCount += 1;
+      srcBucket.collectedSatang += satang;
+    }
   }
 
+  let bookedSatangTotal = 0n;
   let uncollected = collectedSatang < 0n ? 0n : -collectedSatang;
   for (const reservation of reservations) {
-    uncollected += toSatang(reservation.totalAmount);
+    const resTotal = toSatang(reservation.totalAmount);
+    uncollected += resTotal;
+    bookedSatangTotal += resTotal;
+    const srcBucket = sourceBuckets.get(reservation.source);
+    if (srcBucket) {
+      srcBucket.bookingCount += 1;
+      srcBucket.bookedSatang += resTotal;
+    }
   }
   if (uncollected < 0n) uncollected = 0n;
+
+  const collectedSatangTotal = collectedSatang;
+  const bySource = ALL_SOURCES.map((source) => {
+    const b = sourceBuckets.get(source)!;
+    const uncollectedSatang =
+      b.bookedSatang > b.collectedSatang ? b.bookedSatang - b.collectedSatang : 0n;
+    const denominator = collectedSatangTotal > 0n ? collectedSatangTotal : bookedSatangTotal;
+    const numerator = collectedSatangTotal > 0n ? b.collectedSatang : b.bookedSatang;
+    const sharePct =
+      denominator > 0n
+        ? Number((numerator * 10_000n * 2n + denominator) / (2n * denominator)) / 100
+        : 0;
+    return {
+      source,
+      bookingCount: b.bookingCount,
+      bookedTotal: formatSatang(b.bookedSatang),
+      paymentCount: b.paymentCount,
+      collected: formatSatang(b.collectedSatang),
+      uncollected: formatSatang(uncollectedSatang),
+      sharePct,
+    };
+  });
 
   // เปรียบเทียบกับหน้าต่างก่อนหน้า คำนวณจากตารางการชำระเงินเดียวกัน
   const prevPayments = await prisma.payment.findMany({
@@ -237,6 +299,7 @@ accountingRoutes.get("/summary", async (req, res) => {
         count: bucket.count,
         total: formatSatang(bucket.total),
       })),
+      bySource,
       byMonth,
       recent: payments.slice(0, 20).map(toPayment),
     },

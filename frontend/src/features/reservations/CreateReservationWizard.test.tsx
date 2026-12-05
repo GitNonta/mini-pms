@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { afterEach, vi } from 'vitest'
 import type { Room } from '../../api/types'
 import { addDays, formatDateLong, todayAtHotel } from '../../lib/date'
 import { CreateBookingProvider, useCreateBooking } from '../../components/CreateBooking'
+import CreateReservationWizard from './CreateReservationWizard'
 
 const today = todayAtHotel()
 const checkIn = addDays(today, 3)
@@ -61,6 +63,22 @@ const createdReservation = {
   updatedAt: '',
 }
 
+const guestPayment = {
+  id: 9,
+  paymentNo: 'PAY-20261224-G1H2J',
+  reservationId: 101,
+  reservationCode: 'RSV-20261224-001',
+  guestName: 'สมชาย ใจดี',
+  roomNumber: '205',
+  amount: '3600.00',
+  method: 'CASH',
+  paidAt: '2026-12-24T10:00:00.000Z',
+  receiptIssued: false,
+  receiptNo: null,
+  receiptIssuedAt: null,
+  createdAt: '2026-12-24T10:00:00.000Z',
+}
+
 function availableRooms() {
   return ok([
     { id: 5, roomNumber: '205', basePrice: '1800.00', housekeepingStatus: 'CLEAN' },
@@ -69,11 +87,14 @@ function availableRooms() {
   ])
 }
 
-function apiHandler(opts: { reservation?: { status: string }; payment?: () => Response } = {}): Handler {
+function apiHandler(opts: { reservation?: { status: string; source?: string }; payment?: () => Response } = {}): Handler {
   return (url, init) => {
     const method = init.method ?? 'GET'
     if (method === 'POST' && url === '/api/reservations')
-      return ok({ ...createdReservation, status: opts.reservation?.status ?? 'CONFIRMED' }, 201)
+      return ok({ ...createdReservation, status: opts.reservation?.status ?? 'CONFIRMED', source: opts.reservation?.source ?? 'MANUAL' }, 201)
+    // โหมดแขก: ยืนยันการจอง + รับชำระพร้อมกัน — คืนการจอง CONFIRMED กับการชำระที่สร้างแล้ว
+    if (method === 'POST' && url === '/api/reservations/101/confirm-and-pay')
+      return ok({ reservation: { ...createdReservation, status: 'CONFIRMED' }, payment: guestPayment }, 200)
     if (method === 'POST' && url === '/api/payments') return (opts.payment ?? (() => ok({ id: 9 }, 201)))()
     // ออกใบเสร็จทันทีหลังชำระ (wizard คลิกเดียวจบ): คืน payment ที่มีเลขที่ใบเสร็จครบ สำหรับเด้งพรีวิวพิมพ์
     if (method === 'PATCH' && /^\/api\/payments\/\d+\/receipt$/.test(url))
@@ -98,8 +119,11 @@ function apiHandler(opts: { reservation?: { status: string }; payment?: () => Re
   }
 }
 
-function setup(handler: Handler) {
-  const calls = stub(handler)
+type GuestConfig = { onHold: (reservation: unknown) => void; cancel: () => void }
+
+function setup(handler: Handler | { handler: Handler; guest?: GuestConfig } = apiHandler()) {
+  const opts = typeof handler === 'function' ? { handler } : handler
+  const calls = stub(opts.handler)
   const onClose = vi.fn()
   const onSaved = vi.fn()
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
@@ -111,10 +135,23 @@ function setup(handler: Handler) {
       </button>
     )
   }
+  // หน้า /book mount wizard เองพร้อม guest props (ไม่ผ่านปุ่มไซด์บาร์) — cancel ถอด wizard ออกจากหน้าจอเหมือน setHoldType(null)
+  function GuestHost({ guest }: { guest: GuestConfig }) {
+    const [open, setOpen] = useState(true)
+    if (!open) return null
+    return (
+      <CreateReservationWizard
+        guest={{ onHold: guest.onHold, cancel: () => { setOpen(false); guest.cancel() } }}
+        onClose={onClose}
+        onSaved={onSaved}
+      />
+    )
+  }
   render(
     <QueryClientProvider client={client}>
       <CreateBookingProvider onSaved={onSaved}>
         <TestHost />
+        {opts.guest && <GuestHost guest={opts.guest} />}
       </CreateBookingProvider>
     </QueryClientProvider>,
   )
@@ -143,7 +180,19 @@ async function pickRange(start: string, end: string) {
   await userEvent.click(screen.getByRole('button', { name: 'ยืนยัน' }))
 }
 
-async function goToPayment() {
+async function goToPayment({ guest = false }: { guest?: boolean } = {}) {
+  if (guest) {
+    // โหมดแขก mount ไว้แล้วใน setup: เริ่มที่ขั้นที่พัก (seed ไม่มี) → เลือกวัน/ห้อง แล้วกด "จอง" เพื่อไปขั้นชำระเงิน
+    await pickRange(checkIn, checkOut)
+    await screen.findByText('Deluxe')
+    await userEvent.click(screen.getByRole('button', { name: /Deluxe/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'ถัดไป' }))
+    await userEvent.type(screen.getByLabelText(/ชื่อแขก/), 'สมชาย ใจดี')
+    await userEvent.type(screen.getByLabelText(/เบอร์โทร/), '0812345678') // §6: โหมดแขกบังคับเบอร์โทร
+    await userEvent.click(screen.getByRole('button', { name: 'จอง' }))
+    await screen.findByText('ยอดชำระ')
+    return
+  }
   await pickStay()
   await userEvent.click(screen.getByRole('button', { name: 'ถัดไป' }))
   await userEvent.type(screen.getByLabelText(/ชื่อแขก/), 'สมชาย ใจดี')
@@ -307,6 +356,69 @@ describe('CreateReservationWizard — step 3 Payment', () => {
   })
 })
 
+describe('CreateReservationWizard — guest mode (/book)', () => {
+  it('renders the payment step in guest mode without the counter-only hold checkbox or เก็บเงินภายหลัง', async () => {
+    const onHold = vi.fn()
+    setup({ handler: apiHandler(), guest: { onHold, cancel: vi.fn() } })
+    await goToPayment({ guest: true })
+
+    // ขั้นผู้เข้าพัก (โหมดแขก): ไม่มี checkbox "รอยืนยันการจอง" ของหน้าเคาน์เตอร์
+    expect(screen.queryByRole('checkbox', { name: 'รอยืนยันการจอง' })).not.toBeInTheDocument()
+    // ขั้นชำระเงินใช้ปุ่มฝั่งแขก ไม่มีปุ่มของหน้าเคาน์เตอร์
+    expect(screen.getByText('ยอดชำระ')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'ชำระเงิน & ยืนยันการจอง' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'เก็บเงินภายหลัง' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'ชำระเงิน & สร้างการจอง' })).not.toBeInTheDocument()
+    expect(onHold).not.toHaveBeenCalled()
+  })
+
+  it('ชำระเงิน & ยืนยันการจอง creates PENDING+DIRECT, confirms via confirm-and-pay, then hands the CONFIRMED reservation to the page', async () => {
+    const onHold = vi.fn()
+    const { calls } = setup({ handler: apiHandler({ reservation: { status: 'PENDING', source: 'DIRECT' } }), guest: { onHold, cancel: vi.fn() } })
+    await goToPayment({ guest: true })
+
+    await userEvent.click(screen.getByRole('button', { name: 'ชำระเงิน & ยืนยันการจอง' }))
+
+    const posts = calls.filter((c) => c.method === 'POST')
+    expect(posts.map((c) => c.url)).toEqual(['/api/reservations', '/api/reservations/101/confirm-and-pay'])
+    expect(posts[0].body).toMatchObject({ status: 'PENDING', source: 'DIRECT' })
+    expect(posts[1].body).toEqual({ amount: '3600.00', method: 'CASH' })
+    expect(calls.some((c) => c.method === 'PATCH' && c.url === '/api/payments/9/receipt')).toBe(true)
+    expect(onHold).toHaveBeenCalledWith(expect.objectContaining({ id: 101, status: 'CONFIRMED' }))
+    // ปิด wizard เองหลังชำระสำเร็จ (jsdom ไม่ซ่อน <dialog> ที่ปิดแล้ว จึงเช็ค attribute open)
+    await vi.waitFor(() => expect(document.querySelector('dialog')).not.toHaveAttribute('open'))
+  })
+
+  it('keeps the created reservation alive when the payment is refused and returns to the guest step', async () => {
+    const onHold = vi.fn()
+    const { calls } = setup({
+      handler: (url, init) => {
+        const method = init.method ?? 'GET'
+        if (method === 'POST' && url === '/api/reservations')
+          return ok({ ...createdReservation, status: 'PENDING', source: 'DIRECT' }, 201)
+        if (method === 'POST' && url === '/api/reservations/101/confirm-and-pay')
+          return fail('INVALID_STATUS_TRANSITION', 'Pending reservations cannot be paid.', 409)
+        return apiHandler()(url, init)
+      },
+      guest: { onHold, cancel: vi.fn() },
+    })
+    await goToPayment({ guest: true })
+
+    await userEvent.click(screen.getByRole('button', { name: 'ชำระเงิน & ยืนยันการจอง' }))
+
+    // การจองถูกสร้างแล้ว ห้ามลบ: กลับขั้นแขกพร้อมข้อผิดพลาด (serverError แสดงบนขั้นแขก) ปุ่มจองลองใหม่ได้
+    expect(await screen.findByRole('alert')).toHaveTextContent('เปลี่ยนสถานะนี้ไม่ได้จากสถานะปัจจุบัน')
+    expect(screen.getByRole('button', { name: 'จอง' })).toBeInTheDocument()
+    expect(onHold).not.toHaveBeenCalled()
+    expect(calls.filter((c) => c.method === 'POST' && c.url === '/api/reservations/101/confirm-and-pay')).toHaveLength(1)
+
+    // แขกยอมแพ้และปิด popup เอง (cancel → หน้าถอด wizard ออก) — การจองที่สร้างไว้ยังอยู่ฝั่งเซิร์ฟเวอร์ (ไม่มีการ DELETE)
+    expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(0)
+    await userEvent.click(screen.getByRole('button', { name: 'ปิดหน้าต่าง' }))
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+})
+
 describe('CreateReservationWizard — navigation', () => {
   it('opens with a step indicator showing all three steps', async () => {
     setup(apiHandler())
@@ -314,5 +426,34 @@ describe('CreateReservationWizard — navigation', () => {
     expect(screen.getByText('ที่พัก')).toBeInTheDocument()
     expect(screen.getByText('ผู้เข้าพัก')).toBeInTheDocument()
     expect(screen.getByText('ชำระเงิน')).toBeInTheDocument()
+  })
+
+  it('displays the selected room type photo in step 1 (RoomTypeList), step 2 (guest), and step 3 (payment)', async () => {
+    setup(apiHandler())
+    await openWizard()
+    await pickRange(checkIn, checkOut)
+    await screen.findByText('Deluxe')
+
+    // Step 1: RoomTypeList renders lead photos for available room types
+    const step1Images = screen.getAllByRole('img')
+    expect(step1Images.length).toBeGreaterThanOrEqual(2)
+    expect(step1Images.some((img) => img.getAttribute('src')?.startsWith('/hotel/rooms/deluxe-'))).toBe(true)
+    expect(step1Images.some((img) => img.getAttribute('src')?.startsWith('/hotel/rooms/standard-'))).toBe(true)
+
+    // Select Deluxe and advance to Step 2 (guest)
+    await userEvent.click(screen.getByRole('button', { name: /Deluxe/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'ถัดไป' }))
+
+    const step2Img = await screen.findByRole('img')
+    expect(step2Img.getAttribute('src')).toMatch(/^\/hotel\/rooms\/deluxe-/)
+    expect(screen.getByText(/Deluxe · ห้อง 205/)).toBeInTheDocument()
+
+    // Fill guest name and advance to Step 3 (payment)
+    await userEvent.type(screen.getByLabelText(/ชื่อแขก/), 'สมชาย ใจดี')
+    await userEvent.click(screen.getByRole('button', { name: 'ถัดไป' }))
+    await screen.findByText('ยอดชำระ')
+
+    const step3Img = screen.getByRole('img')
+    expect(step3Img.getAttribute('src')).toMatch(/^\/hotel\/rooms\/deluxe-/)
   })
 })

@@ -1,5 +1,6 @@
 import type { MonthlyReport } from '../../api/types'
 import { todayAtHotel } from '../../lib/date'
+import { SOURCE_LABEL } from '../../lib/labels'
 
 const MONTH_RE = /^(\d{4})-(0[1-9]|1[0-2])$/
 
@@ -118,6 +119,33 @@ export function buildMonthlyReportCsv(report: MonthlyReport): string {
       ]),
     ),
   ]
+
+  if (report.bySource && report.bySource.length > 0) {
+    lines.push(
+      '',
+      csvRow(['สรุปแยกตามช่องทางการจอง']),
+      csvRow([
+        'ช่องทาง',
+        'รหัสช่องทาง',
+        'จำนวนการจอง',
+        'คืนที่ขายได้',
+        'ADR (THB)',
+        'รายได้รวม (THB)',
+        'สัดส่วน (%)',
+      ]),
+      ...report.bySource.map((src) =>
+        csvRow([
+          SOURCE_LABEL[src.source] ?? src.source,
+          src.source,
+          src.reservationCount,
+          src.roomNightsSold,
+          src.adr,
+          src.revenue,
+          src.revenueSharePct.toFixed(2),
+        ]),
+      ),
+    )
+  }
 
   return `\uFEFF${lines.join('\n')}`
 }

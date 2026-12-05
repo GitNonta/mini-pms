@@ -21,10 +21,29 @@ export const OPERATIONAL_LABEL: Record<RoomOperationalStatus, string> = {
   OUT_OF_SERVICE: 'ปิดซ่อม',
 }
 
+export const SOURCE_ORDER: readonly ReservationSource[] = [
+  'DIRECT',
+  'AGODA',
+  'BOOKING_COM',
+  'MANUAL',
+  'WALK_IN',
+  'EXCEL_IMPORT',
+]
+
 export const SOURCE_LABEL: Record<ReservationSource, string> = {
-  MANUAL: 'หน้าเคาน์เตอร์',
-  EXCEL_IMPORT: 'นำเข้า CSV',
-  DIRECT: 'จองตรงเว็บ',
+  DIRECT: 'หน้าเว็บโรงแรม',
   AGODA: 'Agoda',
   BOOKING_COM: 'Booking.com',
+  MANUAL: 'จองผ่าน รร. (เคาน์เตอร์)',
+  WALK_IN: 'วอล์กอิน (Walk-in)',
+  EXCEL_IMPORT: 'นำเข้า Excel',
+}
+
+export const SOURCE_BAR_CLASS: Record<ReservationSource, string> = {
+  DIRECT: 'bg-brand',
+  AGODA: 'bg-info',
+  BOOKING_COM: 'bg-past-ink',
+  MANUAL: 'bg-warn',
+  WALK_IN: 'bg-book-ink',
+  EXCEL_IMPORT: 'bg-ink-mute',
 }

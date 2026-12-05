@@ -147,6 +147,49 @@ describe('reportCsv helpers', () => {
     )
     expect(lines).toContain('2026-12-01,4,30,13.33,2,1,7200.00')
     expect(lines).toContain('2026-12-02,5,30,16.67,1,0,9000.00')
+    expect(lines).not.toContain('สรุปแยกตามช่องทางการจอง')
+  })
+
+  it('appends channel breakdown section to CSV when report.bySource is provided', () => {
+    const csv = buildMonthlyReportCsv(
+      sampleReport({
+        bySource: [
+          {
+            source: 'DIRECT',
+            reservationCount: 10,
+            roomNightsSold: 30,
+            revenue: '54000.00',
+            adr: '1800.00',
+            revenueSharePct: 25,
+          },
+          {
+            source: 'AGODA',
+            reservationCount: 20,
+            roomNightsSold: 60,
+            revenue: '108000.00',
+            adr: '1800.00',
+            revenueSharePct: 50,
+          },
+          {
+            source: 'WALK_IN',
+            reservationCount: 12,
+            roomNightsSold: 30,
+            revenue: '54000.00',
+            adr: '1800.00',
+            revenueSharePct: 25,
+          },
+        ],
+      }),
+    )
+
+    const lines = csv.slice(1).split('\n')
+    expect(lines).toContain('สรุปแยกตามช่องทางการจอง')
+    expect(lines).toContain(
+      'ช่องทาง,รหัสช่องทาง,จำนวนการจอง,คืนที่ขายได้,ADR (THB),รายได้รวม (THB),สัดส่วน (%)',
+    )
+    expect(lines).toContain('หน้าเว็บโรงแรม,DIRECT,10,30,1800.00,54000.00,25.00')
+    expect(lines).toContain('Agoda,AGODA,20,60,1800.00,108000.00,50.00')
+    expect(lines).toContain('วอล์กอิน (Walk-in),WALK_IN,12,30,1800.00,54000.00,25.00')
   })
 
   it('downloads the CSV with mode-specific filename and revokes the object URL', () => {

@@ -19,6 +19,8 @@ const paymentInclude = {
   },
 } as const;
 
+export { paymentInclude };
+
 type PaymentWithReservation = {
   id: number;
   paymentNo: string;
@@ -56,7 +58,7 @@ export function toPayment(payment: PaymentWithReservation) {
 }
 
 /** รูปร่างเดียวกับ reservationCode (ADR-017): ต่อท้ายแบบสุ่มทึบ ไม่ใช้ตัวนับร่วม */
-function nextPaymentNo(paidAt: Date): string {
+export function nextPaymentNo(paidAt: Date): string {
   const day = paidAt.toISOString().slice(0, 10).replace(/-/g, "");
   const suffix = randomUUID().replace(/-/g, "").slice(0, 5).toUpperCase();
   return `PAY-${day}-${suffix}`;
@@ -203,7 +205,7 @@ paymentRoutes.patch("/:id/receipt", async (req, res) => {
   res.json({ data: toPayment(full) });
 });
 
-function amountStringToSatang(amount: string): bigint {
+export function amountStringToSatang(amount: string): bigint {
   const [whole, frac = ""] = amount.split(".");
   return BigInt(whole) * 100n + BigInt(frac.padEnd(2, "0"));
 }

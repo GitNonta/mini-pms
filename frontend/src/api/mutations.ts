@@ -26,7 +26,7 @@ export function useCreateReservation() {
   const refresh = useRefresh()
   return useMutation({
     // PENDING คือการขอถือห้องไว้ 15 นาที เซิร์ฟเวอร์จะประทับ holdExpiresAt (API_CONTRACT 4.7)
-    mutationFn: async (payload: ReservationPayload & { status?: 'PENDING' | 'CONFIRMED'; source?: 'DIRECT' }) =>
+    mutationFn: async (payload: ReservationPayload & { status?: 'PENDING' | 'CONFIRMED'; source?: 'MANUAL' | 'WALK_IN' | 'DIRECT' }) =>
       (await api.post<DataResponse<Reservation>>('/reservations', payload)).data,
     onSuccess: refresh,
   })

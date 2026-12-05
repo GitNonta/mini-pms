@@ -9,6 +9,14 @@ type ReportMode = (typeof reportModes)[number];
 
 const DAY_MS = 86_400_000;
 const DECIMAL_MONEY = /^(-?)(\d+)(?:\.(\d{1,2}))?$/;
+const ALL_SOURCES = [
+  "DIRECT",
+  "AGODA",
+  "BOOKING_COM",
+  "MANUAL",
+  "WALK_IN",
+  "EXCEL_IMPORT",
+] as const;
 
 /** แปลง Prisma Decimal หรือสตริงทศนิยม ("1800.00") เป็นจำนวนสตางค์เต็ม โดยไม่ใช้คณิตศาสตร์จุดลอยตัว */
 function toSatang(value: unknown): bigint {
@@ -113,6 +121,14 @@ reportRoutes.get("/monthly", async (req, res) => {
     roomTypeStats.set(rt.id, { roomNightsSold: 0, revenueSatang: 0n });
   }
 
+  const sourceBuckets = new Map<
+    string,
+    { reservationCount: number; roomNightsSold: number; revenueSatang: bigint }
+  >();
+  for (const source of ALL_SOURCES) {
+    sourceBuckets.set(source, { reservationCount: 0, roomNightsSold: 0, revenueSatang: 0n });
+  }
+
   const dailyBuckets = Array.from({ length: daysInMonth }, (_, idx) => ({
     date: `${String(year).padStart(4, "0")}-${mm}-${String(idx + 1).padStart(2, "0")}`,
     occupiedRoomIds: new Set<number>(),
@@ -174,6 +190,13 @@ reportRoutes.get("/monthly", async (req, res) => {
           rtStat.revenueSatang += stayRevenueSatang;
         }
 
+        const srcBucket = sourceBuckets.get(reservation.source);
+        if (srcBucket) {
+          srcBucket.reservationCount += 1;
+          srcBucket.roomNightsSold += nightsInMonth;
+          srcBucket.revenueSatang += stayRevenueSatang;
+        }
+
         for (let idx = startIdx; idx < endIdx; idx += 1) {
           dailyBuckets[idx].occupiedRoomIds.add(reservation.roomId);
           dailyBuckets[idx].revenueSatang += rateSatang;
@@ -197,6 +220,23 @@ reportRoutes.get("/monthly", async (req, res) => {
       occupancyPct: roundPct2(stat.roomNightsSold, typeCapacityRoomNights),
       revenue: formatSatang(stat.revenueSatang),
       adr: divideSatangRounded(stat.revenueSatang, stat.roomNightsSold),
+    };
+  });
+
+  const bySource = ALL_SOURCES.map((source) => {
+    const b = sourceBuckets.get(source)!;
+    const sharePct =
+      totalRevenueSatang > 0n
+        ? Number((b.revenueSatang * 10_000n * 2n + totalRevenueSatang) / (2n * totalRevenueSatang)) /
+          100
+        : 0;
+    return {
+      source,
+      reservationCount: b.reservationCount,
+      roomNightsSold: b.roomNightsSold,
+      revenue: formatSatang(b.revenueSatang),
+      adr: divideSatangRounded(b.revenueSatang, b.roomNightsSold),
+      revenueSharePct: sharePct,
     };
   });
 
@@ -232,6 +272,7 @@ reportRoutes.get("/monthly", async (req, res) => {
         cancelledCount,
       },
       byRoomType,
+      bySource,
       daily,
     },
   });

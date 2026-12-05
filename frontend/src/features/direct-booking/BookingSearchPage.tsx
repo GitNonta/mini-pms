@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useAvailableRooms, useRooms } from '../../api/queries'
 import type { Money, Reservation } from '../../api/types'
 import CreateReservationWizard from '../reservations/CreateReservationWizard'
@@ -52,6 +52,7 @@ export default function BookingSearchPage() {
   const [draft, setDraft] = useState<Range>(initial)
   const [applied, setApplied] = useState<Range>(initial)
   const [errors, setErrors] = useState<{ checkIn?: string; checkOut?: string }>({})
+  const resultsRef = useRef<HTMLElement>(null)
 
   const [holdType, setHoldType] = useState<TypeGroup | null>(null)
   const [hold, setHold] = useState<Reservation | null>(null)
@@ -81,7 +82,11 @@ export default function BookingSearchPage() {
     event.preventDefault()
     const found = validate(draft)
     setErrors(found)
-    if (Object.keys(found).length === 0) setApplied(draft)
+    if (Object.keys(found).length === 0) {
+      setApplied(draft)
+      const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      resultsRef.current?.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })
+    }
   }
 
   return (
@@ -133,7 +138,11 @@ export default function BookingSearchPage() {
                 aria-invalid={errors.checkIn ? true : undefined}
                 aria-describedby={errors.checkIn ? 'guest-checkIn-error' : undefined}
                 onChange={(event) => setDraft({ ...draft, checkIn: event.target.value })}
-                className={`field mt-1 ${errors.checkIn ? 'field-invalid' : ''}`}
+                className={`field mt-1 max-sm:bg-transparent max-sm:text-white max-sm:[color-scheme:dark] max-sm:[text-shadow:0_1px_2px_rgb(0_0_0/0.6)] ${
+                  errors.checkIn
+                    ? 'field-invalid max-sm:border-red-300 max-sm:hover:border-red-300 max-sm:focus:border-red-300 max-sm:focus:ring-red-300/30'
+                    : 'max-sm:border-white/50 max-sm:hover:border-white/80 max-sm:focus:border-white max-sm:focus:ring-white/30'
+                }`}
               />
               {errors.checkIn && (
                 <p id="guest-checkIn-error" className="mt-1 inline-block rounded bg-white/90 px-1.5 py-0.5 text-[12px] font-medium text-danger">
@@ -153,7 +162,11 @@ export default function BookingSearchPage() {
                 aria-invalid={errors.checkOut ? true : undefined}
                 aria-describedby={errors.checkOut ? 'guest-checkOut-error' : undefined}
                 onChange={(event) => setDraft({ ...draft, checkOut: event.target.value })}
-                className={`field mt-1 ${errors.checkOut ? 'field-invalid' : ''}`}
+                className={`field mt-1 max-sm:bg-transparent max-sm:text-white max-sm:[color-scheme:dark] max-sm:[text-shadow:0_1px_2px_rgb(0_0_0/0.6)] ${
+                  errors.checkOut
+                    ? 'field-invalid max-sm:border-red-300 max-sm:hover:border-red-300 max-sm:focus:border-red-300 max-sm:focus:ring-red-300/30'
+                    : 'max-sm:border-white/50 max-sm:hover:border-white/80 max-sm:focus:border-white max-sm:focus:ring-white/30'
+                }`}
               />
               {errors.checkOut && (
                 <p id="guest-checkOut-error" className="mt-1 inline-block rounded bg-white/90 px-1.5 py-0.5 text-[12px] font-medium text-danger">
@@ -167,7 +180,7 @@ export default function BookingSearchPage() {
           </form>
         </HotelGallery>
 
-        <section aria-live="polite" className="mt-6">
+        <section ref={resultsRef} aria-live="polite" className="mt-6 scroll-mt-4">
           <h2 className="text-[15px] font-semibold">
             ห้องว่าง {formatDate(applied.checkIn)} – {formatDate(applied.checkOut)} · {nights} คืน
           </h2>
@@ -188,8 +201,11 @@ export default function BookingSearchPage() {
                 {hold.nights} คืน · รวม {formatTHB(hold.totalAmount)}
               </p>
               <p className="mt-2 text-[13px] leading-relaxed">
-                กรุณาชำระเงินภายใน 15 นาที (ถึงเวลา{' '}
-                {hold.holdExpiresAt ? formatTimeAtHotel(hold.holdExpiresAt) : '-'} น.) มิฉะนั้นระบบจะยกเลิกการจองนี้และคืนห้องโดยอัตโนมัติ
+                {hold.status === 'CONFIRMED'
+                  ? 'ชำระเงินเรียบร้อย การจองได้รับการยืนยันแล้ว'
+                  : `กรุณาชำระเงินภายใน 15 นาที (ถึงเวลา ${
+                      hold.holdExpiresAt ? formatTimeAtHotel(hold.holdExpiresAt) : '-'
+                    } น.) มิฉะนั้นระบบจะยกเลิกการจองนี้และคืนห้องโดยอัตโนมัติ`}
               </p>
               <button className="btn btn-quiet mt-3 h-9 text-xs" onClick={() => setHold(null)}>
                 จองอีกห้อง
@@ -243,8 +259,8 @@ export default function BookingSearchPage() {
         </section>
 
         <p className="mt-8 rounded-lg border border-line bg-sheet px-3 py-2.5 text-[12px] leading-relaxed text-ink-soft">
-          การกด “จอง” จะล็อกห้องจริงในระบบ และต้องชำระเงินภายใน 15 นาที มิฉะนั้นระบบจะยกเลิกการจองและคืนห้องอัตโนมัติเมื่อครบเวลา
-          ยังไม่มีการรับชำระเงินออนไลน์ — ชำระที่เคาน์เตอร์แล้วเจ้าหน้าที่จะยืนยันการจองให้
+          การกด “จอง” จะพาไปขั้นชำระเงิน และล็อกห้องจริงในระบบเมื่อชำระเงินสำเร็จ — ชำระเงินไม่ทันภายใน 15 นาที
+          ระบบจะยกเลิกการจองและคืนห้องอัตโนมัติ ยังไม่มีการรับชำระเงินออนไลน์ ชำระที่เคาน์เตอร์
         </p>
         </CreateBookingProvider>
       </main>

@@ -22,3 +22,7 @@ npm-debug.log*
 # Test output
 coverage/
 test-results/
+
+# Temporary E2E / agent scratch
+.tmp-e2e/
+.agent_tmp/

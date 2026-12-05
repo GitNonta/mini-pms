@@ -11,6 +11,7 @@ import {
 } from '../../api/queries'
 import type { Payment } from '../../api/types'
 import PageHeader from '../../components/PageHeader'
+import ChannelMixCard from '../../components/ChannelMixCard'
 import { CheckIcon, ClockIcon, DownloadIcon, WalletIcon } from '../../components/icons'
 import { ErrorState } from '../../components/states'
 import { addDays, todayAtHotel } from '../../lib/date'
@@ -236,6 +237,24 @@ export default function AccountingPage() {
               dueRows={rows}
               onIssued={afterReceipt}
             />
+
+            {summary.data?.bySource && (
+              <ChannelMixCard
+                id="acc-channel-mix"
+                title="ยอดรับเงินและยอดจองแยกตามช่องทาง"
+                subtitle="เปรียบเทียบยอดรับจริง (Collected) กับยอดค้างรับ (Uncollected) ของทุกช่องทางในช่วงที่เลือก"
+                primaryColumnLabel="รับเงินแล้ว"
+                totalAmount={totals?.collected ?? '0.00'}
+                items={summary.data.bySource.map((row) => ({
+                  source: row.source,
+                  count: row.bookingCount,
+                  countLabel: 'การจอง',
+                  primaryAmount: row.collected,
+                  sharePct: row.sharePct,
+                  secondaryText: `ยอดจอง ${formatTHB(row.bookedTotal)} · ค้างรับ ${formatTHB(row.uncollected)}`,
+                }))}
+              />
+            )}
 
               <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
                 <section aria-labelledby="acc-chart-title" className="card min-w-0">
