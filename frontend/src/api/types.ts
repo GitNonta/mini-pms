@@ -3,7 +3,7 @@
 export type ReservationStatus = 'PENDING' | 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED'
 export type HousekeepingStatus = 'DIRTY' | 'CLEANING' | 'CLEAN'
 export type RoomOperationalStatus = 'ACTIVE' | 'OUT_OF_SERVICE'
-export type ReservationSource = 'MANUAL' | 'EXCEL_IMPORT' | 'DIRECT' | 'AGODA' | 'BOOKING_COM'
+export type ReservationSource = 'MANUAL' | 'WALK_IN' | 'DIRECT' | 'AGODA' | 'BOOKING_COM' | 'EXCEL_IMPORT'
 export type RoomTypeCode = 'STANDARD' | 'DELUXE' | 'SUITE'
 
 /** สตริงทศนิยม เช่น "1800.00" ห้ามคำนวณเลขทศนิยมลอยตัวบนค่านี้เด็ดขาด */
@@ -196,6 +196,16 @@ export interface MonthPoint {
   occupancyPct: number
 }
 
+export interface AccountingSourceRow {
+  source: ReservationSource
+  bookingCount: number
+  bookedTotal: Money
+  paymentCount: number
+  collected: Money
+  uncollected: Money
+  sharePct: number
+}
+
 export interface AccountingSummary {
   from: DateString
   to: DateString
@@ -205,6 +215,7 @@ export interface AccountingSummary {
   totals: AccountingTotals
   deltas: AccountingDeltas
   byMethod: MethodTotal[]
+  bySource?: AccountingSourceRow[]
   byMonth: MonthPoint[]
   recent: Payment[]
 }
@@ -246,6 +257,15 @@ export interface MonthlyReportDay {
   departures: number
 }
 
+export interface MonthlyReportSource {
+  source: ReservationSource
+  reservationCount: number
+  roomNightsSold: number
+  revenue: string
+  adr: string
+  revenueSharePct: number
+}
+
 export interface MonthlyReport {
   month: string
   monthStart: string
@@ -254,6 +274,7 @@ export interface MonthlyReport {
   mode: ReportMode
   summary: MonthlyReportSummary
   byRoomType: MonthlyReportRoomType[]
+  bySource?: MonthlyReportSource[]
   daily: MonthlyReportDay[]
 }
 

@@ -137,3 +137,67 @@
 ### Suggested next owner and action
 - Lead / Orchestrator: inspect `git diff origin/main..agent/fullstack/ota-channels`, push `agent/fullstack/ota-channels`, open PR into `main`, and review/merge.
 
+---
+
+## Channel Revenue Attribution (WALK_IN + bySource — ADR-028)
+
+- **Agent / Role:** Lead Architect (`01-gemini-architect.md`) — cross-stack Channel Mix delivery via subagents
+- **Model / Runtime:** Gemini / Antigravity
+- **Task ID:** `channel-attribution` (`ADR-028`)
+- **Status:** `REVIEW`
+- **Contract version:** `API_CONTRACT v1` revision `r10` (§2, §4.7, §4.13, §4.14)
+- **Schema version / migration:** `backend/prisma/migrations/20261205140000_walk_in_source/migration.sql`
+
+### Scope completed
+- Documented `API_CONTRACT.md` revision `r10` (§2 `WALK_IN` in `ReservationSource`, §4.7 `source` accepts `"MANUAL"` / `"WALK_IN"` / `"DIRECT"`, §4.13 `bySource` on `GET /api/reports/monthly`, §4.14 `bySource` on `GET /api/accounting/summary`) and recorded `ADR-028` in `DECISIONS.md`.
+- Added hand-written SQL migration `backend/prisma/migrations/20261205140000_walk_in_source/migration.sql` extending `reservations_source_check` with `'WALK_IN'`.
+- Extended `backend/src/validation.ts` (`createReservationBody.source` accepts `"MANUAL" | "WALK_IN" | "DIRECT"`), `backend/src/routes/reports.ts` (`bySource` with integer-satang pro-rating and `revenueSharePct`), and `backend/src/routes/accounting.ts` (`bySource` with booked total, collected, uncollected, and `sharePct`), plus backend integration tests (`backend/tests/channel-attribution.test.ts`).
+- Added shared `ChannelMixCard` component (`frontend/src/components/ChannelMixCard.tsx`, `ChannelMixCard.test.tsx`), centralized channel labels/colors/order (`frontend/src/lib/labels.ts`), API types and mutation payload widening (`frontend/src/api/types.ts`, `frontend/src/api/mutations.ts`), Dashboard client-side `bySource` attribution (`frontend/src/lib/dashboard.ts`, `dashboard.test.ts`, `DashboardPage.tsx`), Accounting `ChannelMixCard` (`AccountingPage.tsx`), Monthly Reports `ChannelMixCard` + CSV `bySource` export (`ReportsPage.tsx`, `reportCsv.ts`, `reportCsv.test.ts`), and staff-mode Counter vs Walk-in (`MANUAL` / `WALK_IN`) booking source toggle in `CreateReservationWizard.tsx`.
+
+### Files created or changed
+- **Docs:** `API_CONTRACT.md`, `DECISIONS.md`
+- **Migration & Backend:** `backend/prisma/migrations/20261205140000_walk_in_source/migration.sql`, `backend/src/validation.ts`, `backend/src/routes/reports.ts`, `backend/src/routes/accounting.ts`, `backend/tests/channel-attribution.test.ts`
+- **Frontend:** `frontend/src/api/types.ts`, `frontend/src/api/mutations.ts`, `frontend/src/lib/labels.ts`, `frontend/src/components/ChannelMixCard.tsx`, `frontend/src/components/ChannelMixCard.test.tsx`, `frontend/src/lib/dashboard.ts`, `frontend/src/lib/dashboard.test.ts`, `frontend/src/features/dashboard/DashboardPage.tsx`, `frontend/src/features/accounting/AccountingPage.tsx`, `frontend/src/features/reports/ReportsPage.tsx`, `frontend/src/features/reports/reportCsv.ts`, `frontend/src/features/reports/reportCsv.test.ts`, `frontend/src/features/reservations/CreateReservationWizard.tsx`
+- **Report:** `.agent-reports/01-gemini-architect.md`
+
+### Decisions or contract changes requested
+- `ADR-028` recorded in `DECISIONS.md` and `API_CONTRACT.md` bumped to `v1` revision `r10` (additive only; `POST /api/reservations` still defaults `source` to `"MANUAL"`).
+
+### Sub-agents used
+- **Contract & Migration subagent** — `API_CONTRACT.md` (r10), `DECISIONS.md` (ADR-028), `backend/prisma/migrations/20261205140000_walk_in_source/migration.sql` — verified by diff inspection and `prisma migrate deploy` on `pms` and `pms_test`.
+- **Backend subagent** — `backend/src/validation.ts`, `backend/src/routes/reports.ts`, `backend/src/routes/accounting.ts`, `backend/tests/channel-attribution.test.ts` — verified via `npx tsc --noEmit`, `npm run build`, and `30/30 PASS` backend test run on `pms_test`.
+- **Frontend Dashboard & Reports subagent** — `frontend/src/lib/dashboard.ts`, `dashboard.test.ts`, `DashboardPage.tsx`, `ReportsPage.tsx`, `reportCsv.ts`, `reportCsv.test.ts` — verified via `typecheck`, `lint`, `vitest run`, and `vite build`.
+- **Frontend Accounting, Shared Card & Wizard subagent** — `frontend/src/api/types.ts`, `mutations.ts`, `labels.ts`, `ChannelMixCard.tsx`, `ChannelMixCard.test.tsx`, `AccountingPage.tsx`, `CreateReservationWizard.tsx` — verified via `typecheck`, `lint`, `vitest run`, and `vite build`.
+- **Worktree Assembly subagent** — assembled clean branch `agent/fullstack/channel-attribution` from `origin/agent/fullstack/ota-channels` in an isolated worktree without `fe-14` changes, verified backend and frontend builds/tests, committed in 3 Conventional Commits, and removed the worktree cleanly.
+
+### Tests executed
+| Command | Result | Evidence / Notes |
+|---|---|---|
+| `npx tsc --noEmit` (`backend/`, worktree) | PASS | Exit 0, zero TypeScript errors |
+| `npm run build` (`backend/`, worktree) | PASS | Exit 0 (`tsc -p tsconfig.json`) |
+| `npm run typecheck` (`frontend/`, worktree) | PASS | Exit 0 (`tsc -b --noEmit`) |
+| `npm run lint` (`frontend/`, worktree) | PASS | Exit 0 (`eslint .`) |
+| `npm test -- --run` (`frontend/`, worktree) | PASS | 24 test files passed (24), 202 tests passed (202), including `ChannelMixCard.test.tsx` (3/3), `dashboard.test.ts` (17/17), `DashboardPage.test.tsx` (5/5), `AccountingPage.test.tsx` (13/13), `ReportsPage.test.tsx` (5/5), `CreateReservationWizard.test.tsx` (10/10) |
+| `npm run build` (`frontend/`, worktree) | PASS | Exit 0 (`vite build`, 122 modules transformed in 552ms) |
+| Channel Mix backend test suites against `pms_test` (orchestrator run) | PASS | 30/30 tests passed (including `channel-attribution.test.ts` covering `WALK_IN` validation and `bySource` in `/api/reports/monthly` and `/api/accounting/summary`) |
+
+### Tests not executed
+- Backend PostgreSQL integration tests (`channel-attribution.test.ts` and legacy suites) inside the isolated worktree: executed by the orchestrator against `pms_test` (`30/30 PASS`); backend `tsc --noEmit` and `npm run build` were executed in the isolated worktree.
+
+### Known limitations / risks
+- Historical walk-in reservations created before `20261205140000_walk_in_source` remain tagged `MANUAL`; only new bookings tagged with the Walk-in toggle are attributed to `WALK_IN`.
+- `DashboardPage` computes `bySource` client-side from `GET /api/reservations` matching existing Dashboard KPI semantics, while `/accounting` and `/reports` consume server-computed `bySource`.
+- Branch `agent/fullstack/channel-attribution` is stacked on `origin/agent/fullstack/ota-channels` (PR #78) because `AGODA` and `BOOKING_COM` are part of the shared six-channel taxonomy.
+
+### Blockers / help needed
+- None.
+
+### Git information
+- Branch: `agent/fullstack/channel-attribution` (branched from `origin/agent/fullstack/ota-channels` at `ada26a8`)
+- Commit(s): see PR commit list (3 Conventional Commits: docs, backend/migration/tests, frontend/report)
+- Pull Request URL (PR into `main` is required before review): pending orchestrator push & PR creation
+- Diff / patch location: `origin/agent/fullstack/ota-channels..agent/fullstack/channel-attribution`
+
+### Suggested next owner and action
+- Lead / Orchestrator: inspect `git diff origin/agent/fullstack/ota-channels..agent/fullstack/channel-attribution`, push `agent/fullstack/channel-attribution`, open PR into `main` (noting dependency on PR #78 `agent/fullstack/ota-channels`), and review/merge.
+

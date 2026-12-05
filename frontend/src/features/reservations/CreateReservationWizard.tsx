@@ -144,6 +144,7 @@ export default function CreateReservationWizard({ onClose, onSaved, seed }: Prop
   const [errors, setErrors] = useState<FormErrors>({})
   const [guestTouched, setGuestTouched] = useState(false)
   const [confirmPending, setConfirmPending] = useState(false)
+  const [bookingSource, setBookingSource] = useState<'MANUAL' | 'WALK_IN'>('MANUAL')
   const [serverError, setServerError] = useState<unknown>(null)
   const [created, setCreated] = useState<Reservation | null>(null)
   const [amount, setAmount] = useState('')
@@ -221,7 +222,11 @@ export default function CreateReservationWizard({ onClose, onSaved, seed }: Prop
 
   const createReservation = (): Promise<Reservation> =>
     new Promise((resolve, reject) => {
-      const payload = { ...toPayload(buildFormValues()), status: confirmPending ? ('PENDING' as const) : ('CONFIRMED' as const) }
+      const payload = {
+        ...toPayload(buildFormValues()),
+        status: confirmPending ? ('PENDING' as const) : ('CONFIRMED' as const),
+        ...(bookingSource === 'WALK_IN' ? { source: 'WALK_IN' as const } : {}),
+      }
       create.mutate(payload, { onSuccess: resolve, onError: reject })
     })
 
@@ -442,6 +447,34 @@ export default function CreateReservationWizard({ onClose, onSaved, seed }: Prop
 
             {step === 'guest' && (
               <div className="space-y-3">
+                <div className="space-y-1">
+                  <p className="text-[12.5px] font-medium text-ink-soft">ช่องทางการจอง</p>
+                  <div role="group" aria-label="ช่องทางการจอง" className="grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        { value: 'MANUAL', label: 'จองผ่าน รร. (เคาน์เตอร์)' },
+                        { value: 'WALK_IN', label: 'วอล์กอิน (Walk-in)' },
+                      ] as const
+                    ).map((opt) => {
+                      const active = bookingSource === opt.value
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setBookingSource(opt.value)}
+                          className={`rounded-md border px-3 py-2 text-[13px] font-medium transition-colors ${
+                            active
+                              ? 'border-brand bg-brand-soft text-brand-dark'
+                              : 'border-line bg-surface text-ink-soft hover:border-line-strong hover:text-ink'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
                 <ReservationForm
                   values={buildFormValues()}
                   errors={errors}

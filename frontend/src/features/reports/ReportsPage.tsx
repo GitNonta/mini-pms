@@ -7,6 +7,7 @@ import type {
   MonthlyReportSummary,
   ReportMode,
 } from '../../api/types'
+import ChannelMixCard from '../../components/ChannelMixCard'
 import PageHeader from '../../components/PageHeader'
 import {
   BedIcon,
@@ -432,6 +433,24 @@ export default function ReportsPage() {
       <>
         <SummaryKpiGrid summary={report.summary} daysInMonth={report.daysInMonth} />
         <RoomTypeBreakdownCard rows={report.byRoomType} summary={report.summary} />
+        {report.bySource && (
+          <ChannelMixCard
+            id="report-source-heading"
+            title="สรุปยอดแยกตามช่องทางการจอง"
+            subtitle="เปรียบเทียบจำนวนการจอง คืนที่ขายได้ ราคาเฉลี่ยต่อคืน (ADR) และสัดส่วนรายได้ของแต่ละช่องทาง"
+            primaryColumnLabel="รายได้รวม"
+            totalAmount={report.summary.revenue}
+            emptyMessage="ยังไม่มีรายได้จากช่องทางการจองในเดือนนี้"
+            items={report.bySource.map((row) => ({
+              source: row.source,
+              count: row.reservationCount,
+              countLabel: 'รายการ',
+              primaryAmount: row.revenue,
+              sharePct: row.revenueSharePct,
+              secondaryText: `${row.roomNightsSold.toLocaleString()} คืน · ADR ${formatTHB(row.adr)}`,
+            }))}
+          />
+        )}
         <DailyBreakdownCard days={report.daily} summary={report.summary} />
       </>
     )

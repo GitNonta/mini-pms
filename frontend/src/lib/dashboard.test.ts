@@ -413,8 +413,95 @@ describe('summarizeDashboard', () => {
       reservationCount: 0,
     })
     expect(summary.byRoomType).toEqual([])
+    expect(summary.bySource).toHaveLength(6)
+    expect(
+      summary.bySource.every(
+        (s) => s.reservationCount === 0 && s.nightsSold === 0 && s.revenue === '0.00' && s.sharePct === 0,
+      ),
+    ).toBe(true)
     expect(summary.forecast7Days).toHaveLength(7)
     expect(summary.forecast7Days.every((d) => d.occupied === 0 && d.sellable === 0 && d.pct === 0)).toBe(true)
     expect(summary.roomsNeedingCleaning).toEqual([])
+  })
+
+  it('computes monthly bySource breakdown across DIRECT, AGODA, WALK_IN, and MANUAL with exact sharePct', () => {
+    const channelReservations: Reservation[] = [
+      // DIRECT: 2 nights * 2000.00 = 4000.00 (40.0%)
+      makeReservation({
+        id: 101,
+        room: { id: 101, roomNumber: '101', roomType: 'Standard' },
+        checkIn: '2026-12-05',
+        checkOut: '2026-12-07',
+        nights: 2,
+        nightlyRate: '2000.00',
+        totalAmount: '4000.00',
+        status: 'CONFIRMED',
+        source: 'DIRECT',
+      }),
+      // AGODA: 3 nights * 1000.00 = 3000.00 (30.0%)
+      makeReservation({
+        id: 102,
+        room: { id: 102, roomNumber: '102', roomType: 'Standard' },
+        checkIn: '2026-12-10',
+        checkOut: '2026-12-13',
+        nights: 3,
+        nightlyRate: '1000.00',
+        totalAmount: '3000.00',
+        status: 'CHECKED_IN',
+        source: 'AGODA',
+      }),
+      // WALK_IN: 1 night * 2000.00 = 2000.00 (20.0%)
+      makeReservation({
+        id: 103,
+        room: { id: 103, roomNumber: '103', roomType: 'Standard' },
+        checkIn: '2026-12-04',
+        checkOut: '2026-12-05',
+        nights: 1,
+        nightlyRate: '2000.00',
+        totalAmount: '2000.00',
+        status: 'CHECKED_IN',
+        source: 'WALK_IN',
+      }),
+      // MANUAL: cross-month Dec 31 -> Jan 2 => 1 night in Dec * 1000.00 = 1000.00 (10.0%)
+      makeReservation({
+        id: 104,
+        room: { id: 201, roomNumber: '201', roomType: 'Deluxe' },
+        checkIn: '2026-12-31',
+        checkOut: '2027-01-02',
+        nights: 2,
+        nightlyRate: '1000.00',
+        totalAmount: '2000.00',
+        status: 'CONFIRMED',
+        source: 'MANUAL',
+      }),
+      // CANCELLED AGODA booking must be excluded
+      makeReservation({
+        id: 105,
+        room: { id: 301, roomNumber: '301', roomType: 'Suite' },
+        checkIn: '2026-12-15',
+        checkOut: '2026-12-18',
+        nights: 3,
+        nightlyRate: '5000.00',
+        totalAmount: '15000.00',
+        status: 'CANCELLED',
+        source: 'AGODA',
+      }),
+    ]
+
+    const summary = summarizeDashboard({
+      rooms: sampleRooms,
+      reservations: channelReservations,
+      today,
+    })
+
+    expect(summary.monthly.revenue).toBe('10000.00')
+    expect(summary.bySource).toEqual([
+      { source: 'DIRECT', reservationCount: 1, nightsSold: 2, revenue: '4000.00', sharePct: 40 },
+      { source: 'AGODA', reservationCount: 1, nightsSold: 3, revenue: '3000.00', sharePct: 30 },
+      { source: 'BOOKING_COM', reservationCount: 0, nightsSold: 0, revenue: '0.00', sharePct: 0 },
+      { source: 'MANUAL', reservationCount: 1, nightsSold: 1, revenue: '1000.00', sharePct: 10 },
+      { source: 'WALK_IN', reservationCount: 1, nightsSold: 1, revenue: '2000.00', sharePct: 20 },
+      { source: 'EXCEL_IMPORT', reservationCount: 0, nightsSold: 0, revenue: '0.00', sharePct: 0 },
+    ])
   })
 })
