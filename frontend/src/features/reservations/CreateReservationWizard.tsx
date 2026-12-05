@@ -1,18 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+/**
+ * หน้าต่างสร้างการจองแบบ 3 ขั้นตอน (ที่พัก → ผู้เข้าพัก → ชำระเงิน)
+ * ควบคุมสถานะของฟอร์ม การเปลี่ยนขั้น และคำสั่งสร้างการจอง/รับชำระ ทั้งโหมดเคาน์เตอร์และโหมดจองตรงฝั่งแขก
+ */
+import { useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../../api/client'
 import { useAvailableRooms, useRooms } from '../../api/queries'
 import { useCreatePayment, useCreateReservation } from '../../api/mutations'
 import { useSaveReceipt } from '../../components/CreateBooking'
-import type { AvailableRoom, DataResponse, Payment, PaymentMethod, Reservation, Room } from '../../api/types'
+import type { DataResponse, Payment, PaymentMethod, Reservation } from '../../api/types'
 import { XIcon, CheckIcon } from '../../components/icons'
 import { formatDate, formatTimeAtHotel, isValidDate, nightsBetween, todayAtHotel } from '../../lib/date'
 import { describeError } from '../../lib/errors'
 import { formatTHB, multiplyDecimal } from '../../lib/money'
 import { emptyValues, toPayload, validate, type FormErrors, type FormValues } from '../../lib/reservationForm'
-import DateRangeField from '../../components/DateRangeField'
 import { roomPhotos } from '../direct-booking/RoomPhotoStrip'
-import ReservationForm from './ReservationForm'
-import RoomTypeList from './RoomTypeList'
+import WizardGuestStep from './WizardGuestStep'
+import WizardPaymentStep from './WizardPaymentStep'
+import WizardStayStep, { type StayState } from './WizardStayStep'
 
 const STEPS = [
   { key: 'stay', label: 'ที่พัก', caption: 'Stay' },
@@ -21,12 +25,6 @@ const STEPS = [
 ] as const
 
 type Step = (typeof STEPS)[number]['key']
-
-const METHOD_LABEL: Record<PaymentMethod, string> = { CASH: 'เงินสด', CARD: 'บัตรเครดิต', TRANSFER: 'โอนเงิน' }
-
-const DEPOSIT_HINT = 'ชำระเงินทันทีหลังสร้างการจอง (ยอดตามที่กรอก)' as const
-
-const GUEST_DEPOSIT_HINT = 'ชำระเงินเพื่อยืนยันการจองของคุณทันที (ยอดตามที่กรอก)' as const
 
 interface Props {
   onClose: () => void
@@ -40,100 +38,22 @@ interface Props {
   guest?: { onHold: (reservation: Reservation) => void; cancel: () => void }
 }
 
-interface StayState {
-  checkIn: string
-  checkOut: string
-  adults: number
-  children: number
-  roomId: number | null
+/** ตรวจและจัดรูปยอดชำระเป็นทศนิยม 2 ตำแหน่ง (หลีกเลี่ยง float) — คืน null ถ้ายอดไม่ถูกต้อง */
+function normalizePaymentAmount(raw: string): string | null {
+  const parsed = /^\d+(\.\d{1,2})?$/.exec(raw.trim())
+  if (!parsed || Number(raw) <= 0) return null
+  return parsed[0].includes('.')
+    ? `${parsed[0].split('.')[0]}.${parsed[0].split('.')[1].padEnd(2, '0')}`
+    : `${parsed[0]}.00`
 }
 
-function StayDates({ stay, onChange }: { stay: StayState; onChange: (patch: Partial<StayState>) => void }) {
-  return (
-    <div className="rounded-lg border border-line bg-sheet p-3">
-      <DateRangeField
-        checkIn={stay.checkIn}
-        checkOut={stay.checkOut}
-        required={false}
-        idPrefix="cw"
-        onChange={(field, value) => onChange(field === 'checkIn' ? { checkIn: value, checkOut: value !== '' && value >= stay.checkOut ? '' : stay.checkOut } : { checkOut: value })}
-      />
-    </div>
-  )
-}
-
-function Stepper({
-  label,
-  caption,
-  value,
-  min,
-  onChange,
-}: {
-  label: string
-  caption: string
-  value: number
-  min: number
-  onChange: (next: number) => void
-}) {
-  const id = `cw-${label}`
-  return (
-    <div className="flex items-center justify-between rounded-lg border border-line bg-surface px-3 py-2.5">
-      <div>
-        <p id={id} className="text-[13px] font-medium text-ink">
-          {label}
-        </p>
-        <p className="text-[11px] text-ink-mute">{caption}</p>
-      </div>
-      <div className="flex items-center gap-2" role="group" aria-labelledby={id}>
-        <button
-          type="button"
-          aria-label={`ลด${label}`}
-          disabled={value <= min}
-          onClick={() => onChange(value - 1)}
-          className="btn-icon size-9 rounded-full text-base"
-        >
-          −
-        </button>
-        <span aria-live="polite" className="w-8 text-center text-[15px] font-semibold tabular-nums">
-          {value}
-        </span>
-        <button
-          type="button"
-          aria-label={`เพิ่ม${label}`}
-          onClick={() => onChange(value + 1)}
-          className="btn-icon size-9 rounded-full text-base"
-        >
-          +
-        </button>
-      </div>
-    </div>
-  )
-}
-
-/** จัดกลุ่มห้องว่างตามประเภท นับจำนวนว่างจริงต่อประเภท ไม่เดาความจุหรือขนาดห้องที่สัญญาไม่มี */
-function groupAvailable(available: AvailableRoom[], rooms: Room[]) {
-  const meta = new Map<string, { code: string; name: string }>()
-  for (const room of rooms) meta.set(room.roomNumber, { code: room.roomType.code, name: room.roomType.name })
-
-  interface Group {
-    code: string
-    name: string
-    basePrice: string
-    rooms: { id: number; roomNumber: string }[]
+/** ออกใบเสร็จแบบ best-effort (PATCH เป็น idempotent): ออกไม่สำเร็จยังปิดปกติและออกภายหลังได้จากหน้าบัญชี */
+async function issueReceiptBestEffort(payment: Payment): Promise<Payment> {
+  try {
+    return (await api.patch<DataResponse<Payment>>(`/payments/${payment.id}/receipt`, {})).data
+  } catch {
+    return payment
   }
-  const groups = new Map<string, Group>()
-  for (const room of available) {
-    const info = meta.get(room.roomNumber)
-    const group = groups.get(info?.code ?? `room-${room.id}`) ?? {
-      code: info?.code ?? `room-${room.id}`,
-      name: info?.name ?? `ห้อง ${room.roomNumber}`,
-      basePrice: room.basePrice,
-      rooms: [],
-    }
-    group.rooms.push({ id: room.id, roomNumber: room.roomNumber })
-    groups.set(group.code, group)
-  }
-  return [...groups.values()].sort((a, b) => a.code.localeCompare(b.code))
 }
 
 export default function CreateReservationWizard({ onClose, onSaved, seed, guest }: Props) {
@@ -160,6 +80,7 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
   const [method, setMethod] = useState<PaymentMethod>('CASH')
   const [payProblem, setPayProblem] = useState<string | null>(null)
   const [confirmDismiss, setConfirmDismiss] = useState(false)
+
   const rooms = useRooms()
   const datesReady = isValidDate(stay.checkIn) && isValidDate(stay.checkOut) && nightsBetween(stay.checkIn, stay.checkOut) >= 1
   const available = useAvailableRooms(stay.checkIn, stay.checkOut, datesReady)
@@ -212,8 +133,6 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
   // ยอดชำระ: ค่าที่แสดง = ค่าที่ผู้ใช้พิมพ์เอง หรือยอดรวมเต็มถ้ายังไม่ได้แก้ (derived state ไม่ต้องใช้ effect)
   const effectiveAmount = amountTouched || !total ? amount : total.split('.')[0]
 
-  const groups = useMemo(() => (available.data ? groupAvailable(available.data, rooms.data ?? []) : []), [available.data, rooms.data])
-
   const canNext = Boolean(
     stay.checkIn &&
       stay.checkOut &&
@@ -236,6 +155,11 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
     onSaved(message)
     dialogRef.current?.close()
   }
+
+  const savedWithoutPaymentMessage = (reservation: Reservation) =>
+    confirmPending
+      ? `สร้างการจอง ${reservation.reservationCode} แล้ว · ถือห้องถึง ${reservation.holdExpiresAt ? `${formatTimeAtHotel(reservation.holdExpiresAt)} น.` : '15 นาที'}`
+      : `สร้างการจอง ${reservation.reservationCode} แล้ว · ยืนยันการจองทันที`
 
   const createReservation = (): Promise<Reservation> =>
     new Promise((resolve, reject) => {
@@ -272,14 +196,11 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
       setStep('guest')
       return
     }
-    const parsed = /^\d+(\.\d{1,2})?$/.exec(effectiveAmount.trim())
-    if (!parsed || Number(effectiveAmount) <= 0) {
+    const normalized = normalizePaymentAmount(effectiveAmount)
+    if (!normalized) {
       setPayProblem('กรอกยอดชำระเป็นจำนวนเงินมากกว่า 0')
       return
     }
-    const normalized = parsed[0].includes('.')
-      ? `${parsed[0].split('.')[0]}.${parsed[0].split('.')[1].padEnd(2, '0')}`
-      : `${parsed[0]}.00`
     let r: Reservation | null = null
     try {
       r = await createReservation()
@@ -289,13 +210,7 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
           method,
         })
       ).data
-      let receiptPayment = confirmed.payment
-      // ออกใบเสร็จแบบ best-effort เหมือนหน้าเคาน์เตอร์ (PATCH เป็น idempotent): ออกไม่สำเร็จ = ปิดปกติ ออกใบเสร็จภายหลังได้จากหน้าบัญชี
-      try {
-        receiptPayment = (await api.patch<DataResponse<Payment>>(`/payments/${confirmed.payment.id}/receipt`, {})).data
-      } catch {
-        receiptPayment = confirmed.payment
-      }
+      const receiptPayment = await issueReceiptBestEffort(confirmed.payment)
       // เก็บใบเสร็จนอกต้นไม้ wizard (ผ่าน context) ก่อนปิด — wizard ถูกถอดทันทีที่ปิด ใบเสร็จที่ mount ข้างในจึงยังแสดงได้
       saveReceipt({ payment: receiptPayment, due: null })
       guest?.onHold(confirmed.reservation)
@@ -317,11 +232,7 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
     }
     try {
       const r = await createReservation()
-      finish(
-        confirmPending
-          ? `สร้างการจอง ${r.reservationCode} แล้ว · ถือห้องถึง ${r.holdExpiresAt ? `${formatTimeAtHotel(r.holdExpiresAt)} น.` : '15 นาที'}`
-          : `สร้างการจอง ${r.reservationCode} แล้ว · ยืนยันการจองทันที`,
-      )
+      finish(savedWithoutPaymentMessage(r))
     } catch (err) {
       setServerError(err)
       setStep('guest')
@@ -337,14 +248,11 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
       setStep('guest')
       return
     }
-    const parsed = /^\d+(\.\d{1,2})?$/.exec(effectiveAmount.trim())
-    if (!parsed || Number(effectiveAmount) <= 0) {
+    const normalized = normalizePaymentAmount(effectiveAmount)
+    if (!normalized) {
       setPayProblem('กรอกยอดชำระเป็นจำนวนเงินมากกว่า 0')
       return
     }
-    const normalized = parsed[0].includes('.')
-      ? `${parsed[0].split('.')[0]}.${parsed[0].split('.')[1].padEnd(2, '0')}`
-      : `${parsed[0]}.00`
     try {
       const r = await createReservation()
       let paid: Payment | null = null
@@ -360,13 +268,7 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
         )
         return
       }
-      // ออกใบเสร็จทันทีในคลิกเดียว (PATCH เป็น idempotent) แล้วเด้งพรีวิวพิมพ์ทันที; ออกไม่สำเร็จ = ปิดปกติ ออกใบเสร็จภายหลังได้จากหน้าบัญชี
-      let receiptPayment: Payment | null = paid
-      try {
-        if (paid) receiptPayment = (await api.patch<DataResponse<Payment>>(`/payments/${paid.id}/receipt`, {})).data
-      } catch {
-        receiptPayment = paid
-      }
+      const receiptPayment = paid ? await issueReceiptBestEffort(paid) : null
       if (receiptPayment) {
         // เก็บใบเสร็จนอกต้นไม้ wizard (ผ่าน context) — onSaved ปิด wizard ทันที ใบเสร็จที่ mount ข้างในจะหายตาม
         saveReceipt({ payment: receiptPayment, due: null })
@@ -383,11 +285,7 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
   const closeAfterProblem = () => {
     dialogRef.current?.close()
     if (created) {
-      onSaved(
-        confirmPending
-          ? `สร้างการจอง ${created.reservationCode} แล้ว · ถือห้องถึง ${created.holdExpiresAt ? `${formatTimeAtHotel(created.holdExpiresAt)} น.` : '15 นาที'}`
-          : `สร้างการจอง ${created.reservationCode} แล้ว · ยืนยันการจองทันที`,
-      )
+      onSaved(savedWithoutPaymentMessage(created))
     } else {
       onClose()
     }
@@ -488,196 +386,57 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
             )}
 
             {step === 'stay' && (
-              <div className="space-y-3">
-                <StayDates stay={stay} onChange={patchStay} />
-
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <Stepper label="ผู้ใหญ่" caption="อายุ 15 ปีขึ้นไป" value={stay.adults} min={1} onChange={(adults) => patchStay({ adults })} />
-                  <Stepper
-                    label="เด็ก"
-                    caption="อายุ 0-12 ปี"
-                    value={stay.children}
-                    min={0}
-                    onChange={(children) => patchStay({ children })}
-                  />
-                </div>
-
-                <div>
-                  <p className="text-[12.5px] font-medium text-ink-soft">ประเภทห้อง</p>
-                  <p className="text-[11px] text-ink-mute">
-                    ระบบคัดห้องว่างตามช่วงวันที่เลือกให้แล้ว
-                    {stay.checkIn && stay.checkOut && nights > 0 ? ` (${formatDate(stay.checkIn)} – ${formatDate(stay.checkOut)})` : ''}
-                  </p>
-                  {nights < 1 && stay.checkOut ? <p className="mt-1 text-[12px] font-medium text-danger">วันเช็คเอาท์ต้องหลังวันเช็คอิน</p> : null}
-                  {available.isPending && stay.checkIn && stay.checkOut && <p className="mt-2 text-[13px] text-ink-soft">กำลังค้นหาห้องว่าง…</p>}
-                  {available.isError && (
-                    <p role="alert" className="mt-2 rounded-lg border border-danger/25 bg-danger-soft p-3 text-[13px] text-danger">
-                      {describeError(available.error)}
-                    </p>
-                  )}
-                  {available.data && available.data.length === 0 && (
-                    <p className="mt-2 rounded-lg border border-line bg-sheet p-3 text-[13px] text-ink-soft">
-                      ไม่มีห้องว่างในช่วงวันที่เลือก ลองเปลี่ยนวันหรือลดจำนวนห้อง
-                    </p>
-                  )}
-                  {groups.length > 0 && (
-                    <RoomTypeList
-                      groups={groups}
-                      nights={nights}
-                      selectedRoomId={stay.roomId}
-                      onSelectRoom={(roomId) => patchStay({ roomId })}
-                    />
-                  )}
-                </div>
-              </div>
+              <WizardStayStep
+                stay={stay}
+                nights={nights}
+                rooms={rooms.data ?? []}
+                available={available}
+                onPatchStay={patchStay}
+              />
             )}
 
             {step === 'guest' && (
-              <div className="space-y-3">
-                {selectedRoomDetail && selectedPhoto && (
-                  <div className="flex items-center gap-3 rounded-lg border border-line bg-sheet p-3">
-                    <img
-                      src={selectedPhoto.src}
-                      alt={selectedPhoto.alt}
-                      className="h-16 w-24 shrink-0 rounded-md border border-line object-cover"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[14px] font-semibold text-ink">
-                        {selectedRoomDetail.roomType.name} · ห้อง {selectedRoomDetail.roomNumber}
-                      </p>
-                      <p className="text-[12px] text-ink-mute">
-                        {stay.checkIn && stay.checkOut ? `${formatDate(stay.checkIn)} – ${formatDate(stay.checkOut)} (${nights} คืน)` : '-'}
-                      </p>
-                      {total && <p className="mt-0.5 text-[13px] font-semibold tabular-nums text-brand-dark">{formatTHB(total)}</p>}
-                    </div>
-                  </div>
-                )}
-                {!guest && (
-                  <div className="space-y-1">
-                    <p className="text-[12.5px] font-medium text-ink-soft">ช่องทางการจอง</p>
-                    <div role="group" aria-label="ช่องทางการจอง" className="grid grid-cols-2 gap-2">
-                      {(
-                        [
-                          { value: 'MANUAL', label: 'จองผ่าน รร. (เคาน์เตอร์)' },
-                          { value: 'WALK_IN', label: 'วอล์กอิน (Walk-in)' },
-                        ] as const
-                      ).map((opt) => {
-                        const active = bookingSource === opt.value
-                        return (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            aria-pressed={active}
-                            onClick={() => setBookingSource(opt.value)}
-                            className={`rounded-md border px-3 py-2 text-[13px] font-medium transition-colors ${
-                              active
-                                ? 'border-brand bg-brand-soft text-brand-dark'
-                                : 'border-line bg-surface text-ink-soft hover:border-line-strong hover:text-ink'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )}
-                <ReservationForm
-                  values={buildFormValues()}
-                  errors={errors}
-                  rooms={rooms.data ?? []}
-                  onChange={change}
-                  isCreate
-                  pendingHold={confirmPending}
-                  onPendingHoldChange={setConfirmPending}
-                  guestOnly
-                />
-                {Object.values(errors).some(Boolean) && (
-                  <p role="alert" className="rounded-lg border border-danger/25 bg-danger-soft p-3 text-sm font-medium text-danger">
-                    ข้อมูลไม่ครบถ้วน กรุณาแก้ไขช่องที่มีข้อความสีแดง
-                  </p>
-                )}
-                {/* โหมดแขก: ปุ่ม "จอง" ไม่สร้างการจองทันที แต่ไปขั้นชำระเงินก่อน (ชำระภายใน 15 นาทีตาม ADR-025) */}
-                {guest && (
-                  <p className="text-[12px] text-ink-mute">
-                    กด “จอง” เพื่อไปขั้นชำระเงิน การจองจะถูกยืนยันเมื่อชำระเงินเรียบร้อย
-                  </p>
-                )}
-              </div>
+              <WizardGuestStep
+                selectedRoomDetail={selectedRoomDetail}
+                selectedPhoto={selectedPhoto}
+                checkIn={stay.checkIn}
+                checkOut={stay.checkOut}
+                nights={nights}
+                total={total}
+                isGuestMode={Boolean(guest)}
+                bookingSource={bookingSource}
+                onBookingSourceChange={setBookingSource}
+                formValues={buildFormValues()}
+                errors={errors}
+                rooms={rooms.data ?? []}
+                onFieldChange={change}
+                confirmPending={confirmPending}
+                onConfirmPendingChange={setConfirmPending}
+              />
             )}
 
             {step === 'payment' && (
-              <div className="space-y-3">
-                <div className="flex items-start gap-3.5 rounded-lg border border-line bg-sheet p-3.5">
-                  {selectedPhoto && (
-                    <img
-                      src={selectedPhoto.src}
-                      alt={selectedPhoto.alt}
-                      className="h-16 w-24 shrink-0 rounded-md border border-line object-cover"
-                    />
-                  )}
-                  <dl className="grid min-w-0 flex-1 grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 text-[13px]">
-                    <dt className="text-ink-mute">ห้อง</dt>
-                    <dd>
-                      {selectedRoom ? `ห้อง ${selectedRoom.roomNumber}` : '-'} · {guestCount} ผู้เข้าพัก
-                    </dd>
-                    <dt className="text-ink-mute">เข้าพัก</dt>
-                    <dd>
-                      {stay.checkIn && stay.checkOut ? `${formatDate(stay.checkIn)} – ${formatDate(stay.checkOut)} (${nights} คืน)` : '-'}
-                    </dd>
-                    <dt className="text-ink-mute">ราคาต่อคืน</dt>
-                    <dd>{perNight ? formatTHB(perNight) : '-'}</dd>
-                    <dt className="text-ink-mute">ยอดรวม</dt>
-                    <dd className="text-[15px] font-bold text-brand-dark tabular-nums">{total ? formatTHB(total) : '-'}</dd>
-                  </dl>
-                </div>
-
-                <div>
-                  <label htmlFor="cw-amount" className="block text-[12.5px] font-medium text-ink-soft">
-                    ยอดชำระ
-                  </label>
-                  <input
-                    id="cw-amount"
-                    inputMode="decimal"
-                    value={effectiveAmount}
-                    onChange={(e) => {
-                      setAmount(e.target.value)
-                      setAmountTouched(true)
-                      setPayProblem(null)
-                    }}
-                    className="field mt-1"
-                  />
-                  <p className="mt-1 text-[11px] text-ink-mute">เติมยอดรวมให้อัตโนมัติ แก้ไขได้เพื่อรับมัดจำ</p>
-                </div>
-
-                <fieldset>
-                  <legend className="text-[12.5px] font-medium text-ink-soft">ช่องทางการชำระ</legend>
-                  <div className="mt-1 flex flex-wrap gap-2">
-                    {(Object.keys(METHOD_LABEL) as PaymentMethod[]).map((m) => (
-                      <label
-                        key={m}
-                        className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-[13px] font-medium transition-colors ${
-                          method === m ? 'border-brand bg-brand-soft text-brand-dark' : 'border-line bg-surface text-ink-soft hover:border-line-strong'
-                        }`}
-                      >
-                        <input type="radio" name="cw-method" value={m} checked={method === m} onChange={() => setMethod(m)} className="accent-[#2f7f5c]" />
-                        {METHOD_LABEL[m]}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-
-                <p className="text-[11px] text-ink-mute">{guest ? GUEST_DEPOSIT_HINT : DEPOSIT_HINT}</p>
-
-                {payProblem && (
-                  <div role="alert" className="rounded-lg border border-warn/30 bg-warn-soft p-3.5 text-sm">
-                    <p className="font-semibold text-warn">{payProblem}</p>
-                    <button type="button" onClick={closeAfterProblem} className="btn btn-quiet mt-2">
-                      ปิดโดยการจองยังอยู่
-                    </button>
-                  </div>
-                )}
-              </div>
+              <WizardPaymentStep
+                photo={selectedPhoto}
+                roomNumber={selectedRoom?.roomNumber}
+                guestCount={guestCount}
+                checkIn={stay.checkIn}
+                checkOut={stay.checkOut}
+                nights={nights}
+                perNight={perNight}
+                total={total}
+                amount={effectiveAmount}
+                onAmountChange={(next) => {
+                  setAmount(next)
+                  setAmountTouched(true)
+                  setPayProblem(null)
+                }}
+                method={method}
+                onMethodChange={setMethod}
+                isGuestMode={Boolean(guest)}
+                payProblem={payProblem}
+                onCloseAfterProblem={closeAfterProblem}
+              />
             )}
 
             {confirmDismiss && (
