@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -103,6 +104,16 @@ function posts(fetchMock: ReturnType<typeof mockFetch>) {
   )
 }
 
+/** เปิดป็อปอัป wizard จากการ์ดประเภทห้อง (flow ใหม่หลัง fe-13: ฟอร์มเดียวกับหน้าเคาน์เตอร์) */
+async function openHoldPopup(name: string) {
+  const user = userEvent.setup()
+  const card = (await screen.findByText(name)).closest('li')!
+  await user.click(within(card).getByRole('button', { name: 'เลือกห้องนี้' }))
+  // wizard เปิดเป็น <dialog> พร้อมขั้น "ที่พัก" (seed ห้อง+วันที่เติมแล้ว) → ไปขั้นผู้เข้าพัก
+  await user.click(await screen.findByRole('button', { name: 'ถัดไป' }))
+  return user
+}
+
 afterEach(() => vi.unstubAllGlobals())
 
 describe('BookingSearchPage', () => {
@@ -134,22 +145,23 @@ describe('BookingSearchPage', () => {
     expect(fetchMock.mock.calls.some((call) => String(call[0]).includes('/api/reservations'))).toBe(false)
   })
 
-  it('asks for a read-only availability check first, then creates a 15-minute DIRECT hold', async () => {
+  it('asks for a read-only availability check first, then creates a 15-minute DIRECT hold through the admin wizard popup', async () => {
     const fetchMock = mockFetch()
     renderPage()
 
-    const deluxeCard = (await screen.findByText('Deluxe')).closest('li')!
-    fireEvent.click(within(deluxeCard).getByRole('button', { name: 'เลือกห้องนี้' }))
+    const user = await openHoldPopup('Deluxe')
 
-    fireEvent.change(screen.getByLabelText('ชื่อผู้เข้าพัก'), { target: { value: 'Nok Somsri' } })
-    fireEvent.change(screen.getByLabelText('เบอร์โทรศัพท์'), { target: { value: '0812345678' } })
-    fireEvent.click(screen.getByRole('button', { name: 'ถือห้องไว้ 15 นาที' }))
+    await user.type(screen.getByLabelText(/ชื่อแขก/), 'Nok Somsri')
+    await user.type(screen.getByLabelText(/เบอร์โทร/), '0812345678')
+    await user.click(screen.getByRole('button', { name: 'ถือห้องไว้ 15 นาที' }))
 
     expect(await screen.findByText(/RSV-20261206-AB123/)).toBeInTheDocument()
     // 10:15Z = 17:15 ที่โรงแรม (Asia/Bangkok)
     expect(screen.getByText(/ถึงเวลา 17:15 น\./)).toBeInTheDocument()
     expect(screen.getByText(/ระบบถือห้องนี้ไว้ให้ 15 นาที/)).toBeInTheDocument()
     expect(screen.getByText(/รวม ฿3,600\.00/)).toBeInTheDocument()
+    // ป็อปอัปปิดตัวเองหลังถือห้องสำเร็จ
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
     const holdCalls = posts(fetchMock)
     expect(holdCalls).toHaveLength(1)
@@ -161,23 +173,24 @@ describe('BookingSearchPage', () => {
       email: null,
       checkIn: (screen.getByLabelText('วันเช็คอิน') as HTMLInputElement).value,
       checkOut: (screen.getByLabelText('วันเช็คเอาท์') as HTMLInputElement).value,
-      guestCount: 2,
+      guestCount: 1, // ค่าเริ่มของ wizard (ผู้ใหญ่ 1) เหมือนฟอร์มหน้าเคาน์เตอร์ แขกเพิ่มจำนวนเองในขั้นที่พัก
       notes: null,
       status: 'PENDING',
       source: 'DIRECT',
     })
   })
 
-  it('validates the guest form before sending anything', async () => {
+  it('validates the guest form inside the popup before sending anything', async () => {
     const fetchMock = mockFetch()
     renderPage()
 
-    const deluxeCard = (await screen.findByText('Deluxe')).closest('li')!
-    fireEvent.click(within(deluxeCard).getByRole('button', { name: 'เลือกห้องนี้' }))
-    fireEvent.click(screen.getByRole('button', { name: 'ถือห้องไว้ 15 นาที' }))
+    const user = await openHoldPopup('Deluxe')
+    await user.click(screen.getByRole('button', { name: 'ถือห้องไว้ 15 นาที' }))
 
-    expect(await screen.findByText('กรุณากรอกชื่อผู้เข้าพัก')).toBeInTheDocument()
+    // ข้อกำหนดหน้าจองตรง §6: ต้องมีเบอร์โทรเพื่อให้เจ้าหน้าที่โทรยืนยันได้
+    expect(await screen.findByText('กรุณากรอกชื่อแขก')).toBeInTheDocument()
     expect(screen.getByText('กรุณากรอกเบอร์โทรศัพท์')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument() // ป็อปอัปยังเปิดให้แก้
     expect(posts(fetchMock)).toHaveLength(0)
   })
 
@@ -185,14 +198,13 @@ describe('BookingSearchPage', () => {
     mockFetch(AVAILABLE, conflict)
     renderPage()
 
-    const deluxeCard = (await screen.findByText('Deluxe')).closest('li')!
-    fireEvent.click(within(deluxeCard).getByRole('button', { name: 'เลือกห้องนี้' }))
-    fireEvent.change(screen.getByLabelText('ชื่อผู้เข้าพัก'), { target: { value: 'Nok Somsri' } })
-    fireEvent.change(screen.getByLabelText('เบอร์โทรศัพท์'), { target: { value: '0812345678' } })
-    fireEvent.click(screen.getByRole('button', { name: 'ถือห้องไว้ 15 นาที' }))
+    const user = await openHoldPopup('Deluxe')
+    await user.type(screen.getByLabelText(/ชื่อแขก/), 'Nok Somsri')
+    await user.type(screen.getByLabelText(/เบอร์โทร/), '0812345678')
+    await user.click(screen.getByRole('button', { name: 'ถือห้องไว้ 15 นาที' }))
 
     expect(
-      await screen.findByText('ห้องประเภทนี้เพิ่งถูกจองไปแล้ว กรุณาเลือกประเภทห้องอื่น'),
+      await screen.findByText('ห้องนี้ไม่ว่างในช่วงวันที่เลือก กรุณาเลือกห้องหรือวันใหม่'),
     ).toBeInTheDocument()
     expect(screen.queryByText(/RSV-/)).not.toBeInTheDocument()
   })
