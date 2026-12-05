@@ -10,6 +10,7 @@ import { describeError } from '../../lib/errors'
 import { formatTHB, multiplyDecimal } from '../../lib/money'
 import { emptyValues, toPayload, validate, type FormErrors, type FormValues } from '../../lib/reservationForm'
 import DateRangeField from '../../components/DateRangeField'
+import { roomPhotos } from '../direct-booking/RoomPhotoStrip'
 import ReservationForm from './ReservationForm'
 import RoomTypeList from './RoomTypeList'
 
@@ -162,6 +163,8 @@ export default function CreateReservationWizard({ onClose, onSaved, seed }: Prop
 
   const nights = isValidDate(stay.checkIn) && isValidDate(stay.checkOut) ? nightsBetween(stay.checkIn, stay.checkOut) : 0
   const selectedRoom = stay.roomId != null ? available.data?.find((r) => r.id === stay.roomId) : undefined
+  const selectedRoomDetail = stay.roomId != null ? (rooms.data ?? []).find((r) => r.id === stay.roomId) : undefined
+  const selectedPhoto = selectedRoomDetail ? roomPhotos(selectedRoomDetail.roomType.code)[0] : null
   const perNight = selectedRoom ? multiplyDecimal(selectedRoom.basePrice, 1) : null
   const total = selectedRoom && nights > 0 ? multiplyDecimal(selectedRoom.basePrice, nights) : null
 
@@ -442,6 +445,24 @@ export default function CreateReservationWizard({ onClose, onSaved, seed }: Prop
 
             {step === 'guest' && (
               <div className="space-y-3">
+                {selectedRoomDetail && selectedPhoto && (
+                  <div className="flex items-center gap-3 rounded-lg border border-line bg-sheet p-3">
+                    <img
+                      src={selectedPhoto.src}
+                      alt={selectedPhoto.alt}
+                      className="h-16 w-24 shrink-0 rounded-md border border-line object-cover"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[14px] font-semibold text-ink">
+                        {selectedRoomDetail.roomType.name} · ห้อง {selectedRoomDetail.roomNumber}
+                      </p>
+                      <p className="text-[12px] text-ink-mute">
+                        {stay.checkIn && stay.checkOut ? `${formatDate(stay.checkIn)} – ${formatDate(stay.checkOut)} (${nights} คืน)` : '-'}
+                      </p>
+                      {total && <p className="mt-0.5 text-[13px] font-semibold tabular-nums text-brand-dark">{formatTHB(total)}</p>}
+                    </div>
+                  </div>
+                )}
                 <ReservationForm
                   values={buildFormValues()}
                   errors={errors}
@@ -462,20 +483,29 @@ export default function CreateReservationWizard({ onClose, onSaved, seed }: Prop
 
             {step === 'payment' && (
               <div className="space-y-3">
-                <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 rounded-lg border border-line bg-sheet p-3.5 text-[13px]">
-                  <dt className="text-ink-mute">ห้อง</dt>
-                  <dd>
-                    {selectedRoom ? `ห้อง ${selectedRoom.roomNumber}` : '-'} · {guestCount} ผู้เข้าพัก
-                  </dd>
-                  <dt className="text-ink-mute">เข้าพัก</dt>
-                  <dd>
-                    {stay.checkIn && stay.checkOut ? `${formatDate(stay.checkIn)} – ${formatDate(stay.checkOut)} (${nights} คืน)` : '-'}
-                  </dd>
-                  <dt className="text-ink-mute">ราคาต่อคืน</dt>
-                  <dd>{perNight ? formatTHB(perNight) : '-'}</dd>
-                  <dt className="text-ink-mute">ยอดรวม</dt>
-                  <dd className="text-[15px] font-bold text-brand-dark tabular-nums">{total ? formatTHB(total) : '-'}</dd>
-                </dl>
+                <div className="flex items-start gap-3.5 rounded-lg border border-line bg-sheet p-3.5">
+                  {selectedPhoto && (
+                    <img
+                      src={selectedPhoto.src}
+                      alt={selectedPhoto.alt}
+                      className="h-16 w-24 shrink-0 rounded-md border border-line object-cover"
+                    />
+                  )}
+                  <dl className="grid min-w-0 flex-1 grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 text-[13px]">
+                    <dt className="text-ink-mute">ห้อง</dt>
+                    <dd>
+                      {selectedRoom ? `ห้อง ${selectedRoom.roomNumber}` : '-'} · {guestCount} ผู้เข้าพัก
+                    </dd>
+                    <dt className="text-ink-mute">เข้าพัก</dt>
+                    <dd>
+                      {stay.checkIn && stay.checkOut ? `${formatDate(stay.checkIn)} – ${formatDate(stay.checkOut)} (${nights} คืน)` : '-'}
+                    </dd>
+                    <dt className="text-ink-mute">ราคาต่อคืน</dt>
+                    <dd>{perNight ? formatTHB(perNight) : '-'}</dd>
+                    <dt className="text-ink-mute">ยอดรวม</dt>
+                    <dd className="text-[15px] font-bold text-brand-dark tabular-nums">{total ? formatTHB(total) : '-'}</dd>
+                  </dl>
+                </div>
 
                 <div>
                   <label htmlFor="cw-amount" className="block text-[12.5px] font-medium text-ink-soft">

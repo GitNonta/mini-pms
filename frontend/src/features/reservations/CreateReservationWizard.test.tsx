@@ -315,4 +315,33 @@ describe('CreateReservationWizard — navigation', () => {
     expect(screen.getByText('ผู้เข้าพัก')).toBeInTheDocument()
     expect(screen.getByText('ชำระเงิน')).toBeInTheDocument()
   })
+
+  it('displays the selected room type photo in step 1 (RoomTypeList), step 2 (guest), and step 3 (payment)', async () => {
+    setup(apiHandler())
+    await openWizard()
+    await pickRange(checkIn, checkOut)
+    await screen.findByText('Deluxe')
+
+    // Step 1: RoomTypeList renders lead photos for available room types
+    const step1Images = screen.getAllByRole('img')
+    expect(step1Images.length).toBeGreaterThanOrEqual(2)
+    expect(step1Images.some((img) => img.getAttribute('src')?.startsWith('/hotel/rooms/deluxe-'))).toBe(true)
+    expect(step1Images.some((img) => img.getAttribute('src')?.startsWith('/hotel/rooms/standard-'))).toBe(true)
+
+    // Select Deluxe and advance to Step 2 (guest)
+    await userEvent.click(screen.getByRole('button', { name: /Deluxe/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'ถัดไป' }))
+
+    const step2Img = await screen.findByRole('img')
+    expect(step2Img.getAttribute('src')).toMatch(/^\/hotel\/rooms\/deluxe-/)
+    expect(screen.getByText(/Deluxe · ห้อง 205/)).toBeInTheDocument()
+
+    // Fill guest name and advance to Step 3 (payment)
+    await userEvent.type(screen.getByLabelText(/ชื่อแขก/), 'สมชาย ใจดี')
+    await userEvent.click(screen.getByRole('button', { name: 'ถัดไป' }))
+    await screen.findByText('ยอดชำระ')
+
+    const step3Img = screen.getByRole('img')
+    expect(step3Img.getAttribute('src')).toMatch(/^\/hotel\/rooms\/deluxe-/)
+  })
 })

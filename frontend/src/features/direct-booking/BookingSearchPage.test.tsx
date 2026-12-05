@@ -218,4 +218,31 @@ describe('BookingSearchPage', () => {
     expect(await screen.findByText('ไม่มีห้องว่างในช่วงวันที่เลือก')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText('Deluxe')).not.toBeInTheDocument())
   })
+
+  it('scrolls to the available rooms section when submitted with valid dates and skips scrolling on invalid dates', async () => {
+    const scrollIntoView = vi.fn()
+    const originalScrollIntoView = HTMLElement.prototype.scrollIntoView
+    HTMLElement.prototype.scrollIntoView = scrollIntoView
+
+    try {
+      mockFetch()
+      renderPage()
+      await screen.findByText('Deluxe')
+
+      fireEvent.change(screen.getByLabelText('วันเช็คอิน'), { target: { value: '2027-01-10' } })
+      fireEvent.change(screen.getByLabelText('วันเช็คเอาท์'), { target: { value: '2027-01-10' } })
+      fireEvent.click(screen.getByRole('button', { name: 'ดูห้องว่าง' }))
+
+      expect(await screen.findByText('วันเช็คเอาท์ต้องหลังวันเช็คอิน')).toBeInTheDocument()
+      expect(scrollIntoView).not.toHaveBeenCalled()
+
+      fireEvent.change(screen.getByLabelText('วันเช็คเอาท์'), { target: { value: '2027-01-12' } })
+      fireEvent.click(screen.getByRole('button', { name: 'ดูห้องว่าง' }))
+
+      expect(scrollIntoView).toHaveBeenCalledTimes(1)
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
+    } finally {
+      HTMLElement.prototype.scrollIntoView = originalScrollIntoView
+    }
+  })
 })

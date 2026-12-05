@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ApiError } from '../../api/client'
 import { useCreateReservation } from '../../api/mutations'
 import { useAvailableRooms, useRooms } from '../../api/queries'
@@ -78,6 +78,7 @@ export default function BookingSearchPage() {
   const [draft, setDraft] = useState<Range>(initial)
   const [applied, setApplied] = useState<Range>(initial)
   const [errors, setErrors] = useState<{ checkIn?: string; checkOut?: string }>({})
+  const resultsRef = useRef<HTMLElement>(null)
 
   const [holdType, setHoldType] = useState<TypeGroup | null>(null)
   const [guest, setGuest] = useState<GuestForm>(EMPTY_GUEST)
@@ -104,7 +105,11 @@ export default function BookingSearchPage() {
     event.preventDefault()
     const found = validate(draft)
     setErrors(found)
-    if (Object.keys(found).length === 0) setApplied(draft)
+    if (Object.keys(found).length === 0) {
+      setApplied(draft)
+      const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      resultsRef.current?.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })
+    }
   }
 
   const openHold = (group: TypeGroup) => {
@@ -225,7 +230,7 @@ export default function BookingSearchPage() {
           </form>
         </HotelGallery>
 
-        <section aria-live="polite" className="mt-6">
+        <section ref={resultsRef} aria-live="polite" className="mt-6 scroll-mt-4">
           <h2 className="text-[15px] font-semibold">
             ห้องว่าง {formatDate(applied.checkIn)} – {formatDate(applied.checkOut)} · {nights} คืน
           </h2>
