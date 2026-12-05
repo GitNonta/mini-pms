@@ -39,10 +39,11 @@ function validate({ checkIn, checkOut }: Range): { checkIn?: string; checkOut?: 
 }
 
 /**
- * หน้าจองตรงฝั่งแขก (P3.1 อ่านห้องว่าง + P3.2 ขอถือห้อง 15 นาที)
+ * หน้าจองตรงฝั่งแขก (P3.1 อ่านห้องว่าง + P3.2 จองพร้อมข้อผูกพันชำระเงินภายใน 15 นาที)
  * ใช้ endpoint เดิมของสัญญา: GET /api/rooms/available (§4.5) และ POST /api/reservations
  * ด้วย status=PENDING + source=DIRECT (§4.7) — ไม่มี public endpoint และไม่รับชำระเงินออนไลน์
- * ฟอร์มขอถือห้องเป็นป็อปอัป wizard ตัวเดียวกับหน้าเคาน์เตอร์ (โหมดแขก) จึงดูแลฟอร์มเดียวกันทั้งระบบ
+ * (สัญญา §4.7: PENDING ที่ไม่ถูกยืนยันภายใน 15 นาทีถูกยกเลิกอัตโนมัติและคืนห้อง)
+ * ฟอร์มจองเป็นป็อปอัป wizard ตัวเดียวกับหน้าเคาน์เตอร์ (โหมดแขก) จึงดูแลฟอร์มเดียวกันทั้งระบบ
  */
 export default function BookingSearchPage() {
   const today = todayAtHotel()
@@ -57,7 +58,7 @@ export default function BookingSearchPage() {
 
   /**
    * ปุ่ม “เลือกห้องนี้” เปิดป็อปอัป wizard สร้างการจองแบบเดียวกับหน้าเคาน์เตอร์ (fe-13)
-   * โหมดแขก: ขั้นเดียวที่เกี่ยวคือ ที่พัก → ผู้เข้าพัก แล้วจบด้วยการถือห้อง PENDING+DIRECT (P3.2)
+   * โหมดแขก: ขั้นเดียวที่เกี่ยวคือ ที่พัก → ผู้เข้าพัก แล้วจบด้วยการจอง PENDING+DIRECT (P3.2) พร้อมข้อผูกพันชำระภายใน 15 นาที
    */
   const openWizard = (group: TypeGroup) => setHoldType(group)
   const closeWizard = () => setHoldType(null)
@@ -181,15 +182,14 @@ export default function BookingSearchPage() {
 
           {hold && (
             <div role="status" className="card mt-4 border-brand/40 p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-mute">ถือห้องให้แล้ว</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-mute">จองสำเร็จ</p>
               <p className="mt-1 text-[15px] font-semibold">รหัสการจอง {hold.reservationCode}</p>
               <p className="mt-2 text-[13px] text-ink-soft">
                 {hold.nights} คืน · รวม {formatTHB(hold.totalAmount)}
               </p>
               <p className="mt-2 text-[13px] leading-relaxed">
-                ระบบถือห้องนี้ไว้ให้ 15 นาที (ถึงเวลา{' '}
-                {hold.holdExpiresAt ? formatTimeAtHotel(hold.holdExpiresAt) : '-'} น.) กรุณาชำระเงินที่เคาน์เตอร์
-                ภายในเวลาดังกล่าว มิฉะนั้นระบบจะคืนห้องโดยอัตโนมัติ
+                กรุณาชำระเงินภายใน 15 นาที (ถึงเวลา{' '}
+                {hold.holdExpiresAt ? formatTimeAtHotel(hold.holdExpiresAt) : '-'} น.) มิฉะนั้นระบบจะยกเลิกการจองนี้และคืนห้องโดยอัตโนมัติ
               </p>
               <button className="btn btn-quiet mt-3 h-9 text-xs" onClick={() => setHold(null)}>
                 จองอีกห้อง
@@ -243,8 +243,8 @@ export default function BookingSearchPage() {
         </section>
 
         <p className="mt-8 rounded-lg border border-line bg-sheet px-3 py-2.5 text-[12px] leading-relaxed text-ink-soft">
-          การกด “ถือห้องไว้ 15 นาที” จะล็อกห้องจริงในระบบและคืนห้องอัตโนมัติเมื่อครบเวลา ยังไม่มีการรับชำระเงินออนไลน์ —
-          ชำระที่เคาน์เตอร์แล้วเจ้าหน้าที่จะยืนยันการจองให้
+          การกด “จอง” จะล็อกห้องจริงในระบบ และต้องชำระเงินภายใน 15 นาที มิฉะนั้นระบบจะยกเลิกการจองและคืนห้องอัตโนมัติเมื่อครบเวลา
+          ยังไม่มีการรับชำระเงินออนไลน์ — ชำระที่เคาน์เตอร์แล้วเจ้าหน้าที่จะยืนยันการจองให้
         </p>
         </CreateBookingProvider>
       </main>

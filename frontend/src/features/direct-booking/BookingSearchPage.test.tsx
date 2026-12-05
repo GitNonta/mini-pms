@@ -105,7 +105,7 @@ function posts(fetchMock: ReturnType<typeof mockFetch>) {
 }
 
 /** เปิดป็อปอัป wizard จากการ์ดประเภทห้อง (flow ใหม่หลัง fe-13: ฟอร์มเดียวกับหน้าเคาน์เตอร์) */
-async function openHoldPopup(name: string) {
+async function openBookingPopup(name: string) {
   const user = userEvent.setup()
   const card = (await screen.findByText(name)).closest('li')!
   await user.click(within(card).getByRole('button', { name: 'เลือกห้องนี้' }))
@@ -135,7 +135,7 @@ describe('BookingSearchPage', () => {
     expect(screen.getByRole('region', { name: 'ภาพโรงแรม' })).toBeInTheDocument()
   })
 
-  it('creates nothing until the guest asks for a hold', async () => {
+  it('creates nothing until the guest books', async () => {
     const fetchMock = mockFetch()
     renderPage()
     await screen.findByText('Deluxe')
@@ -145,22 +145,23 @@ describe('BookingSearchPage', () => {
     expect(fetchMock.mock.calls.some((call) => String(call[0]).includes('/api/reservations'))).toBe(false)
   })
 
-  it('asks for a read-only availability check first, then creates a 15-minute DIRECT hold through the admin wizard popup', async () => {
+  it('asks for a read-only availability check first, then books a DIRECT PENDING reservation through the admin wizard popup and requires payment within 15 minutes', async () => {
     const fetchMock = mockFetch()
     renderPage()
 
-    const user = await openHoldPopup('Deluxe')
+    const user = await openBookingPopup('Deluxe')
 
     await user.type(screen.getByLabelText(/ชื่อแขก/), 'Nok Somsri')
     await user.type(screen.getByLabelText(/เบอร์โทร/), '0812345678')
-    await user.click(screen.getByRole('button', { name: 'ถือห้องไว้ 15 นาที' }))
+    await user.click(screen.getByRole('button', { name: 'จอง' }))
 
     expect(await screen.findByText(/RSV-20261206-AB123/)).toBeInTheDocument()
     // 10:15Z = 17:15 ที่โรงแรม (Asia/Bangkok)
     expect(screen.getByText(/ถึงเวลา 17:15 น\./)).toBeInTheDocument()
-    expect(screen.getByText(/ระบบถือห้องนี้ไว้ให้ 15 นาที/)).toBeInTheDocument()
+    // ข้อผูกพัน "ชำระเงินภายใน 15 นาที" ต้องยังอยู่บนหน้า (แถบสรุป + แถบหมายเหตุท้ายหน้า)
+    expect(screen.getAllByText(/ชำระเงินภายใน 15 นาที/).length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText(/รวม ฿3,600\.00/)).toBeInTheDocument()
-    // ป็อปอัปปิดตัวเองหลังถือห้องสำเร็จ
+    // ป็อปอัปปิดตัวเองหลังจองสำเร็จ
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
     const holdCalls = posts(fetchMock)
@@ -184,8 +185,8 @@ describe('BookingSearchPage', () => {
     const fetchMock = mockFetch()
     renderPage()
 
-    const user = await openHoldPopup('Deluxe')
-    await user.click(screen.getByRole('button', { name: 'ถือห้องไว้ 15 นาที' }))
+    const user = await openBookingPopup('Deluxe')
+    await user.click(screen.getByRole('button', { name: 'จอง' }))
 
     // ข้อกำหนดหน้าจองตรง §6: ต้องมีเบอร์โทรเพื่อให้เจ้าหน้าที่โทรยืนยันได้
     expect(await screen.findByText('กรุณากรอกชื่อแขก')).toBeInTheDocument()
@@ -198,10 +199,10 @@ describe('BookingSearchPage', () => {
     mockFetch(AVAILABLE, conflict)
     renderPage()
 
-    const user = await openHoldPopup('Deluxe')
+    const user = await openBookingPopup('Deluxe')
     await user.type(screen.getByLabelText(/ชื่อแขก/), 'Nok Somsri')
     await user.type(screen.getByLabelText(/เบอร์โทร/), '0812345678')
-    await user.click(screen.getByRole('button', { name: 'ถือห้องไว้ 15 นาที' }))
+    await user.click(screen.getByRole('button', { name: 'จอง' }))
 
     expect(
       await screen.findByText('ห้องนี้ไม่ว่างในช่วงวันที่เลือก กรุณาเลือกห้องหรือวันใหม่'),

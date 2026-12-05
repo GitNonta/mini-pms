@@ -13,6 +13,16 @@ Do not invent routes, fields, statuses, scripts, files, or test results. `API_CO
 
 Do not mark a task complete until the Lead has integrated and verified it. Do not expose the unauthenticated MVP API publicly; no authentication is in MVP scope, so deployment must remain restricted to a trusted environment or be protected by an approved external access layer.
 
+## Working notes (agent memory)
+
+### fe-14 (2026-12-05) — หน้าแขก /book: ปุ่ม "จอง" + ข้อผูกพันชำระเงินภายใน 15 นาที
+- คำขอผู้ใช้: เปลี่ยน CTA "ถือห้องไว้ 15 นาที" เป็นปุ่ม "จอง" และบังคับใจความเป็น "ชำระเงินภายใน 15 นาที" บนหน้าจองตรง
+- สถานะ: PR #77 (`agent/frontend/fe-14-guest-book-pay-15min`) เปิดแล้ว รอ Lead merge; บันทึกเป็น ADR-025 ใน DECISIONS.md
+- กลไกยังเป็น PENDING + DIRECT ตามสัญญา §4.7 — ข้อความใหม่เป็น copy ฝั่งแขกเท่านั้น ห้ามแตะ flow หน้าเคาน์เตอร์
+- ระวัง: PowerShell `Get-Content | Set-Content` ทับไฟล์เป็นบรรทัดเดียว (เคยทำ test file เสีย) — ใช้ python io หรือ file_editor แทน
+- กระบวนการ: แก้ frontend → vitest (ทั้งชุดใน `frontend/`: `npm test -- --run`) + tsc + eslint + build → commit บน branch `agent/frontend/*` → push → `gh pr create --base main` → รอ Lead merge (ห้าม merge เอง)
+- ADR ที่เกี่ยวกับ hold: ADR-020 (PENDING 15 นาที), ADR-022 (wizard 3 ขั้น + มัดจำ CONFIRMED), ADR-023 (gate ห้าม expose public), ADR-024 (P3.2 ใช้ API เดิม), ADR-025 (CTA "จอง" + ชำระภายใน 15 นาที)
+
 ## Git and pull request workflow (mandatory)
 
 Remote: `https://github.com/GitNonta/mini-pms` (private). Base branch: `main`.
