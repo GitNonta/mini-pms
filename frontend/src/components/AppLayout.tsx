@@ -23,6 +23,7 @@ const LINKS = [
   { to: '/', label: 'ตารางห้อง', short: 'ตารางห้อง', end: true, Icon: RoomsIcon },
   { to: '/today', label: 'วันนี้ (Front Desk)', short: 'วันนี้', end: false, Icon: CalendarIcon },
   { to: '/housekeeping', label: 'แม่บ้าน', short: 'แม่บ้าน', end: false, Icon: SparkleIcon },
+  { to: '/rooms', label: 'จัดการห้องพัก', short: 'ห้องพัก', end: false, Icon: BuildingIcon },
   { to: '/accounting', label: 'บัญชี (Accounting)', short: 'บัญชี', end: false, Icon: WalletIcon },
   { to: '/reports', label: 'รายงานรายเดือน', short: 'รายงาน', end: false, Icon: ReportIcon },
   { to: '/channels', label: 'ช่องทาง OTA', short: 'OTA', end: false, Icon: GlobeIcon },
@@ -34,6 +35,7 @@ const PAGE_NAME: Record<string, string> = {
   '/': 'ตารางห้อง',
   '/today': 'วันนี้',
   '/housekeeping': 'งานแม่บ้าน',
+  '/rooms': 'จัดการห้องพัก',
   '/accounting': 'บัญชี (Accounting)',
   '/reports': 'รายงานรายเดือน',
   '/channels': 'ช่องทาง OTA',
@@ -120,13 +122,7 @@ function Sidebar({ collapsed }: { collapsed: boolean }) {
           floating badge in the collapsed rail. */}
       {!collapsed && (
         <div className="hidden px-3 pb-3 lg:mt-auto lg:block">
-          <div className="rounded-lg bg-canvas/80 p-3">
-            <p className="text-[11px] font-semibold text-ink">โหมด MVP</p>
-            <p className="mt-1 text-[11px] leading-relaxed text-ink-mute">
-              ยังไม่มีระบบเข้าสู่ระบบ — ใช้ภายในเครือข่ายที่เชื่อถือได้
-            </p>
-          </div>
-          <div className="mt-3 flex items-center gap-2.5 rounded-lg border border-line bg-surface px-2.5 py-2">
+          <div className="flex items-center gap-2.5 rounded-lg border border-line bg-surface px-2.5 py-2">
             <span className="grid size-8 place-items-center rounded-full bg-brand-soft text-[11px] font-semibold text-brand-dark">
               FO
             </span>

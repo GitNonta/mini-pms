@@ -7,8 +7,8 @@ import { addDays, formatDate, formatDateLong, todayAtHotel } from '../../lib/dat
 import ReservationDialog from './ReservationDialog'
 
 const rooms: Room[] = [
-  { id: 5, roomNumber: '205', roomType: { code: 'DELUXE', name: 'Deluxe' }, basePrice: '1800.00', isActive: true, operationalStatus: 'ACTIVE', housekeepingStatus: 'CLEAN' },
-  { id: 7, roomNumber: '107', roomType: { code: 'STANDARD', name: 'Standard' }, basePrice: '1200.00', isActive: true, operationalStatus: 'OUT_OF_SERVICE', housekeepingStatus: 'CLEAN' },
+  { id: 5, roomNumber: '205', roomTypeId: 2, roomType: { code: 'DELUXE', name: 'Deluxe' }, basePrice: '1800.00', maxGuests: 3, isActive: true, operationalStatus: 'ACTIVE', housekeepingStatus: 'CLEAN' },
+  { id: 7, roomNumber: '107', roomTypeId: 1, roomType: { code: 'STANDARD', name: 'Standard' }, basePrice: '1200.00', maxGuests: 2, isActive: true, operationalStatus: 'OUT_OF_SERVICE', housekeepingStatus: 'CLEAN' },
 ]
 
 const existing: Reservation = {

@@ -6,9 +6,9 @@ const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
 
 const ROOM_TYPES = [
-  { code: "STANDARD", name: "Standard", basePrice: "1200.00", from: 101, to: 118 },
-  { code: "DELUXE", name: "Deluxe", basePrice: "1800.00", from: 201, to: 210 },
-  { code: "SUITE", name: "Suite", basePrice: "3500.00", from: 301, to: 302 },
+  { code: "STANDARD", name: "Standard", basePrice: "1200.00", maxGuests: 2, from: 101, to: 118 },
+  { code: "DELUXE", name: "Deluxe", basePrice: "1800.00", maxGuests: 3, from: 201, to: 210 },
+  { code: "SUITE", name: "Suite", basePrice: "3500.00", maxGuests: 4, from: 301, to: 302 },
 ] as const;
 
 const OTA_CHANNELS = [
@@ -20,8 +20,8 @@ async function main() {
   for (const type of ROOM_TYPES) {
     const roomType = await prisma.roomType.upsert({
       where: { code: type.code },
-      update: { name: type.name, basePrice: type.basePrice },
-      create: { code: type.code, name: type.name, basePrice: type.basePrice },
+      update: { name: type.name, basePrice: type.basePrice, maxGuests: type.maxGuests },
+      create: { code: type.code, name: type.name, basePrice: type.basePrice, maxGuests: type.maxGuests },
     });
 
     for (let n = type.from; n <= type.to; n++) {
@@ -29,7 +29,8 @@ async function main() {
       await prisma.room.upsert({
         where: { roomNumber },
         update: {},
-        create: { roomNumber, roomTypeId: roomType.id },
+        // ห้องรับจำนวนแขกตามประเภทของตัวเองเป็นค่าเริ่มต้น (ห้องตั้งทับได้ทีหลังจากหน้าจัดการห้อง)
+        create: { roomNumber, roomTypeId: roomType.id, maxGuests: type.maxGuests },
       });
     }
   }

@@ -5,8 +5,10 @@ function room(id: number, roomNumber: string, code: Room['roomType']['code'], ex
   return {
     id,
     roomNumber,
+    roomTypeId: id,
     roomType: { code, name: code[0] + code.slice(1).toLowerCase() },
     basePrice: '1200.00',
+    maxGuests: 2,
     isActive: true,
     operationalStatus: 'ACTIVE',
     housekeepingStatus: 'CLEAN',

@@ -4,8 +4,10 @@ import { addDecimalStrings, monthBounds, overlappingNights, summarizeDashboard }
 
 function makeRoom(overrides: Partial<Room> & Pick<Room, 'id' | 'roomNumber'>): Room {
   return {
+    roomTypeId: overrides.id,
     roomType: { code: 'STANDARD', name: 'Standard' },
     basePrice: '1500.00',
+    maxGuests: 2,
     isActive: true,
     operationalStatus: 'ACTIVE',
     housekeepingStatus: 'CLEAN',

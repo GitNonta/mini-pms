@@ -15,6 +15,7 @@ import type {
   ReportMode,
   Reservation,
   Room,
+  RoomType,
 } from './types'
 
 interface Page<T> extends DataResponse<T[]> {
@@ -52,6 +53,7 @@ export async function fetchMonthlyReport(month: string, mode: ReportMode): Promi
 
 export const queryKeys = {
   rooms: ['rooms'] as const,
+  roomTypes: ['room-types'] as const,
   reservations: (query: ReservationQuery) => ['reservations', query] as const,
   monthlyReport: (month: string, mode: ReportMode) => ['monthlyReport', month, mode] as const,
   otaChannels: ['ota', 'channels'] as const,
@@ -60,6 +62,15 @@ export const queryKeys = {
 
 export function useRooms() {
   return useQuery({ queryKey: queryKeys.rooms, queryFn: fetchRooms })
+}
+
+/** ประเภทห้องทั้งหมด (หน้าจัดการห้อง + ตรวจจำนวนแขกสูงสุดของประเภท) */
+export async function fetchRoomTypes(): Promise<RoomType[]> {
+  return (await api.get<DataResponse<RoomType[]>>('/room-types')).data
+}
+
+export function useRoomTypes() {
+  return useQuery({ queryKey: queryKeys.roomTypes, queryFn: fetchRoomTypes })
 }
 
 /** หน้าจองตรงฝั่งแขก: อ่านห้องว่างเท่านั้น ไม่มีการสร้างการจอง (P3.1) */

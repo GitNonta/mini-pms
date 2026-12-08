@@ -11,6 +11,16 @@ export type Money = string
 /** วันที่ตามปฏิทิน รูปแบบ YYYY-MM-DD */
 export type DateString = string
 
+export interface RoomType {
+  id: number
+  code: RoomTypeCode
+  name: string
+  /** ราคาพื้นฐานต่อคืนของประเภทห้อง (สตริงทศนิยม เช่น "1800.00") */
+  basePrice: Money
+  /** จำนวนแขกสูงสุดที่ประเภทห้องนี้รองรับ (ค่าตั้งต้นของห้องในประเภท) */
+  maxGuests: number
+}
+
 export interface RoomTypeRef {
   code: RoomTypeCode
   name: string
@@ -19,8 +29,12 @@ export interface RoomTypeRef {
 export interface Room {
   id: number
   roomNumber: string
+  /** id ของประเภทห้อง (สำหรับเปลี่ยนประเภทในหน้าจัดการห้อง) */
+  roomTypeId: number
   roomType: RoomTypeRef
   basePrice: Money
+  /** จำนวนแขกสูงสุดที่ห้องนี้รองรับ (ตั้งทับค่าของประเภทห้องได้) */
+  maxGuests: number
   isActive: boolean
   operationalStatus: RoomOperationalStatus
   housekeepingStatus: HousekeepingStatus
@@ -32,7 +46,7 @@ export interface AvailableRoom {
   roomNumber: string
   basePrice: Money
   housekeepingStatus: HousekeepingStatus
-  /** มาพร้อมเฉพาะเมื่อ BE ส่ง max_guests (ฟีเจอร์แก้ไขห้อง) — ไม่มี = ข้ามการเตือนความจุ */
+  /** ความจุสูงสุดของห้อง (BE ส่ง max_guests หลัง F4) — ไม่มี = ข้ามการเตือนความจุ */
   maxGuests?: number
 }
 

@@ -124,6 +124,7 @@ Vite proxy ส่ง `/api/*` ไปที่ `http://localhost:4000` ตาม 
 | `/dashboard` | แดชบอร์ดรวม + สัดส่วนรายได้แยกตามช่องทาง |
 | `/today` | Front Desk วันนี้ (arrivals / departures / in-house) |
 | `/housekeeping` | กระดานแม่บ้าน (`DIRTY → CLEANING → CLEAN`) |
+| `/rooms` | จัดการห้องพัก (แก้ไขเลขห้อง, ประเภทห้อง, จำนวนแขกสูงสุด, สถานะปฏิบัติการ, ปิด/เปิดใช้งาน และแก้ไขประเภทห้อง: ชื่อ, ราคา/คืน, จำนวนแขกเริ่มต้น) |
 | `/accounting` | บัญชี รับชำระ ออกใบเสร็จ + สัดส่วนรายได้ตามช่องทาง |
 | `/reports` | รายงานรายเดือน (occupancy/รายได้, แยกตามช่องทาง + ส่งออก CSV) |
 | `/channels` | เชื่อมต่อช่องทาง OTA (Agoda & Booking.com: แมปประเภทห้อง, ซิงก์โหมดจำลอง, รับ Webhook, ส่งออก iCal `.ics` และบันทึกประวัติซิงก์) |
@@ -146,8 +147,8 @@ npm run build
 npm test -- --run
 ```
 
-ผลที่ตรวจวัดบน `main` วันที่ 2026-12-05:
-- **Backend:** `npx prisma generate`, `npm run build`, `npm test` **113/113 ผ่าน (32 suites)**
+ผลที่ตรวจวัดบน `main` วันที่ 2026-12-08:
+- **Backend:** `npx prisma generate`, `npm run build`, `npm test` **126/126 ผ่าน (36 suites)**
 - **Frontend:** `npm run typecheck`, `npm run lint`, `npm run build`, `npm test -- --run` **207/207 ผ่าน (24 ไฟล์)**
 
 ---

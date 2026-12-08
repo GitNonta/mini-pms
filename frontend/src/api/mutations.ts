@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ReservationPayload } from '../lib/reservationForm'
 import { isStaleReservationError } from '../lib/errors'
 import { api } from './client'
-import type { DataResponse, HousekeepingStatus, Payment, PaymentMethod, Reservation, ReservationStatus, Room } from './types'
+import type { DataResponse, HousekeepingStatus, Payment, PaymentMethod, Reservation, ReservationStatus, Room, RoomType } from './types'
 
 /**
  * หลังการเขียนข้อมูลทุกครั้ง เมทริกซ์และรายการห้องต้องโหลดใหม่จากเซิร์ฟเวอร์
@@ -26,8 +26,9 @@ export function useCreateReservation() {
   const refresh = useRefresh()
   return useMutation({
     // PENDING คือการขอถือห้องไว้ 15 นาที เซิร์ฟเวอร์จะประทับ holdExpiresAt (API_CONTRACT 4.7)
-    mutationFn: async (payload: ReservationPayload & { status?: 'PENDING' | 'CONFIRMED'; source?: 'MANUAL' | 'WALK_IN' | 'DIRECT' }) =>
-      (await api.post<DataResponse<Reservation>>('/reservations', payload)).data,
+    mutationFn: async (
+      payload: ReservationPayload & { status?: 'PENDING' | 'CONFIRMED'; source?: 'MANUAL' | 'WALK_IN' | 'DIRECT'; holdId?: number },
+    ) => (await api.post<DataResponse<Reservation>>('/reservations', payload)).data,
     onSuccess: refresh,
   })
 }
@@ -62,6 +63,49 @@ export function useSetHousekeeping() {
     mutationFn: async ({ id, status }: { id: number; status: HousekeepingStatus }) =>
       (await api.patch<DataResponse<Room>>(`/rooms/${id}/housekeeping`, { status })).data,
     onSettled: () => Promise.all([client.invalidateQueries({ queryKey: ['housekeeping'] }), client.invalidateQueries({ queryKey: ['rooms'] })]),
+  })
+}
+
+/** payload ของ PATCH /api/rooms/:id — ส่งเฉพาะฟิลด์ที่แก้ (เซิร์ฟเวอร์อัปเดตบางส่วน) */
+export interface RoomUpdatePayload {
+  roomNumber?: string
+  roomTypeId?: number
+  maxGuests?: number
+  isActive?: boolean
+  operationalStatus?: 'ACTIVE' | 'OUT_OF_SERVICE'
+}
+
+/** บันทึกการแก้ไขห้อง: เลขห้อง ประเภทห้อง จำนวนแขกสูงสุด และสถานะการใช้งาน */
+export function useUpdateRoom() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, payload }: { id: number; payload: RoomUpdatePayload }) =>
+      (await api.patch<DataResponse<Room>>(`/rooms/${id}`, payload)).data,
+    // เลขห้องเปลี่ยนได้ ปฏิทิน/แม่บ้าน/หน้าจองต้องเห็นชื่อใหม่ทันที
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ['rooms'] }),
+        client.invalidateQueries({ queryKey: ['housekeeping'] }),
+        client.invalidateQueries({ queryKey: ['available-rooms'] }),
+      ]),
+  })
+}
+
+/** payload ของ PATCH /api/room-types/:id — ชื่อประเภท ราคาพื้นฐาน และจำนวนแขกเริ่มต้น */
+export interface RoomTypeUpdatePayload {
+  name?: string
+  basePrice?: string
+  maxGuests?: number
+}
+
+/** บันทึกการแก้ไขประเภทห้อง: ชื่อประเภท ราคาต่อคืน และจำนวนแขกสูงสุดเริ่มต้น */
+export function useUpdateRoomType() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, payload }: { id: number; payload: RoomTypeUpdatePayload }) =>
+      (await api.patch<DataResponse<RoomType>>(`/room-types/${id}`, payload)).data,
+    onSettled: () =>
+      Promise.all([client.invalidateQueries({ queryKey: ['room-types'] }), client.invalidateQueries({ queryKey: ['rooms'] })]),
   })
 }
 

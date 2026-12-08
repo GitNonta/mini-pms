@@ -1,4 +1,4 @@
-import "dotenv/config";
+﻿import "dotenv/config";
 import type { Express } from "express";
 import type { Server } from "node:http";
 import type { PrismaClient } from "../../src/generated/prisma/client";
@@ -43,15 +43,16 @@ export interface TestRoom {
     name: string;
   };
   basePrice: string;
+  maxGuests: number;
   isActive: boolean;
   operationalStatus: string;
   housekeepingStatus: string;
 }
 
 const SEED_ROOM_TYPES = [
-  { code: "STANDARD", name: "Standard", basePrice: "1200.00", from: 101, to: 118 },
-  { code: "DELUXE", name: "Deluxe", basePrice: "1800.00", from: 201, to: 210 },
-  { code: "SUITE", name: "Suite", basePrice: "3500.00", from: 301, to: 302 },
+  { code: "STANDARD", name: "Standard", basePrice: "1200.00", maxGuests: 2, from: 101, to: 118 },
+  { code: "DELUXE", name: "Deluxe", basePrice: "1800.00", maxGuests: 3, from: 201, to: 210 },
+  { code: "SUITE", name: "Suite", basePrice: "3500.00", maxGuests: 4, from: 301, to: 302 },
 ] as const;
 
 const SEED_OTA_CHANNELS = [
@@ -138,12 +139,14 @@ export async function resetAndSeed(): Promise<void> {
         code: type.code,
         name: type.name,
         basePrice: type.basePrice,
+        maxGuests: type.maxGuests,
       },
     });
 
     const rooms: Array<{
       roomNumber: string;
       roomTypeId: number;
+      maxGuests: number;
       isActive: boolean;
       operationalStatus: string;
       housekeepingStatus: string;
@@ -153,6 +156,7 @@ export async function resetAndSeed(): Promise<void> {
       rooms.push({
         roomNumber: String(n),
         roomTypeId: roomType.id,
+        maxGuests: type.maxGuests,
         isActive: true,
         operationalStatus: "ACTIVE",
         housekeepingStatus: "CLEAN",

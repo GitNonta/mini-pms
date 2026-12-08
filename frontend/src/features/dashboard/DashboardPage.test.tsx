@@ -26,8 +26,10 @@ function makeRoom(
   return {
     id,
     roomNumber,
+    roomTypeId: id,
     roomType: { code, name: ROOM_TYPE_NAME[code] },
     basePrice,
+    maxGuests: 2,
     isActive: true,
     operationalStatus,
     housekeepingStatus,

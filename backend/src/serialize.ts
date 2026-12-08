@@ -21,18 +21,22 @@ export type RoomWithType = {
   id: number;
   roomNumber: string;
   roomTypeId: number;
+  maxGuests: number;
   isActive: boolean;
   operationalStatus: string;
   housekeepingStatus: string;
-  roomType: { code: string; name: string; basePrice: unknown };
+  roomType: { code: string; name: string; basePrice: unknown; maxGuests: number };
 };
 
 export function toRoom(room: RoomWithType) {
   return {
     id: room.id,
     roomNumber: room.roomNumber,
+    roomTypeId: room.roomTypeId,
     roomType: { code: room.roomType.code, name: room.roomType.name },
     basePrice: money(room.roomType.basePrice),
+    // จำนวนแขกสูงสุดของห้อง: ห้องตั้งค่าเองได้ ถ้ายังไม่ได้ตั้ง (0/ค่าเริ่มต้น) ใช้ของประเภทห้อง
+    maxGuests: room.maxGuests,
     isActive: room.isActive,
     operationalStatus: room.operationalStatus,
     housekeepingStatus: room.housekeepingStatus,

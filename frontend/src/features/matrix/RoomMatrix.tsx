@@ -119,7 +119,7 @@ function BookedCell({
             }
           : {})}
         aria-label={`ห้อง ${reservation.room.roomNumber} ${reservation.guestName} ${label} เข้าพัก ${reservation.checkIn} ออก ${reservation.checkOut} เปิดรายละเอียด`}
-        title={`${reservation.guestName} · ${reservation.checkIn} → ${reservation.checkOut} · ${label}${movable ? ' · ลากไปห้องว่างเพื่อย้ายห้อง' : ''}`}
+        title={`${reservation.guestName} · ${reservation.checkIn} → ${reservation.checkOut} · ${label}${movable ? ' · ลากไปห้องว่างประเภทเดียวกันเพื่อย้ายห้อง' : ''}`}
         className={`flex w-full items-center gap-2 overflow-hidden rounded-lg border text-left transition-[background-color,box-shadow] duration-150 ${BOOKED_STYLE[reservation.status]} ${
           compact ? 'min-h-7 px-1 py-0.5' : 'min-h-10 px-2 py-1'
         } ${continuesBefore ? 'rounded-l-none border-l-0 pl-1' : ''} ${continuesAfter ? 'rounded-r-none border-r-0 pr-1' : ''}`}
@@ -245,7 +245,7 @@ export default function RoomMatrix({
   days: string[]
   today: string
   onSelect: (r: Reservation) => void
-  /** ผู้ใช้ลากแถบการจองไปวางบนช่องว่างของห้องอื่น — หน้าเป็นคนเปิดป็อปอัปยืนยันก่อนเรียก API */
+  /** ผู้ใช้ลากแถบการจองไปวางบนช่องว่างของห้องอื่นประเภทเดียวกัน — หน้าเป็นคนเปิดป็อปอัปยืนยันก่อนเรียก API (ต่างประเภทห้องลากวางไม่ได้) */
   onMoveRequest?: (reservation: Reservation, room: Room, day: string) => void
   /** ผู้ใช้คลิกช่องว่างเพื่อสร้างการจองเริ่มคืนนั้นของห้องนั้น — หน้าเปิด wizard พร้อมเติมห้อง+วันที่ */
   onCreateRequest?: (room: Room, day: string) => void
@@ -348,7 +348,7 @@ export default function RoomMatrix({
                         today={today}
                         compact={compact}
                         dragging={dragging}
-                        dropReady={Boolean(onMoveRequest && dragging && dragging.room.id !== room.id)}
+                        dropReady={Boolean(onMoveRequest && dragging && dragging.room.id !== room.id && dragging.room.roomType === room.roomType.code)}
                         onCreate={onCreateRequest}
                         onDropped={onMoveRequest ? (r, target) => onMoveRequest(r, target, seg.day) : undefined}
                       />
