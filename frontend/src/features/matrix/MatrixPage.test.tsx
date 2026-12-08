@@ -218,6 +218,22 @@ describe('MatrixPage', () => {
     expect(screen.queryByRole('heading', { name: 'ยืนยันการย้ายห้อง' })).not.toBeInTheDocument()
   })
 
+  it('does not allow dropping a booking on a room of a different type', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date())
+    // 205 = DELUXE, 101 = STANDARD — คนละประเภทห้องจึงลากวางไม่ได้
+    stubApi({ reservations: [reservation({ checkIn: today, checkOut: '2099-01-01' })] })
+    renderMatrix()
+    const table = await screen.findByRole('table')
+
+    const bar = within(table).getByRole('button', { name: /ห้อง 205 สมชาย ใจดี จองแล้ว.*เปิดรายละเอียด/ })
+    fireEvent.dragStart(bar)
+    // ห้อง 101 (Standard) ไม่อยู่ในโหมดรับ drop: ปุ่มสร้างการจองยังทำงานปกติ (ไม่ถูก disabled)
+    const standardCell = within(table).getByTestId(new RegExp(`free-cell-101-${today}`))
+    expect(within(standardCell).getByRole('button', { name: new RegExp(`สร้างการจองห้อง 101 คืนวันที่ ${today}`) })).toBeEnabled()
+    fireEvent.drop(standardCell)
+    expect(screen.queryByRole('heading', { name: 'ยืนยันการย้ายห้อง' })).not.toBeInTheDocument()
+  })
+
   it('shows a Thai error in the dialog when the target room got booked first (409)', async () => {
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date())
     stubApi({
