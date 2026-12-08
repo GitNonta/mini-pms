@@ -4,7 +4,7 @@
  */
 import { z } from "zod";
 import { OTA_CHANNEL_CODES, type OtaChannelAdapter, type OtaChannelCode } from "./adapter";
-import { isoDate } from "../validation";
+import { emailSchema, guestNameSchema, isoDate, notesSchema, phoneSchema } from "../validation";
 
 export const DEFAULT_SYNC_WINDOW_DAYS = 30;
 
@@ -38,13 +38,13 @@ export const webhookBookingCreatedBody = z
   .object({
     event: z.literal("BOOKING_CREATED"),
     externalBookingId: z.string().trim().min(1).max(100),
-    guestName: z.string().trim().min(1).max(200),
+    guestName: guestNameSchema,
     checkIn: isoDate,
     checkOut: isoDate,
     guestCount: z.coerce.number().int().positive().default(1),
-    phone: z.string().trim().max(50).nullish(),
-    email: z.string().trim().max(200).nullish(),
-    notes: z.string().max(4000).nullish(),
+    phone: phoneSchema.optional(),
+    email: emailSchema,
+    notes: notesSchema,
     roomId: z.number().int().positive().optional(),
     externalRoomTypeId: z.string().trim().min(1).max(100).optional(),
     roomTypeCode: z.string().trim().min(1).max(20).optional(),

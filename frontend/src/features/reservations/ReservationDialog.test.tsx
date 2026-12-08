@@ -71,6 +71,7 @@ function fillValid() {
   const checkOut = addDays(checkIn, 3)
   fireEvent.change(screen.getByLabelText(/^ห้อง/), { target: { value: '5' } })
   fireEvent.change(screen.getByLabelText(/ชื่อแขก/), { target: { value: 'สมชาย ใจดี' } })
+  fireEvent.change(screen.getByLabelText(/เบอร์โทร/), { target: { value: '081-234-5678' } }) // เบอร์โทรบังคับกรอก
   fireEvent.click(screen.getByLabelText(/วันเช็คอิน/))
   fireEvent.click(screen.getByRole('button', { name: formatDateLong(checkIn) }))
   fireEvent.click(screen.getByRole('button', { name: formatDateLong(checkOut) }))
@@ -135,7 +136,7 @@ describe('ReservationDialog — create', () => {
     expect(post.body).toEqual({
       roomId: 5,
       guestName: 'สมชาย ใจดี',
-      phone: null,
+      phone: '+66812345678',
       email: null,
       checkIn,
       checkOut,
@@ -159,7 +160,7 @@ describe('ReservationDialog — create', () => {
     expect(post.body).toEqual({
       roomId: 5,
       guestName: 'สมชาย ใจดี',
-      phone: null,
+      phone: '+66812345678',
       email: null,
       checkIn,
       checkOut,
@@ -213,7 +214,7 @@ describe('ReservationDialog — edit and cancel', () => {
 
     const patch = calls.find((c) => c.method === 'PATCH')!
     expect(patch.url).toBe('/api/reservations/101')
-    expect(patch.body).toMatchObject({ roomId: 5, guestName: 'สมหญิง', phone: '081-234-5678' })
+    expect(patch.body).toMatchObject({ roomId: 5, guestName: 'สมหญิง', phone: '+66812345678' })
   })
 
   it('asks for confirmation before cancelling, then PATCHes status CANCELLED', async () => {

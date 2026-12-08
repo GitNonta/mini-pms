@@ -4,12 +4,29 @@ import { ApiError, fail, isOverlapViolation } from "../api-error";
 import { parseCsv } from "../csv";
 import { prisma } from "../db";
 import { createReservation } from "../reservations";
-import { importableStatuses, isRealDate, parseIsoDate, positiveId } from "../validation";
+import { emailSchema, guestNameSchema, importableStatuses, isRealDate, notesSchema, parseIsoDate, positiveId } from "../validation";
 
 export const importRoutes = Router();
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const REQUIRED_COLUMNS = ["roomNumber", "guestName", "checkIn", "checkOut"] as const;
+
+/** แปลงเบอร์ในไฟล์นำเข้าเป็นรูปแบบสากล E.164 ตัด 0 ข้างหน้าอัตโนมัติ
+ * รับได้ทั้ง "+66812345678" (ผ่านตรง ๆ), "0812345678"/"081-234-5678" (เติม +66 ตัด 0 ให้)
+ * และคอลัมน์ countryCode เช่น "66" หรือ "+66" สำหรับแขกต่างชาติ — คืน null ถ้ารูปแบบใช้ไม่ได้ */
+export function normalizeImportPhone(phone: string, countryCode?: string): string | null {
+  const digits = phone.replace(/[\s().\-]/g, "");
+  if (/^\+[1-9]\d{7,14}$/.test(digits)) return digits;
+  const ccRaw = (countryCode ?? "").trim();
+  const cc = /^\+?\d{1,3}$/.test(ccRaw) ? ccRaw.replace(/\D/g, "") : "";
+  if (cc) {
+    const local = digits.replace(/^0+/, "");
+    return /^\d{7,15}$/.test(local) ? `+${cc}${local}` : null;
+  }
+  // ไม่ระบุรหัสประเทศ: เลขท้องถิ่นนำหน้า 0 ถือเป็นไทย (+66)
+  if (/^0\d{8,9}$/.test(digits)) return `+66${digits.replace(/^0+/, "")}`;
+  return null;
+}
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -60,6 +77,36 @@ async function validateRow(
   if (!(raw.guestName ?? "")) {
     errors.push("VALIDATION_ERROR");
     messages.push("guestName is required.");
+  } else {
+    const guestName = guestNameSchema.safeParse(raw.guestName);
+    if (!guestName.success) {
+      errors.push("VALIDATION_ERROR");
+      messages.push(`guestName "${raw.guestName}" is not a valid guest name.`);
+    }
+  }
+  if (raw.phone) {
+    // ผ่อน CSV ที่กรอกเบอร์ท้องถิ่นนำหน้า 0 (เช่น 081-234-5678): ระบบแปลงเป็นรูปแบบสากล + ตัด 0 ให้เอง
+    // มีคอลัมน์ countryCode (เช่น 66, 81, 44) ใช้สำหรับแขกต่างชาติ ไม่งั้นเลขท้องถิ่นถือเป็นไทย +66
+    const normalizedPhone = normalizeImportPhone(raw.phone, raw.countryCode);
+    if (!normalizedPhone) {
+      errors.push("VALIDATION_ERROR");
+      messages.push(
+        `phone "${raw.phone}" is not a valid international number (e.g. +66812345678); local numbers must start with 0.`,
+      );
+    } else {
+      raw.phone = normalizedPhone;
+    }
+  }
+  if (raw.email) {
+    const email = emailSchema.safeParse(raw.email);
+    if (!email.success) {
+      errors.push("VALIDATION_ERROR");
+      messages.push(`email "${raw.email}" is not a valid email address.`);
+    }
+  }
+  if (raw.notes && !notesSchema.safeParse(raw.notes).success) {
+    errors.push("VALIDATION_ERROR");
+    messages.push("notes contain disallowed control or invisible characters.");
   }
   if (!isRealDate(checkIn)) {
     errors.push("VALIDATION_ERROR");

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+﻿import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
@@ -188,7 +188,7 @@ describe('BookingSearchPage', () => {
     expect(posts(fetchMock)).toHaveLength(0)
     expect(await screen.findByText('ชำระเงิน & ยืนยันการจอง')).toBeInTheDocument()
     expect(screen.getByLabelText('ยอดชำระ')).toHaveValue('3600') // เติมยอดรวม (1800 x 2 คืน) ให้อัตโนมัติ
-    expect(screen.getByRole('radio', { name: 'เงินสด' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'โอนเงิน' })).toBeChecked() // โหมดแขก: โอนเงิน/บัตรเครดิตเท่านั้น (F3)
 
     await user.click(screen.getByRole('button', { name: 'ชำระเงิน & ยืนยันการจอง' }))
 
@@ -203,7 +203,7 @@ describe('BookingSearchPage', () => {
     expect(JSON.parse(String((writes[0][1] as RequestInit).body))).toEqual({
       roomId: 5,
       guestName: 'Nok Somsri',
-      phone: '0812345678',
+      phone: '+66812345678', // F3: แปลงเป็น E.164 ก่อนส่ง
       email: null,
       checkIn: (screen.getByLabelText('วันเช็คอิน') as HTMLInputElement).value,
       checkOut: (screen.getByLabelText('วันเช็คเอาท์') as HTMLInputElement).value,
@@ -212,7 +212,7 @@ describe('BookingSearchPage', () => {
       status: 'PENDING',
       source: 'DIRECT',
     })
-    expect(JSON.parse(String((writes[1][1] as RequestInit).body))).toEqual({ amount: '3600.00', method: 'CASH' })
+    expect(JSON.parse(String((writes[1][1] as RequestInit).body))).toEqual({ amount: '3600.00', method: 'TRANSFER' })
     expect(JSON.parse(String((writes[2][1] as RequestInit).body))).toEqual({})
 
     // แถบสรุปบนหน้า: ชำระแล้ว การจองยืนยันแล้ว จึงต้องไม่เหลือคำเตือนให้ชำระภายใน 15 นาที

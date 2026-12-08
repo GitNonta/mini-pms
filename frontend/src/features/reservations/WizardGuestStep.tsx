@@ -13,6 +13,8 @@ const BOOKING_SOURCES = [
   { value: 'WALK_IN', label: 'วอล์กอิน (Walk-in)' },
 ] as const
 
+export type BookingSource = (typeof BOOKING_SOURCES)[number]['value']
+
 interface Props {
   selectedRoomDetail?: Room
   selectedPhoto: RoomPhoto | null

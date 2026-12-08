@@ -322,7 +322,7 @@ describe("Inventory, Room Admin, Reservations & Server-Side Pricing", () => {
       const res = await server.call("POST", "/api/reservations", {
         roomId: room205.id,
         guestName: "Alice Walker",
-        phone: "081-234-5678",
+        phone: "+66812345678",
         email: "alice@example.com",
         checkIn: "2026-12-24",
         checkOut: "2026-12-27",
@@ -511,6 +511,77 @@ describe("Inventory, Room Admin, Reservations & Server-Side Pricing", () => {
       }
     });
 
+    it("rejects junk guest names (script tags, html, symbols, invisible characters) with 400 VALIDATION_ERROR", async () => {
+      const room205 = await findRoomByNumber(server.call, "205");
+
+      for (const guestName of [
+        "<script>alert(1)</script>",
+        '"><img src=x onerror=alert(1)>',
+        "™®℃¶§",
+        "DROP TABLE reservations;",
+        "สมชาย\u200Bใจดี",
+      ]) {
+        const res = await server.call("POST", "/api/reservations", {
+          roomId: room205.id,
+          guestName,
+          checkIn: "2026-12-24",
+          checkOut: "2026-12-27",
+          guestCount: 1,
+        });
+        assertErrorEnvelope(res, 400, "VALIDATION_ERROR");
+      }
+
+      // ชื่อจริงไทย/อังกฤษ (มีสระ วรรณยุกต์ เครื่องหมายวรรคตอน) ต้องผ่าน
+      const ok = await server.call("POST", "/api/reservations", {
+        roomId: room205.id,
+        guestName: "สมชาย ใจดี Jr. (ทดสอบ)",
+        checkIn: "2026-12-24",
+        checkOut: "2026-12-27",
+        guestCount: 1,
+      });
+      assert.equal(ok.status, 201);
+    });
+
+    it("rejects junk phone (letters, too short) and junk email (no tld, spaces) with 400 VALIDATION_ERROR", async () => {
+      const room205 = await findRoomByNumber(server.call, "205");
+
+      for (const phone of ["abcdefghijk", "0812345"]) {
+        const res = await server.call("POST", "/api/reservations", {
+          roomId: room205.id,
+          guestName: "Phone Check Guest",
+          phone,
+          checkIn: "2026-12-24",
+          checkOut: "2026-12-27",
+          guestCount: 1,
+        });
+        assertErrorEnvelope(res, 400, "VALIDATION_ERROR");
+      }
+
+      for (const email of ["nope", "a@b", "a b@c.co", "<script>@x.co"]) {
+        const res = await server.call("POST", "/api/reservations", {
+          roomId: room205.id,
+          guestName: "Email Check Guest",
+          email,
+          checkIn: "2026-12-24",
+          checkOut: "2026-12-27",
+          guestCount: 1,
+        });
+        assertErrorEnvelope(res, 400, "VALIDATION_ERROR");
+      }
+
+      // เบอร์โทร/อีเมลที่ถูกต้องต้องผ่าน
+      const ok = await server.call("POST", "/api/reservations", {
+        roomId: room205.id,
+        guestName: "Valid Contact Guest",
+        phone: "+66812345678",
+        email: "user.name+tag@sub.domain.co.th",
+        checkIn: "2026-12-24",
+        checkOut: "2026-12-27",
+        guestCount: 1,
+      });
+      assert.equal(ok.status, 201);
+    });
+
     it("rejects guestCount <= 0 (0 and -2) with 400 VALIDATION_ERROR", async () => {
       const room205 = await findRoomByNumber(server.call, "205");
 
@@ -605,7 +676,7 @@ describe("Inventory, Room Admin, Reservations & Server-Side Pricing", () => {
       const created = await server.call("POST", "/api/reservations", {
         roomId: room205.id,
         guestName: "Full Shape Guest",
-        phone: "089-000-1111",
+        phone: "+66890001111",
         email: "full@example.com",
         checkIn: "2026-12-24",
         checkOut: "2026-12-27",
@@ -627,10 +698,10 @@ describe("Inventory, Room Admin, Reservations & Server-Side Pricing", () => {
       assert.equal(typeof r.room.roomType, "string");
       assert.equal(typeof r.guest.id, "number");
       assert.equal(r.guest.fullName, "Full Shape Guest");
-      assert.equal(r.guest.phone, "089-000-1111");
+      assert.equal(r.guest.phone, "+66890001111");
       assert.equal(r.guest.email, "full@example.com");
       assert.equal(r.guestName, "Full Shape Guest");
-      assert.equal(r.phone, "089-000-1111");
+      assert.equal(r.phone, "+66890001111");
       assert.equal(r.email, "full@example.com");
       assert.equal(r.checkIn, "2026-12-24");
       assert.equal(r.checkOut, "2026-12-27");

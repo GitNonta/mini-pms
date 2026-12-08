@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+﻿import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
@@ -196,6 +196,7 @@ async function goToPayment({ guest = false }: { guest?: boolean } = {}) {
   await pickStay()
   await userEvent.click(screen.getByRole('button', { name: 'ถัดไป' }))
   await userEvent.type(screen.getByLabelText(/ชื่อแขก/), 'สมชาย ใจดี')
+  await userEvent.type(screen.getByLabelText(/เบอร์โทร/), '0812345678') // บังคับเบอร์ทุกโหมด (F3)
   await userEvent.click(screen.getByRole('button', { name: 'ถัดไป' }))
   await screen.findByText('ยอดชำระ')
 }
@@ -259,6 +260,7 @@ describe('CreateReservationWizard — step 2 Guest', () => {
     expect(await screen.findByText('กรุณากรอกชื่อแขก')).toBeInTheDocument()
     // The wizard stays on the guest step; fixing the name unblocks it.
     await userEvent.type(screen.getByLabelText(/ชื่อแขก/), 'สมชาย ใจดี')
+    await userEvent.type(screen.getByLabelText(/เบอร์โทร/), '0812345678') // บังคับเบอร์ทุกโหมด (F3)
     await userEvent.click(screen.getByRole('button', { name: 'ถัดไป' }))
     expect(screen.getByText('ยอดชำระ')).toBeInTheDocument()
   })
@@ -291,7 +293,7 @@ describe('CreateReservationWizard — step 3 Payment', () => {
     const posts = calls.filter((c) => c.method === 'POST')
     expect(posts.map((c) => c.url)).toEqual(['/api/reservations', '/api/payments'])
     expect(posts[0].body).toMatchObject({ status: 'CONFIRMED' })
-    expect(posts[1].body).toEqual({ reservationId: 101, amount: '3600.00', method: 'CASH' })
+    expect(posts[1].body).toEqual({ reservationId: 101, amount: '3600.00', method: 'TRANSFER' })
   })
 
   it('หลังชำระเงินสำเร็จ เด้งพรีวิว���ิมพ์ใบเสร็จ (ออกใบเสร็จทันทีแบบ idempotent) และใบเสร็จอยู่รอดแม้ wizard ถูกปิด', async () => {
@@ -315,7 +317,7 @@ describe('CreateReservationWizard — step 3 Payment', () => {
     await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'พิมพ์ใบเสร็จ' })).not.toBeInTheDocument())
   })
 
-  it('ticking รอยืนยันการจอง books as PENDING and the refused payment keeps the booking alive', async () => {
+  it('counter flow has no รอยืนยันการจอง escape hatch — booking is always finalized from the payment step', async () => {
     const { calls, onSaved } = setup(
       apiHandler({
         reservation: { status: 'PENDING' },
@@ -325,19 +327,20 @@ describe('CreateReservationWizard — step 3 Payment', () => {
     await goToPayment()
 
     await userEvent.click(screen.getByRole('button', { name: 'ย้อนกลับ' }))
-    await userEvent.click(screen.getByRole('checkbox', { name: 'รอยืนยันการจอง' }))
+    // เคาน์เตอร์ไม่มีทางแยก PENDING อีกต่อไป: ไม่มี checkbox รอยืนยัน — กดถัดไปกลับมาแล้วจบที่ขั้นชำระเงินเสมอ
+    expect(screen.queryByRole('checkbox', { name: 'รอยืนยันการจอง' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'ถัดไป' }))
     await userEvent.click(screen.getByRole('button', { name: 'ชำระเงิน & สร้างการจอง' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/การจองนี้ยังไม่ยืนยัน/)
     const post = calls.find((c) => c.method === 'POST' && c.url === '/api/reservations')!
-    expect(post.body).toMatchObject({ status: 'PENDING' })
+    expect(post.body).toMatchObject({ status: 'CONFIRMED' })
     expect(calls.filter((c) => c.url === '/api/payments')).toHaveLength(1) // attempted once, refused
 
     // The booking was created (never delete it); the escape hatch closes with the booking kept.
     await userEvent.click(screen.getByRole('button', { name: 'ปิดโดยการจองยังอยู่' }))
     await vi.waitFor(() =>
-      expect(onSaved).toHaveBeenCalledWith('สร้างการจอง RSV-20261224-001 แล้ว · ถือห้องถึง 15 นาที'),
+      expect(onSaved).toHaveBeenCalledWith('สร้างการจอง RSV-20261224-001 แล้ว · ยืนยันการจองทันที'),
     )
   })
 
@@ -382,7 +385,7 @@ describe('CreateReservationWizard — guest mode (/book)', () => {
     const posts = calls.filter((c) => c.method === 'POST')
     expect(posts.map((c) => c.url)).toEqual(['/api/reservations', '/api/reservations/101/confirm-and-pay'])
     expect(posts[0].body).toMatchObject({ status: 'PENDING', source: 'DIRECT' })
-    expect(posts[1].body).toEqual({ amount: '3600.00', method: 'CASH' })
+    expect(posts[1].body).toEqual({ amount: '3600.00', method: 'TRANSFER' })
     expect(calls.some((c) => c.method === 'PATCH' && c.url === '/api/payments/9/receipt')).toBe(true)
     expect(onHold).toHaveBeenCalledWith(expect.objectContaining({ id: 101, status: 'CONFIRMED' }))
     // ปิด wizard เองหลังชำระสำเร็จ (jsdom ไม่ซ่อน <dialog> ที่ปิดแล้ว จึงเช็ค attribute open)
@@ -450,6 +453,7 @@ describe('CreateReservationWizard — navigation', () => {
 
     // Fill guest name and advance to Step 3 (payment)
     await userEvent.type(screen.getByLabelText(/ชื่อแขก/), 'สมชาย ใจดี')
+    await userEvent.type(screen.getByLabelText(/เบอร์โทร/), '0812345678') // บังคับเบอร์ทุกโหมด (F3)
     await userEvent.click(screen.getByRole('button', { name: 'ถัดไป' }))
     await screen.findByText('ยอดชำระ')
 

@@ -77,7 +77,7 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
   const [created, setCreated] = useState<Reservation | null>(null)
   const [amount, setAmount] = useState('')
   const [amountTouched, setAmountTouched] = useState(false)
-  const [method, setMethod] = useState<PaymentMethod>('CASH')
+  const [method, setMethod] = useState<PaymentMethod>('TRANSFER')
   const [payProblem, setPayProblem] = useState<string | null>(null)
   const [confirmDismiss, setConfirmDismiss] = useState(false)
 
@@ -434,6 +434,7 @@ export default function CreateReservationWizard({ onClose, onSaved, seed, guest 
                 method={method}
                 onMethodChange={setMethod}
                 isGuestMode={Boolean(guest)}
+                bookingSource={bookingSource}
                 payProblem={payProblem}
                 onCloseAfterProblem={closeAfterProblem}
               />
