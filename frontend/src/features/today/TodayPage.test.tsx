@@ -12,8 +12,10 @@ const TODAY = todayAtHotel()
 const room = (id: number, roomNumber: string, housekeepingStatus: Room['housekeepingStatus']): Room => ({
   id,
   roomNumber,
+  roomTypeId: id,
   roomType: { code: 'DELUXE', name: 'Deluxe' },
   basePrice: '1800.00',
+  maxGuests: 3,
   isActive: true,
   operationalStatus: 'ACTIVE',
   housekeepingStatus,

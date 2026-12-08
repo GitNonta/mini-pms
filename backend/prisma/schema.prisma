@@ -23,6 +23,7 @@ model RoomType {
   code        String           @unique @db.VarChar(20)
   name        String           @db.VarChar(50)
   basePrice   Decimal          @map("base_price") @db.Decimal(10, 2)
+  maxGuests   Int              @default(2) @map("max_guests")
   rooms       Room[]
   otaMappings OtaRoomMapping[]
 
@@ -33,6 +34,7 @@ model Room {
   id                 Int      @id @default(autoincrement())
   roomNumber         String   @unique @map("room_number") @db.VarChar(10)
   roomTypeId         Int      @map("room_type_id")
+  maxGuests          Int      @default(2) @map("max_guests")
   isActive           Boolean  @default(true) @map("is_active")
   operationalStatus  String   @default("ACTIVE") @map("operational_status") @db.VarChar(20)
   housekeepingStatus String   @default("CLEAN") @map("housekeeping_status") @db.VarChar(20)

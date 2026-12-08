@@ -1,4 +1,12 @@
 import type { ApiErrorBody } from './types'
+import type { QueryClient } from '@tanstack/react-query'
+
+let queryClient: QueryClient | null = null
+
+/** ใช้ queryClient จาก bindQueryClient (ถ้ายังไม่ bind = null) */
+export function getQueryClient(): QueryClient | null {
+  return queryClient
+}
 
 /** ข้อผิดพลาดที่โยนให้ทุกคำขอ API ที่ล้มเหลว รวมถึงกรณีเน็ตเวิร์กพัง (status 0) */
 export class ApiError extends Error {
@@ -77,5 +85,11 @@ export const api = {
   get: <T>(path: string, query?: Query) => request<T>('GET', path, { query }),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, { body }),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, { body }),
+  delete: <T>(path: string) => request<T>('DELETE', path),
   upload: <T>(path: string, form: FormData) => request<T>('POST', path, { form }),
+}
+
+/** เชื่อม queryClient เข้ากับ module นี้ (เรียกครั้งเดียวจากจุด mount แอป) */
+export function bindQueryClient(client: QueryClient): void {
+  queryClient = client
 }

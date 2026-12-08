@@ -46,6 +46,9 @@ const ICON_NAMES = {
   report: 'file-chart-column',
   download: 'download',
   globe: 'globe',
+  pencil: 'pencil',
+  users: 'users',
+  settings: 'settings-2',
 } as const
 
 export type IconName = (typeof ICON_NAMES)[keyof typeof ICON_NAMES]
@@ -94,3 +97,6 @@ export const BellIcon = makeIcon(ICON_NAMES.bell)
 export const ReportIcon = makeIcon(ICON_NAMES.report)
 export const DownloadIcon = makeIcon(ICON_NAMES.download)
 export const GlobeIcon = makeIcon(ICON_NAMES.globe)
+export const PencilIcon = makeIcon(ICON_NAMES.pencil)
+export const UsersIcon = makeIcon(ICON_NAMES.users)
+export const SettingsIcon = makeIcon(ICON_NAMES.settings)

@@ -14,6 +14,7 @@ roomTypeRoutes.get("/", async (_req, res) => {
       code: roomType.code,
       name: roomType.name,
       basePrice: money(roomType.basePrice),
+      maxGuests: roomType.maxGuests,
     })),
   });
 });
@@ -32,6 +33,7 @@ roomTypeRoutes.patch("/:id", async (req, res) => {
       code: updated.code,
       name: updated.name,
       basePrice: money(updated.basePrice),
+      maxGuests: updated.maxGuests,
     },
   });
 });

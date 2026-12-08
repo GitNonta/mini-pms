@@ -8,9 +8,10 @@ import { addDays, formatDate } from '../../lib/date'
 import type { Reservation, Room } from '../../api/types'
 
 const rooms: Room[] = [
-  { id: 1, roomNumber: '101', roomType: { code: 'STANDARD', name: 'Standard' }, basePrice: '1200.00', isActive: true, operationalStatus: 'ACTIVE', housekeepingStatus: 'DIRTY' },
-  { id: 7, roomNumber: '107', roomType: { code: 'STANDARD', name: 'Standard' }, basePrice: '1200.00', isActive: true, operationalStatus: 'OUT_OF_SERVICE', housekeepingStatus: 'CLEAN' },
-  { id: 5, roomNumber: '205', roomType: { code: 'DELUXE', name: 'Deluxe' }, basePrice: '1800.00', isActive: true, operationalStatus: 'ACTIVE', housekeepingStatus: 'CLEAN' },
+  { id: 1, roomNumber: '101', roomTypeId: 1, roomType: { code: 'STANDARD', name: 'Standard' }, basePrice: '1200.00', maxGuests: 2, isActive: true, operationalStatus: 'ACTIVE', housekeepingStatus: 'DIRTY' },
+  { id: 7, roomNumber: '107', roomTypeId: 1, roomType: { code: 'STANDARD', name: 'Standard' }, basePrice: '1200.00', maxGuests: 2, isActive: true, operationalStatus: 'OUT_OF_SERVICE', housekeepingStatus: 'CLEAN' },
+  { id: 5, roomNumber: '205', roomTypeId: 2, roomType: { code: 'DELUXE', name: 'Deluxe' }, basePrice: '1800.00', maxGuests: 3, isActive: true, operationalStatus: 'ACTIVE', housekeepingStatus: 'CLEAN' },
+  { id: 6, roomNumber: '206', roomTypeId: 2, roomType: { code: 'DELUXE', name: 'Deluxe' }, basePrice: '1800.00', maxGuests: 3, isActive: true, operationalStatus: 'ACTIVE', housekeepingStatus: 'CLEAN' },
 ]
 
 function reservation(over: Partial<Reservation>): Reservation {
@@ -79,8 +80,21 @@ describe('MatrixPage', () => {
     expect(within(table).getByRole('rowheader', { name: /101.*ยังไม่ทำความสะอาด/ })).toBeInTheDocument()
     expect(within(table).getByRole('rowheader', { name: /107.*ปิดซ่อม/ })).toBeInTheDocument()
     expect(within(table).getByText('Standard (2 ห้อง)')).toBeInTheDocument()
-    expect(within(table).getByText('Deluxe (1 ห้อง)')).toBeInTheDocument()
+    expect(within(table).getByText('Deluxe (2 ห้อง)')).toBeInTheDocument()
     expect(screen.getByText(/ไม่มีการจองในช่วงวันที่นี้/)).toBeInTheDocument()
+  })
+
+  it('links to the room management page from the matrix header', async () => {
+    stubApi({})
+    renderMatrix()
+    await screen.findByRole('table')
+
+    // เมนูข้างมีลิงก์ชื่อเดียวกันอยู่แล้ว จึงเลือกลิงก์ในหัวหน้า (header actions) เป็นตัวที่สอง
+    const links = screen.getAllByRole('link', { name: 'จัดการห้องพัก' })
+    const link = links[links.length - 1]
+    expect(link).toHaveAttribute('href', '/rooms')
+    await userEvent.click(link)
+    expect(await screen.findByRole('heading', { level: 1, name: 'จัดการห้องพัก' })).toBeInTheDocument()
   })
 
   it('asks the API for the visible window with overlap semantics and a wide page size', async () => {
@@ -155,7 +169,7 @@ describe('MatrixPage', () => {
     stubApi({
       reservations: [reservation({ checkIn: today, checkOut: '2099-01-01' })],
       onPatch: () => {
-        return new Response(JSON.stringify({ data: reservation({ room: { id: 1, roomNumber: '101', roomType: 'STANDARD' } }) }), { status: 200 })
+        return new Response(JSON.stringify({ data: reservation({ room: { id: 6, roomNumber: '206', roomType: 'DELUXE' } }) }), { status: 200 })
       },
     })
     const fetchSpy = vi.mocked(fetch)
@@ -163,8 +177,8 @@ describe('MatrixPage', () => {
     const table = await screen.findByRole('table')
 
     // ก่อนลาก: ช่องว่างเป็นปุ่มเชิญสร้างการจอง (ยังไม่อยู่ในโหมดรับ drop)
-    const freeCell = within(table).getByTestId(new RegExp(`free-cell-101-${today}`))
-    expect(within(freeCell).getByRole('button', { name: new RegExp(`สร้างการจองห้อง 101 คืนวันที่ ${today}`) })).toBeInTheDocument()
+    const freeCell = within(table).getByTestId(new RegExp(`free-cell-206-${today}`))
+    expect(within(freeCell).getByRole('button', { name: new RegExp(`สร้างการจองห้อง 206 คืนวันที่ ${today}`) })).toBeInTheDocument()
 
     const bar = within(table).getByRole('button', { name: /ห้อง 205 สมชาย ใจดี จองแล้ว.*เปิดรายละเอียด/ })
     fireEvent.dragStart(bar)
@@ -173,20 +187,20 @@ describe('MatrixPage', () => {
     // ป็อปอัปยืนยันต้องแสดงห้องต้นทาง → ปลายทาง และยังไม่มีการเรียก PATCH
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByRole('heading', { name: 'ยืนยันการย้ายห้อง' })).toBeInTheDocument()
-    expect(within(dialog).getByText('ห้อง 101')).toBeInTheDocument()
+    expect(within(dialog).getByText('ห้อง 206')).toBeInTheDocument()
     expect(fetchSpy).not.toHaveBeenCalledWith(expect.stringContaining('/api/reservations/1'), expect.objectContaining({ method: 'PATCH' }))
 
-    // กดยืนยัน → PATCH ตัวเดียว ด้วย body { roomId: 1 } เท่านั้น
+    // กดยืนยัน → PATCH ตัวเดียว ด้วย body { roomId: 6 } เท่านั้น
     await userEvent.click(within(dialog).getByRole('button', { name: 'ยืนยันย้ายห้อง' }))
     const patchCall = fetchSpy.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'PATCH')
     expect(patchCall).toBeDefined()
     const [patchUrl, patchInit] = patchCall!
     expect(patchUrl).toBe('/api/reservations/1')
     patchBodies.push(String(patchInit!.body))
-    expect(JSON.parse(patchBodies[0])).toEqual({ roomId: 1 })
+    expect(JSON.parse(patchBodies[0])).toEqual({ roomId: 6 })
 
     // กล่องปิดลงหลังสำเร็จ
-    expect(await screen.findByText('ย้าย RSV-1 จากห้อง 205 ไปห้อง 101 แล้ว')).toBeInTheDocument()
+    expect(await screen.findByText('ย้าย RSV-1 จากห้อง 205 ไปห้อง 206 แล้ว')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'ยืนยันการย้ายห้อง' })).not.toBeInTheDocument()
   })
 
@@ -204,13 +218,29 @@ describe('MatrixPage', () => {
     expect(screen.queryByRole('heading', { name: 'ยืนยันการย้ายห้อง' })).not.toBeInTheDocument()
   })
 
+  it('does not allow dropping a booking on a room of a different type', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date())
+    // 205 = DELUXE, 101 = STANDARD — คนละประเภทห้องจึงลากวางไม่ได้
+    stubApi({ reservations: [reservation({ checkIn: today, checkOut: '2099-01-01' })] })
+    renderMatrix()
+    const table = await screen.findByRole('table')
+
+    const bar = within(table).getByRole('button', { name: /ห้อง 205 สมชาย ใจดี จองแล้ว.*เปิดรายละเอียด/ })
+    fireEvent.dragStart(bar)
+    // ห้อง 101 (Standard) ไม่อยู่ในโหมดรับ drop: ปุ่มสร้างการจองยังทำงานปกติ (ไม่ถูก disabled)
+    const standardCell = within(table).getByTestId(new RegExp(`free-cell-101-${today}`))
+    expect(within(standardCell).getByRole('button', { name: new RegExp(`สร้างการจองห้อง 101 คืนวันที่ ${today}`) })).toBeEnabled()
+    fireEvent.drop(standardCell)
+    expect(screen.queryByRole('heading', { name: 'ยืนยันการย้ายห้อง' })).not.toBeInTheDocument()
+  })
+
   it('shows a Thai error in the dialog when the target room got booked first (409)', async () => {
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date())
     stubApi({
       reservations: [reservation({ checkIn: today, checkOut: '2099-01-01' })],
       onPatch: () =>
         new Response(
-          JSON.stringify({ error: { code: 'RESERVATION_CONFLICT', message: 'Room 101 is already booked in this range.' }, requestId: 'req-1' }),
+          JSON.stringify({ error: { code: 'RESERVATION_CONFLICT', message: 'Room 206 is already booked in this range.' }, requestId: 'req-1' }),
           { status: 409 },
         ),
     })
@@ -218,11 +248,11 @@ describe('MatrixPage', () => {
     const table = await screen.findByRole('table')
 
     fireEvent.dragStart(within(table).getByRole('button', { name: /ห้อง 205 สมชาย ใจดี จองแล้ว.*เปิดรายละเอียด/ }))
-    fireEvent.drop(within(table).getByTestId(new RegExp(`free-cell-101-${today}`)))
+    fireEvent.drop(within(table).getByTestId(new RegExp(`free-cell-206-${today}`)))
 
     const dialog = await screen.findByRole('dialog')
     await userEvent.click(within(dialog).getByRole('button', { name: 'ยืนยันย้ายห้อง' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('ห้อง 101 มีการจองในช่วงวันนี้อยู่แล้ว ลองเลือกห้องอื่น')
+    expect(await screen.findByRole('alert')).toHaveTextContent('ห้อง 206 มีการจองในช่วงวันนี้อยู่แล้ว ลองเลือกห้องอื่น')
     // กล่องยังเปิดให้เลือกห้องใหม่ได้ ไม่ปิดเอง
     expect(within(dialog).getByRole('heading', { name: 'ยืนยันการย้ายห้อง' })).toBeInTheDocument()
   })
