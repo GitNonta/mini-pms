@@ -57,6 +57,8 @@ roomRoutes.get("/available", async (req, res) => {
       roomNumber: room.roomNumber,
       basePrice: money(room.roomType.basePrice),
       housekeepingStatus: room.housekeepingStatus,
+      // ความจุสูงสุดของห้อง (ใช้ค่าที่ตั้งรายห้องซึ่งสืบทอดจากประเภทห้อง)
+      maxGuests: room.maxGuests,
     })),
   });
 });
@@ -89,6 +91,7 @@ roomRoutes.post("/", async (req, res) => {
       data: {
         roomNumber: input.roomNumber,
         roomTypeId: input.roomTypeId,
+        ...(input.maxGuests === undefined ? {} : { maxGuests: input.maxGuests }),
         ...(input.isActive === undefined ? {} : { isActive: input.isActive }),
         ...(input.operationalStatus === undefined
           ? {}
@@ -138,6 +141,8 @@ roomRoutes.patch("/:id", async (req, res) => {
     }
   }
 
+  // ย้ายประเภทห้อง: ถ้าห้องยังไม่เคยตั้งจำนวนแขกเอง (ใช้ค่าตามประเภทเดิมอยู่)
+  // ให้ได้จำนวนแขกของประเภทใหม่ด้วย เพื่อไม่ติดค่าเดิมค้างไว้
   try {
     const updated = await prisma.room.update({
       where: { id },

@@ -101,6 +101,7 @@ export const availabilityQuery = z.object({ checkIn: isoDate, checkOut: isoDate 
 export const createRoomBody = z.object({
   roomNumber: z.string().trim().min(1).max(10),
   roomTypeId: z.number().int().positive(),
+  maxGuests: z.number().int().min(1).max(10).optional(),
   isActive: z.boolean().optional(),
   operationalStatus: z.enum(operationalStatuses).optional(),
 });
@@ -109,6 +110,7 @@ export const updateRoomBody = z
   .object({
     roomNumber: z.string().trim().min(1).max(10).optional(),
     roomTypeId: z.number().int().positive().optional(),
+    maxGuests: z.number().int().min(1).max(10).optional(),
     isActive: z.boolean().optional(),
     operationalStatus: z.enum(operationalStatuses).optional(),
   })
@@ -120,6 +122,8 @@ export const updateRoomTypeBody = z
   .object({
     name: z.string().trim().min(1).max(50).optional(),
     basePrice: decimalString.optional(),
+    // จำนวนแขกสูงสุดของทุกห้องในประเภทนี้ เป็นค่าตั้งต้นเมื่อสร้างห้องใหม่ในประเภท
+    maxGuests: z.number().int().min(1).max(20).optional(),
   })
   .refine((body) => Object.keys(body).length > 0, "Provide name and/or basePrice.");
 

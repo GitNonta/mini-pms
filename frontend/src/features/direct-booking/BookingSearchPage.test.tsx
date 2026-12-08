@@ -10,8 +10,10 @@ const ROOMS: Room[] = [
   {
     id: 5,
     roomNumber: '205',
+    roomTypeId: 2,
     roomType: { code: 'DELUXE', name: 'Deluxe' },
     basePrice: '1800.00',
+    maxGuests: 3,
     isActive: true,
     operationalStatus: 'ACTIVE',
     housekeepingStatus: 'CLEAN',
@@ -19,8 +21,10 @@ const ROOMS: Room[] = [
   {
     id: 9,
     roomNumber: '105',
+    roomTypeId: 1,
     roomType: { code: 'STANDARD', name: 'Standard' },
     basePrice: '1200.00',
+    maxGuests: 2,
     isActive: true,
     operationalStatus: 'ACTIVE',
     housekeepingStatus: 'CLEAN',
@@ -28,8 +32,8 @@ const ROOMS: Room[] = [
 ]
 
 const AVAILABLE: AvailableRoom[] = [
-  { id: 5, roomNumber: '205', basePrice: '1800.00', housekeepingStatus: 'CLEAN' },
-  { id: 9, roomNumber: '105', basePrice: '1200.00', housekeepingStatus: 'CLEAN' },
+  { id: 5, roomNumber: '205', basePrice: '1800.00', housekeepingStatus: 'CLEAN', maxGuests: 3 },
+  { id: 9, roomNumber: '105', basePrice: '1200.00', housekeepingStatus: 'CLEAN', maxGuests: 2 },
 ]
 
 const HOLD: Reservation = {

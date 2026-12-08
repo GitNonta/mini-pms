@@ -41,8 +41,10 @@ const MOCK_ROOMS: Room[] = [
   {
     id: 101,
     roomNumber: '101',
+    roomTypeId: 1,
     roomType: { code: 'STANDARD', name: 'Standard' },
     basePrice: '1200.00',
+    maxGuests: 2,
     isActive: true,
     operationalStatus: 'ACTIVE',
     housekeepingStatus: 'CLEAN',
@@ -50,8 +52,10 @@ const MOCK_ROOMS: Room[] = [
   {
     id: 201,
     roomNumber: '201',
+    roomTypeId: 2,
     roomType: { code: 'DELUXE', name: 'Deluxe' },
     basePrice: '1800.00',
+    maxGuests: 3,
     isActive: true,
     operationalStatus: 'ACTIVE',
     housekeepingStatus: 'CLEAN',

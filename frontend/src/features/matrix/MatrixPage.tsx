@@ -1,8 +1,9 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { HOLD_POLL_MS, useReservations, useRooms } from '../../api/queries'
 import type { Reservation, ReservationStatus, Room } from '../../api/types'
 import PageHeader from '../../components/PageHeader'
-import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, SearchIcon, UploadIcon } from '../../components/icons'
+import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, SettingsIcon, SearchIcon, UploadIcon } from '../../components/icons'
 import { EmptyState, ErrorState, LoadingState } from '../../components/states'
 import { addDays, formatDate, isValidDate, todayAtHotel } from '../../lib/date'
 import { useCreateBooking } from '../../components/CreateBooking'
@@ -75,6 +76,17 @@ export default function MatrixPage() {
         title="ตารางห้องว่าง"
         subtitle="สถานะความสะอาดและกำหนดการเข้าพักของทุกห้อง"
         icon={<CalendarIcon size={20} />}
+        actions={
+          <Link
+            to="/rooms"
+            className="btn btn-quiet h-9 text-xs"
+            aria-label="จัดการห้องพัก"
+            title="แก้ไขเลขห้อง ประเภทห้อง จำนวนแขก และสถานะ"
+          >
+            <SettingsIcon size={15} />
+            จัดการห้องพัก
+          </Link>
+        }
       />
 
       {/* Kept mounted so screen readers still hear it, but it takes no room while empty. */}

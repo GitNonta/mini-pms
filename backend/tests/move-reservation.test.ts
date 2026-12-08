@@ -47,7 +47,7 @@ describe("Move reservation to another room (PATCH /api/reservations/:id with roo
     const created = await server.call("POST", "/api/reservations", {
       roomId: room201.id,
       guestName: "Alice Walker",
-      phone: "081-234-5678",
+      phone: "+66812345678",
       checkIn: "2026-12-24",
       checkOut: "2026-12-27",
       guestCount: 2,

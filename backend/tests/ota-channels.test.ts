@@ -321,7 +321,7 @@ describe("OTA Channel Integration (API_CONTRACT.md §4.15, ADR-027)", () => {
       externalBookingId: "AGD-BK-1001",
       externalRoomTypeId: "AGD-STE-1",
       guestName: "Agoda Guest One",
-      phone: "0811111111",
+      phone: "+66811111111",
       email: "agoda1@example.com",
       checkIn: "2027-03-10",
       checkOut: "2027-03-12",
