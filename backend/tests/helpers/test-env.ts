@@ -1,4 +1,4 @@
-import "dotenv/config";
+﻿import "dotenv/config";
 import type { Express } from "express";
 import type { Server } from "node:http";
 import type { PrismaClient } from "../../src/generated/prisma/client";
@@ -130,7 +130,7 @@ export async function resetAndSeed(): Promise<void> {
   await assertActiveDatabaseIsTest(prisma);
 
   await prisma.$executeRawUnsafe(
-    "TRUNCATE TABLE ota_sync_logs, ota_room_mappings, ota_channels, import_batch_rows, reservations, import_batches, housekeeping_logs, guests, rooms, room_types, payments, receipt_counters, room_holds RESTART IDENTITY CASCADE",
+    "TRUNCATE TABLE ota_sync_logs, ota_room_mappings, ota_channels, import_batch_rows, reservations, import_batches, housekeeping_logs, guests, rooms, room_types, payments, receipt_counters RESTART IDENTITY CASCADE",
   );
 
   for (const type of SEED_ROOM_TYPES) {
