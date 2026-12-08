@@ -2,7 +2,7 @@
  * ขั้นที่ 1 (ที่พัก) ของหน้าต่างสร้างการจอง
  * เลือกช่วงวันเข้าพัก จำนวนผู้ใหญ่/เด็ก และรายการประเภทห้องว่างที่พร้อมจอง
  */
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { AvailableRoom, Room } from '../../api/types'
 import DateRangeField from '../../components/DateRangeField'
 import { formatDate } from '../../lib/date'
@@ -27,6 +27,8 @@ interface Props {
     isError: boolean
     error: unknown
   }
+  /** ห้องที่ผู้ใช้นี้กำลังล็อกไว้เอง (room hold) — คงไว้ในรายการของตัวเองแม้ /rooms/available ซ่อนจากคนอื่นแล้ว */
+  heldRoom?: AvailableRoom
   onPatchStay: (patch: Partial<StayState>) => void
 }
 
@@ -52,21 +54,28 @@ function Stepper({
   value,
   min,
   onChange,
+  overLimit,
 }: {
   label: string
   caption: string
   value: number
   min: number
   onChange: (next: number) => void
+  overLimit?: boolean
 }) {
   const id = `cw-${label}`
   return (
-    <div className="flex items-center justify-between rounded-lg border border-line bg-surface px-3 py-2.5">
+    <div
+      className={`flex items-center justify-between rounded-lg border bg-surface px-3 py-2.5 ${
+        overLimit ? 'border-danger' : 'border-line'
+      }`}
+    >
       <div>
-        <p id={id} className="text-[13px] font-medium text-ink">
+        <p id={id} className={`text-[13px] font-medium ${overLimit ? 'text-danger' : 'text-ink'}`}>
           {label}
+          {overLimit ? ' · เกิน' : ''}
         </p>
-        <p className="text-[11px] text-ink-mute">{caption}</p>
+        <p className={`text-[11px] ${overLimit ? 'font-medium text-danger' : 'text-ink-mute'}`}>{caption}</p>
       </div>
       <div className="flex items-center gap-2" role="group" aria-labelledby={id}>
         <button
@@ -78,7 +87,10 @@ function Stepper({
         >
           −
         </button>
-        <span aria-live="polite" className="w-8 text-center text-[15px] font-semibold tabular-nums">
+        <span
+          aria-live="polite"
+          className={`w-8 text-center text-[15px] font-semibold tabular-nums ${overLimit ? 'text-danger' : ''}`}
+        >
           {value}
         </span>
         <button
@@ -114,24 +126,83 @@ function groupAvailable(available: AvailableRoom[], rooms: Room[]): RoomTypeGrou
   return [...groups.values()].sort((a, b) => a.code.localeCompare(b.code))
 }
 
-export default function WizardStayStep({ stay, nights, rooms, available, onPatchStay }: Props) {
-  const groups = useMemo(() => (available.data ? groupAvailable(available.data, rooms) : []), [available.data, rooms])
+export default function WizardStayStep({ stay, nights, rooms, available, heldRoom, onPatchStay }: Props) {
+  const [roomQuery, setRoomQuery] = useState('')
+  const trimmedQuery = roomQuery.trim().toLowerCase()
+
+  const effectiveAvailable = useMemo(() => {
+    const base = available.data ?? []
+    if (!heldRoom) return base
+    return base.some((r) => r.id === heldRoom.id) ? base : [heldRoom, ...base]
+  }, [available.data, heldRoom])
+
+  const groups = useMemo(() => {
+    if (!available.data && !heldRoom) return []
+    const filtered = trimmedQuery
+      ? effectiveAvailable.filter((room) => room.roomNumber.toLowerCase().includes(trimmedQuery))
+      : effectiveAvailable
+    return groupAvailable(filtered, rooms)
+  }, [available.data, effectiveAvailable, heldRoom, rooms, trimmedQuery])
+
+  // ความจุสูงสุดของห้องที่เลือก (จาก /rooms/available หรือห้องที่ถือไว้เอง) — ใช้เตือนสีแดงเมื่อจำนวนผู้เข้าพักเกิน
+  const selectedMaxGuests =
+    stay.roomId != null ? effectiveAvailable.find((r) => r.id === stay.roomId)?.maxGuests : undefined
+  const totalGuests = stay.adults + stay.children
+  const overCapacity = selectedMaxGuests !== undefined && totalGuests > selectedMaxGuests
+  // เด็กตัวเดียวก็เกินได้เมื่อห้องจุ 1 — เตือนฝั่งที่บวกเพิ่มล่าสุด: ถ้าผู้ใหญ่เดี่ยวเกินก็เตือนผู้ใหญ่
+  const adultsOver = selectedMaxGuests !== undefined && stay.adults > selectedMaxGuests
 
   return (
     <div className="space-y-3">
       <StayDates stay={stay} onChange={onPatchStay} />
 
       <div className="grid gap-2 sm:grid-cols-2">
-        <Stepper label="ผู้ใหญ่" caption="อายุ 15 ปีขึ้นไป" value={stay.adults} min={1} onChange={(adults) => onPatchStay({ adults })} />
-        <Stepper label="เด็ก" caption="อายุ 0-12 ปี" value={stay.children} min={0} onChange={(children) => onPatchStay({ children })} />
+        <Stepper
+          label="ผู้ใหญ่"
+          caption={adultsOver && selectedMaxGuests !== undefined ? `ห้องจุได้สูงสุด ${selectedMaxGuests} คน` : 'อายุ 15 ปีขึ้นไป'}
+          value={stay.adults}
+          min={1}
+          overLimit={adultsOver}
+          onChange={(adults) => onPatchStay({ adults })}
+        />
+        <Stepper
+          label="เด็ก"
+          caption={overCapacity && !adultsOver && selectedMaxGuests !== undefined ? `ห้องจุได้สูงสุด ${selectedMaxGuests} คน` : 'อายุ 0-12 ปี'}
+          value={stay.children}
+          min={0}
+          overLimit={overCapacity && !adultsOver}
+          onChange={(children) => onPatchStay({ children })}
+        />
       </div>
+      {overCapacity ? (
+        <p role="alert" className="text-[12.5px] font-medium text-danger">
+          จำนวนผู้เข้าพัก {totalGuests} คน เกินความจุของห้อง (สูงสุด {selectedMaxGuests} คน)
+        </p>
+      ) : null}
 
       <div>
-        <p className="text-[12.5px] font-medium text-ink-soft">ประเภทห้อง</p>
-        <p className="text-[11px] text-ink-mute">
-          ระบบคัดห้องว่างตามช่วงวันที่เลือกให้แล้ว
-          {stay.checkIn && stay.checkOut && nights > 0 ? ` (${formatDate(stay.checkIn)} – ${formatDate(stay.checkOut)})` : ''}
-        </p>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-[12.5px] font-medium text-ink-soft">ประเภทห้อง</p>
+            <p className="text-[11px] text-ink-mute">
+              ระบบคัดห้องว่างตามช่วงวันที่เลือกให้แล้ว
+              {stay.checkIn && stay.checkOut && nights > 0 ? ` (${formatDate(stay.checkIn)} – ${formatDate(stay.checkOut)})` : ''}
+            </p>
+          </div>
+          <div className="sm:w-52">
+            <label htmlFor="cw-room-search" className="sr-only">
+              ค้นหาเลขห้อง
+            </label>
+            <input
+              id="cw-room-search"
+              type="search"
+              value={roomQuery}
+              onChange={(event) => setRoomQuery(event.target.value)}
+              placeholder="ค้นหาเลขห้อง เช่น 205"
+              className="field h-9 py-1.5 text-[13px]"
+            />
+          </div>
+        </div>
         {nights < 1 && stay.checkOut ? <p className="mt-1 text-[12px] font-medium text-danger">วันเช็คเอาท์ต้องหลังวันเช็คอิน</p> : null}
         {available.isPending && stay.checkIn && stay.checkOut && <p className="mt-2 text-[13px] text-ink-soft">กำลังค้นหาห้องว่าง…</p>}
         {available.isError && (
@@ -143,6 +214,14 @@ export default function WizardStayStep({ stay, nights, rooms, available, onPatch
           <p className="mt-2 rounded-lg border border-line bg-sheet p-3 text-[13px] text-ink-soft">
             ไม่มีห้องว่างในช่วงวันที่เลือก ลองเปลี่ยนวันหรือลดจำนวนห้อง
           </p>
+        )}
+        {available.data && available.data.length > 0 && trimmedQuery && groups.length === 0 && (
+          <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-line bg-sheet p-3 text-[13px] text-ink-soft">
+            <span>ไม่พบห้องว่างที่ตรงกับเลขห้อง “{roomQuery.trim()}”</span>
+            <button type="button" onClick={() => setRoomQuery('')} className="btn btn-quiet h-7 px-2.5 text-xs">
+              ล้างคำค้นหา
+            </button>
+          </div>
         )}
         {groups.length > 0 && (
           <RoomTypeList

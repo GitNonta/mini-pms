@@ -1,4 +1,4 @@
-import { z, type ZodType } from "zod";
+﻿import { z, type ZodType } from "zod";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -29,6 +29,44 @@ export const reservationStatuses = [
   "CANCELLED",
 ] as const;
 
+/** ข้อความไม่ควบคุมอักขระควบคุม/โค้ดทิศทาง (bidi spoofing) — ไม่มีเหตุผลใดที่ข้อมูลแขกต้องมี */
+const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/;
+
+/** ชื่อแขก: ตัวอักษร/ตัวเลข/ช่องว่าง/จุด เครื่องหมาย hyphen apostrophe เครื่องหมายวรรคตอนไทย — กันสคริปต์และข้อมูลมั่ว */
+export const guestNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .refine((v) => !CONTROL_CHARS.test(v), "Contains disallowed control or invisible characters.")
+  .refine((v) => /^[\p{L}\p{N}\p{M}\s'’.\-()&/,]+$/u.test(v), "Only letters, numbers, spaces and , . ' - ( ) & / are allowed.");
+
+/** เบอร์โทร: รูปแบบสากล E.164 บังคับกรอก — +รหัสประเทศ + เลข 8-15 หลัก ไม่นำหน้าด้วย 0 (เช่น +66812345678)
+ * ฟอร์มฝั่ง UI จัดการตัด 0 ให้ก่อนส่ง CSV import และ webhook ต้องส่งรูปแบบสากลเช่นกัน */
+export const phoneSchema = z
+  .string()
+  .trim()
+  .min(8)
+  .max(16)
+  .regex(/^\+[1-9]\d{7,14}$/, "Use international format +<country code><number> without leading 0, e.g. +66812345678.");
+
+/** อีเมล: รูปแบบ user@host.tld ทั่วไป (ไม่ใช่ตัวตรวจ SMTP) — ปฏิเสธข้อความมั่วและอักขระควบคุม */
+const EMAIL_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
+
+export const emailSchema = z
+  .string()
+  .trim()
+  .max(200)
+  .nullish()
+  .refine((v) => v === undefined || v === null || (!CONTROL_CHARS.test(v) && EMAIL_RE.test(v)), "Invalid email address.");
+
+/** หมายเหตุ: ข้อความอิสระแต่ห้ามอักขระควบคุม/มองไม่เห็น (แสดงเป็นข้อความธรรมดาใน UI อยู่แล้ว) */
+export const notesSchema = z
+  .string()
+  .max(4000)
+  .nullish()
+  .refine((v) => v === undefined || v === null || !CONTROL_CHARS.test(v), "Contains disallowed control or invisible characters.");
+
 // การนำเข้า CSV คือการกู้คืนการจองเดิม การถือห้อง 15 นาทีไม่มีความหมายกับแถวย้อนหลัง (ADR-020)
 export const importableStatuses = [
   "CONFIRMED",
@@ -55,13 +93,15 @@ export function parse<T>(schema: ZodType<T>, value: unknown): T {
 }
 
 const contact = {
-  phone: z.string().trim().max(50).nullish(),
-  email: z.string().trim().max(200).nullish(),
+  // API ระดับ transport ยังอนุญาตไม่ส่งเบอร์ (OTA/ผู้ใช้ข้ามฟอร์ม) — ความ "บังคับกรอก" ของฟอร์ม UI
+  // บังคับที่ validate() ฝั่ง frontend; ถ้าส่งมาต้องเป็นรูปแบบสากล E.164 เสมอ
+  phone: phoneSchema.optional(),
+  email: emailSchema,
 };
 
 export const createReservationBody = z.object({
   roomId: z.number().int().positive(),
-  guestName: z.string().trim().min(1).max(200),
+  guestName: guestNameSchema,
   checkIn: isoDate,
   checkOut: isoDate,
   // ไม่ระบุ = CONFIRMED; PENDING คือขอให้เซิร์ฟเวอร์ถือห้องไว้ 15 นาที
@@ -69,17 +109,17 @@ export const createReservationBody = z.object({
   // DIRECT = การจองที่เริ่มจากหน้าจองฝั่งแขก; WALK_IN = แขกเดินเข้าหน้าเคาน์เตอร์; EXCEL_IMPORT ตั้งได้เฉพาะทาง import
   source: z.enum(["MANUAL", "WALK_IN", "DIRECT"]).optional(),
   guestCount: z.number().int().positive(),
-  notes: z.string().max(4000).nullish(),
+  notes: notesSchema,
   ...contact,
 });
 
 export const updateReservationBody = z.object({
   roomId: z.number().int().positive().optional(),
-  guestName: z.string().trim().min(1).max(200).optional(),
+  guestName: guestNameSchema.optional(),
   checkIn: isoDate.optional(),
   checkOut: isoDate.optional(),
   guestCount: z.number().int().positive().optional(),
-  notes: z.string().max(4000).nullish(),
+  notes: notesSchema,
   ...contact,
 });
 
@@ -97,6 +137,9 @@ export const listReservationsQuery = z.object({
 });
 
 export const availabilityQuery = z.object({ checkIn: isoDate, checkOut: isoDate });
+
+/** เนื้อคำขอจับห้องชั่วคราวขณะกรอกฟอร์มจอง (POST /rooms/:id/hold) */
+export const createRoomHoldBody = z.object({ checkIn: isoDate, checkOut: isoDate });
 
 export const createRoomBody = z.object({
   roomNumber: z.string().trim().min(1).max(10),

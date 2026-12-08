@@ -4,6 +4,7 @@ import { OPERATIONAL_LABEL } from '../../lib/labels'
 import { formatTHB } from '../../lib/money'
 import { groupRooms } from '../../lib/matrix'
 import type { FormErrors, FormValues } from '../../lib/reservationForm'
+import { COUNTRY_CODES } from '../../lib/reservationForm'
 import DateRangeField from '../../components/DateRangeField'
 
 function Field({ id, label, error, hint, children }: { id: string; label: string; error?: string; hint?: string; children: ReactNode }) {
@@ -73,12 +74,47 @@ export default function ReservationForm({
     )
   }
 
+  // เบอร์โทรมาตรฐานสากล: dropdown รหัสประเทศ + ช่องเลขภายในประเทศ — บังคับกรอก ระบบตัด 0 ข้างหน้าให้ตอนบันทึก
+  const phoneField = () => (
+    <Field id="rf-phone" label="เบอร์โทร *" error={errors.phone}>
+      <div className="mt-1 flex gap-1.5">
+        <select
+          id="rf-countryCode"
+          aria-label="รหัสประเทศ"
+          value={values.countryCode}
+          onChange={(e) => onChange('countryCode', e.target.value)}
+          className={`field w-[7.5rem] shrink-0 ${errors.phone ? 'field-invalid' : ''}`}
+        >
+          {COUNTRY_CODES.map((c) => (
+            <option key={c.code} value={c.code}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+        <input
+          id="rf-phone"
+          type="tel"
+          value={values.phone}
+          required
+          autoComplete="tel-national"
+          inputMode="tel"
+          placeholder="081-234-5678"
+          aria-invalid={errors.phone ? true : undefined}
+          aria-describedby={describedBy('rf-phone', errors.phone)}
+          onChange={(e) => onChange('phone', e.target.value)}
+          className={`field min-w-0 flex-1 ${errors.phone ? 'field-invalid' : ''}`}
+        />
+      </div>
+      <p className="mt-1 text-[11px] text-ink-mute">ระบบบันทึกเป็นรูปแบบสากล +{values.countryCode || '66'}… โดยตัด 0 ข้างหน้าให้อัตโนมัติ</p>
+    </Field>
+  )
+
   return (
     <div className="grid gap-x-3 gap-y-3 sm:grid-cols-3 md:grid-cols-6">
       {guestOnly ? (
         <>
           <div className="sm:col-span-2">{text('guestName', 'ชื่อแขก', { required: true, autoComplete: 'name' })}</div>
-          <div className="sm:col-span-2">{text('phone', 'เบอร์โทร', { type: 'tel', autoComplete: 'tel' })}</div>
+          <div className="sm:col-span-2">{phoneField()}</div>
           <div className="sm:col-span-2">{text('email', 'อีเมล', { type: 'email', autoComplete: 'email' })}</div>
           <div className="sm:col-span-3 md:col-span-6">
             <Field id="rf-notes" label="หมายเหตุ" error={errors.notes}>
@@ -119,7 +155,7 @@ export default function ReservationForm({
             </Field>
           </div>
           <div className="sm:col-span-2">{text('guestName', 'ชื่อแขก', { required: true, autoComplete: 'name' })}</div>
-          <div className="md:col-span-2">{text('phone', 'เบอร์โทร', { type: 'tel', autoComplete: 'tel' })}</div>
+          <div className="md:col-span-2">{phoneField()}</div>
           <div className="sm:col-span-2">{text('email', 'อีเมล', { type: 'email', autoComplete: 'email' })}</div>
           <div className="md:col-span-2">{text('guestCount', 'จำนวนผู้เข้าพัก', { type: 'number', required: true })}</div>
           <div className="sm:col-span-3 md:col-span-6">
@@ -144,7 +180,7 @@ export default function ReservationForm({
           </div>
         </>
       )}
-      {isCreate && (
+      {isCreate && !guestOnly && (
         <div className="sm:col-span-3 md:col-span-6">
           <label htmlFor="rf-pending-hold" className="flex cursor-pointer items-center gap-2 pt-1 text-[13px]">
             <input

@@ -46,8 +46,8 @@ export interface AvailableRoom {
   roomNumber: string
   basePrice: Money
   housekeepingStatus: HousekeepingStatus
-  /** ความจุสูงสุดของประเภทห้อง (UI ใช้เตือนสีแดงเมื่อจำนวนผู้เข้าพักเกิน) */
-  maxGuests: number
+  /** ความจุสูงสุดของห้อง (BE ส่ง max_guests หลัง F4) — ไม่มี = ข้ามการเตือนความจุ */
+  maxGuests?: number
 }
 
 export interface Reservation {
