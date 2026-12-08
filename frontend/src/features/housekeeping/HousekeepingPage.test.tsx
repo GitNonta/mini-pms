@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, vi } from 'vitest'
@@ -19,7 +19,7 @@ const hk = (id: number, roomNumber: string, housekeepingStatus: HousekeepingStat
 const ALLOWED: Record<HousekeepingStatus, HousekeepingStatus[]> = { DIRTY: ['CLEANING'], CLEANING: ['CLEAN', 'DIRTY'], CLEAN: ['DIRTY'] }
 
 /** เซิร์ฟเวอร์จำลองตาม API_CONTRACT 4.10 / 4.11 รวมถึง INVALID_STATUS_TRANSITION */
-function stubServer(world: { rooms: HousekeepingRoom[]; down?: boolean }) {
+function stubServer(world: { rooms: HousekeepingRoom[]; down?: boolean; reservations?: unknown[] }) {
   const calls: { url: string; method: string; body?: unknown }[] = []
   vi.stubGlobal(
     'fetch',
@@ -37,6 +37,14 @@ function stubServer(world: { rooms: HousekeepingRoom[]; down?: boolean }) {
         }
         room.housekeepingStatus = status
         return new Response(JSON.stringify({ data: { id: room.id, roomNumber: room.roomNumber, housekeepingStatus: status } }))
+      }
+      if (url.startsWith('/api/reservations')) {
+        const rows = (world.reservations ?? []).filter((r) => {
+          const q = new URL(url, 'http://x').searchParams
+          const res = r as { checkIn: string; checkOut: string }
+          return (!q.get('checkInOn') || res.checkIn === q.get('checkInOn')) && (!q.get('checkOutOn') || res.checkOut === q.get('checkOutOn'))
+        })
+        return new Response(JSON.stringify({ data: rows, meta: { page: 1, pageSize: 500, totalItems: rows.length, totalPages: 1 } }))
       }
       if (url.startsWith('/api/rooms')) return new Response(JSON.stringify({ data: [] }))
       return new Response('{}', { status: 404 })
@@ -161,5 +169,38 @@ describe('HousekeepingPage', () => {
     renderBoard()
     expect(await screen.findByRole('alert')).toHaveTextContent('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้')
     expect(screen.getByRole('button', { name: 'ลองใหม่' })).toBeInTheDocument()
+  })
+  it('รอบห้องวันนี้ lists rooms with an arrival today next to the guest leaving, and reacts to the maid count', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date())
+    const resv = (id: number, guestName: string, checkIn: string, checkOut: string, status: string) => ({
+      id,
+      guestName,
+      checkIn,
+      checkOut,
+      status,
+      room: { id: 1, roomNumber: '101', roomType: 'STANDARD' },
+    })
+    stubServer({
+      rooms: [hk(1, '101', 'DIRTY')],
+      reservations: [resv(1, 'แขกเก่า ออกแล้ว', '2026-01-01', today, 'CHECKED_OUT'), resv(2, 'แขกใหม่ เข้าวันนี้', today, '2099-01-01', 'CONFIRMED')],
+    })
+    renderBoard()
+
+    const board = await screen.findByRole('region', { name: 'ตารางรอบห้องวันนี้' })
+    expect(await within(board).findByText(/แขกเก่า ออกแล้ว · 12:00/)).toBeInTheDocument()
+    expect(within(board).getByText(/แขกใหม่ เข้าวันนี้ · 14:00/)).toBeInTheDocument()
+    expect(screen.getByLabelText('เวลาเช็คเอาท์มาตรฐาน')).toHaveValue('12:00')
+    expect(screen.getByLabelText('เวลาเช็คอินมาตรฐาน')).toHaveValue('14:00')
+
+    const staff = screen.getByRole('spinbutton', { name: 'จำนวนแม่บ้าน' })
+    await userEvent.clear(staff)
+    await userEvent.type(staff, '4')
+    expect(staff).toHaveValue(4)
+    await userEvent.clear(staff)
+    expect(staff).toHaveValue(null) // ว่างได้ ไม่เด้งกลับเป็น 1 ระหว่างพิมพ์
+
+    // เวลาเช็คอินที่ไม่หลังเช็คเอาท์ ต้องเตือนแทนที่จะคำนวณผิด
+    fireEvent.change(screen.getByLabelText('เวลาเช็คอินมาตรฐาน'), { target: { value: '11:00' } })
+    expect(await screen.findByText(/เวลาเช็คอินต้องหลังเวลาเช็คเอาท์/)).toBeInTheDocument()
   })
 })
