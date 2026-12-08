@@ -19,6 +19,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/states'
 import { addDays, formatDate, formatTimeAtHotel, todayAtHotel } from '../../lib/date'
 import RoomMap from './RoomMap'
 import RoomRow from './RoomRow'
+import TurnoverBoard from './TurnoverBoard'
 
 const NEEDS_WORK = (room: HousekeepingRoom) => room.operationalStatus === 'ACTIVE' && room.housekeepingStatus !== 'CLEAN'
 
@@ -202,6 +203,8 @@ export default function HousekeepingPage() {
 
           <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
             <div className="min-w-0 space-y-3">
+              <TurnoverBoard rooms={all} />
+
               <section aria-labelledby="hk-work" className="card min-w-0 overflow-hidden">
                 <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
                   <WarningIcon size={16} className="shrink-0 text-warn" />
