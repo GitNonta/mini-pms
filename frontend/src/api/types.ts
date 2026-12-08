@@ -32,6 +32,8 @@ export interface AvailableRoom {
   roomNumber: string
   basePrice: Money
   housekeepingStatus: HousekeepingStatus
+  /** มาพร้อมเฉพาะเมื่อ BE ส่ง max_guests (ฟีเจอร์แก้ไขห้อง) — ไม่มี = ข้ามการเตือนความจุ */
+  maxGuests?: number
 }
 
 export interface Reservation {

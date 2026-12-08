@@ -122,7 +122,7 @@ describe("GET /api/reports/monthly (API_CONTRACT.md §4.13)", () => {
     const res = await server.call("POST", "/api/reservations", {
       roomId: room.id,
       guestName,
-      phone: "081-000-0000",
+      phone: "+66810000000",
       email: null,
       checkIn,
       checkOut,

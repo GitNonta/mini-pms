@@ -47,7 +47,7 @@ async function createReservation(
   const res = await server.call("POST", "/api/reservations", {
     roomId: overrides.roomId,
     guestName: overrides.guestName ?? "Test Guest",
-    phone: overrides.phone !== undefined ? overrides.phone : "081-234-5678",
+    phone: overrides.phone !== undefined ? overrides.phone : "+66812345678",
     email: overrides.email !== undefined ? overrides.email : null,
     checkIn: overrides.checkIn ?? "2026-12-27",
     checkOut: overrides.checkOut ?? "2026-12-29",

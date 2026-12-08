@@ -99,7 +99,7 @@ describe("Availability, Overlap Semantics & Concurrency", () => {
     return server.call("POST", "/api/reservations", {
       roomId: overrides.roomId,
       guestName: overrides.guestName ?? "Somchai Jaidee",
-      phone: overrides.phone === undefined ? "081-234-5678" : overrides.phone,
+      phone: overrides.phone === undefined ? "+66812345678" : overrides.phone,
       email: overrides.email === undefined ? null : overrides.email,
       checkIn: overrides.checkIn,
       checkOut: overrides.checkOut,
@@ -198,7 +198,7 @@ describe("Availability, Overlap Semantics & Concurrency", () => {
       const guest = await prisma.guest.create({
         data: {
           fullName: "Direct DB Guard Guest",
-          phone: "089-111-2222",
+          phone: "+66891112222",
         },
       });
 
@@ -640,14 +640,14 @@ describe("Availability, Overlap Semantics & Concurrency", () => {
           checkIn: "2027-04-01",
           checkOut: "2027-04-03",
           guestName: "Race Guest A",
-          phone: "081-000-0001",
+          phone: "+66810000001",
         }),
         createBooking({
           roomId: room301.id,
           checkIn: "2027-04-01",
           checkOut: "2027-04-03",
           guestName: "Race Guest B",
-          phone: "081-000-0002",
+          phone: "+66810000002",
         }),
       ]);
 
@@ -677,11 +677,11 @@ describe("Availability, Overlap Semantics & Concurrency", () => {
 
       // All 5 ranges include the night 2027-05-02 -> 2027-05-03 so every pair overlaps.
       const overlappingPayloads = [
-        { checkIn: "2027-05-01", checkOut: "2027-05-04", guestName: "Burst Guest 1", phone: "082-000-0001" },
-        { checkIn: "2027-05-02", checkOut: "2027-05-05", guestName: "Burst Guest 2", phone: "082-000-0002" },
-        { checkIn: "2027-04-30", checkOut: "2027-05-03", guestName: "Burst Guest 3", phone: "082-000-0003" },
-        { checkIn: "2027-05-01", checkOut: "2027-05-05", guestName: "Burst Guest 4", phone: "082-000-0004" },
-        { checkIn: "2027-05-02", checkOut: "2027-05-04", guestName: "Burst Guest 5", phone: "082-000-0005" },
+        { checkIn: "2027-05-01", checkOut: "2027-05-04", guestName: "Burst Guest 1", phone: "+66820000001" },
+        { checkIn: "2027-05-02", checkOut: "2027-05-05", guestName: "Burst Guest 2", phone: "+66820000002" },
+        { checkIn: "2027-04-30", checkOut: "2027-05-03", guestName: "Burst Guest 3", phone: "+66820000003" },
+        { checkIn: "2027-05-01", checkOut: "2027-05-05", guestName: "Burst Guest 4", phone: "+66820000004" },
+        { checkIn: "2027-05-02", checkOut: "2027-05-04", guestName: "Burst Guest 5", phone: "+66820000005" },
       ];
 
       const responses = await Promise.all(
